@@ -150,7 +150,8 @@ if (!window.chatKeyboardLoaded) {
 
   document.addEventListener("change", function (e) {
     if (!e.target.matches("#chat [data-chat-attach]")) return;
-    if (matchMedia("(pointer: fine)").matches) {
+    // pasted files already waiting would be left out of a message sent at once
+    if (matchMedia("(pointer: fine)").matches || chatFiles.length) {
       chatFiles = chatFiles.concat(Array.from(e.target.files));
       chatPreviews(e.target);
       return;
@@ -160,6 +161,16 @@ if (!window.chatKeyboardLoaded) {
     chatDraft = body.value;
     body.disabled = true;
     e.target.form.requestSubmit();
+  });
+  // a pasted picture waits for Send like a picked file; Word and Excel put a picture of the text on the
+  // clipboard next to the text, so files are only taken when there is no text
+  document.addEventListener("paste", function (e) {
+    var body = e.target.closest && e.target.closest("#chat textarea[name=body]");
+    var data = e.clipboardData;
+    if (!body || !data || !data.files.length || data.types.includes("text/plain")) return;
+    e.preventDefault();
+    chatFiles = chatFiles.concat(pastedFiles(Array.from(data.files)));
+    chatPreviews(body.form.querySelector("[data-chat-attach]"));
   });
   // the new form has no files
   document.addEventListener("htmx:afterSwap", function (e) {

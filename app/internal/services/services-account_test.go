@@ -286,11 +286,11 @@ func TestEraseDeletedAccounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	private, err := s.CreateNote(ctx, memberM, NoteInput{Title: "Diary", BodyMD: "", Private: true})
+	private, err := s.CreateNote(ctx, memberM, NoteInput{Title: "Diary", BodyMD: "", Private: true}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	shared, err := s.CreateNote(ctx, memberM, NoteInput{Title: "Wifi", BodyMD: "", Private: false})
+	shared, err := s.CreateNote(ctx, memberM, NoteInput{Title: "Wifi", BodyMD: "", Private: false}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

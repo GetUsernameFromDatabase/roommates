@@ -29,6 +29,10 @@ var (
 	// a form value that fails validation in a service
 	ErrorInvalidInput = errors.New("invalid input")
 	ErrorFileTooLarge = errors.New("file is too large")
+	// a file that is not an image where only images go
+	ErrorNotImage = errors.New("file is not an image")
+	// more files in one request than allowed
+	ErrorTooManyFiles = errors.New("too many files")
 	// someone still owes the member or the member owes someone
 	ErrorBalanceNotZero = errors.New("balance is not zero")
 )

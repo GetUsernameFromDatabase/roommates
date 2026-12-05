@@ -1,0 +1,25 @@
+package pages
+
+import "roommates/web/assets"
+import "roommates/internal/locales"
+import "roommates/internal/routes"
+import "roommates/internal/utils"
+
+// emojiPanel is the one emoji picker of a page, emoji.js fills it on first open and places it at the
+// button that opened it; render it outside what htmx swaps so it survives
+templ emojiPanel() {
+	@emojiScript.Once() {
+		<script type="module" src={ assets.URL("emoji.js") }></script>
+		// the data file is requested without a hash on purpose, the picker checks its ETag
+		<div
+			id="emoji-panel"
+			hidden
+			role="dialog"
+			aria-label={ utils.T(ctx, locales.LK_EmojiButton) }
+			data-locale={ emojiLang(ctx) }
+			data-data-source={ routes.Assets + "/lib/emoji-picker/" + emojiLang(ctx) + ".json" }
+			data-i18n={ emojiI18n(ctx) }
+			class="fixed z-50 overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 sm:w-80 max-sm:inset-x-0 max-sm:bottom-0 max-sm:rounded-b-none"
+		></div>
+	}
+}

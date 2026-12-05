@@ -90,7 +90,7 @@ func seed(ctx context.Context, s *services.DefaultService, q *dbqueries.Queries)
 		Title:   "Maja reeglid",
 		BodyMD:  "## Prügi\n\n- **Esmaspäeviti** viib Jaan\n- **Neljapäeviti** viib Mari",
 		Private: false,
-	}))
+	}, nil))
 	check(s.SetNotePinned(ctx, mariM, noteID, true))
 
 	check(s.PostMessage(ctx, mariM, "Kas keegi saab homme kullerile ukse avada?", pgtype.UUID{}, nil, nil))

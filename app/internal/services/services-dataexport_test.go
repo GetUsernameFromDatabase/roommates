@@ -68,7 +68,7 @@ func TestDataExport(t *testing.T) {
 	if err := s.PostMessage(ctx, ownerM, "the owner's words", none, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CreateNote(ctx, memberM, NoteInput{Title: "Secret diary", BodyMD: "", Private: true}); err != nil {
+	if _, err := s.CreateNote(ctx, memberM, NoteInput{Title: "Secret diary", BodyMD: "", Private: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	target := FileTarget{NoteID: none, ListID: none, ShoppingItemID: none, ExpenseID: none, MessageID: none, EventID: none}

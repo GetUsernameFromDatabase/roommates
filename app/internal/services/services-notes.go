@@ -2,8 +2,11 @@ package services
 
 import (
 	"context"
+	"regexp"
 	g "roommates/internal/config"
 	"roommates/internal/db/dbqueries"
+	"roommates/internal/routes"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -13,6 +16,10 @@ import (
 const (
 	MaxNoteTitleLength = 100
 	MaxNoteBodyLength  = 20000
+	// MaxNoteImages is how many images one save of a note can carry
+	MaxNoteImages = 10
+	// MaxNoteUploadBody is the largest request body of a note save: the images and room for the text
+	MaxNoteUploadBody = MaxNoteImages*MaxFileSize + 1<<20
 )
 
 type Note = dbqueries.GetNoteRow
@@ -41,8 +48,70 @@ func (in NoteInput) clean() (NoteInput, string, error) {
 	return NoteInput{Title: title, BodyMD: body, Private: in.Private}, visibility, nil
 }
 
-func (s *DefaultService) CreateNote(ctx context.Context, actor Membership, in NoteInput) (pgtype.UUID, error) {
+// storeNoteImages stores images, [g.ErrorTooManyFiles] when there are too many and [g.ErrorNotImage]
+// when one is not an image, file errors are those of [DefaultService.UploadFile]
+func (s *DefaultService) storeNoteImages(ctx context.Context, actor Membership, images []Upload) ([]storedFile, error) {
+	if len(images) > MaxNoteImages {
+		return nil, g.ErrorTooManyFiles
+	}
+	stored := make([]storedFile, 0, len(images))
+	for _, image := range images {
+		f, err := s.storeUpload(ctx, actor, image)
+		if err == nil && !ImageMimes[f.mime] {
+			s.discardStored(ctx, f)
+			err = g.ErrorNotImage
+		}
+		if err != nil {
+			s.discardStored(ctx, stored...)
+			return nil, err
+		}
+		stored = append(stored, f)
+	}
+	return stored, nil
+}
+
+// attachNoteImages attaches stored to the note and points the body's placeholders at the files
+func attachNoteImages(ctx context.Context, q *dbqueries.Queries, actor Membership, noteID pgtype.UUID, body string, stored []storedFile) error {
+	if len(stored) == 0 {
+		return nil
+	}
+	t := FileTarget{NoteID: noteID, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}}
+	urls := make([]string, len(stored))
+	for i, f := range stored {
+		fileID, err := insertStoredFile(ctx, q, actor, t, f)
+		if err != nil {
+			return err
+		}
+		urls[i] = routes.URL(routes.FileRaw, actor.HouseholdID, fileID)
+	}
+	body = rewriteImagePlaceholders(body, urls)
+	if utf8.RuneCountInString(body) > MaxNoteBodyLength {
+		return g.ErrorInvalidInput
+	}
+	return q.UpdateNoteBody(ctx, dbqueries.UpdateNoteBodyParams{BodyMd: body, ID: noteID, HouseholdID: actor.HouseholdID})
+}
+
+var imagePlaceholder = regexp.MustCompile(`\]\(attachment:(\d+)\)`)
+
+// rewriteImagePlaceholders replaces ](attachment:N) with ](urls[N]), out-of-range ones stay as they are
+func rewriteImagePlaceholders(body string, urls []string) string {
+	return imagePlaceholder.ReplaceAllStringFunc(body, func(m string) string {
+		n, err := strconv.Atoi(imagePlaceholder.FindStringSubmatch(m)[1])
+		if err != nil || n >= len(urls) {
+			return m
+		}
+		return "](" + urls[n] + ")"
+	})
+}
+
+// CreateNote saves the note with images, placeholders ![name](attachment:N) in the body point
+// at images[N], errors are those of [DefaultService.storeNoteImages]
+func (s *DefaultService) CreateNote(ctx context.Context, actor Membership, in NoteInput, images []Upload) (pgtype.UUID, error) {
 	in, visibility, err := in.clean()
+	if err != nil {
+		return pgtype.UUID{}, err
+	}
+	stored, err := s.storeNoteImages(ctx, actor, images)
 	if err != nil {
 		return pgtype.UUID{}, err
 	}
@@ -59,9 +128,16 @@ func (s *DefaultService) CreateNote(ctx context.Context, actor Membership, in No
 		if err != nil {
 			return err
 		}
+		if err := attachNoteImages(ctx, q, actor, id, in.BodyMD, stored); err != nil {
+			return err
+		}
 		return logNote(ctx, q, actor, g.ActNoteCreated, id, in.Title, visibility)
 	})
-	return id, err
+	if err != nil {
+		s.discardStored(ctx, stored...)
+		return pgtype.UUID{}, err
+	}
+	return id, nil
 }
 
 // logNote logs a note, but not a private one, its title is for its author only
@@ -92,13 +168,17 @@ func (s *DefaultService) GetNote(ctx context.Context, actor Membership, noteID p
 	return n, noRowsAs(err, g.ErrorNotFound)
 }
 
-// UpdateNote overwrites the note, last write wins
-func (s *DefaultService) UpdateNote(ctx context.Context, actor Membership, noteID pgtype.UUID, in NoteInput) error {
+// UpdateNote overwrites the note, last write wins, images as in [DefaultService.CreateNote]
+func (s *DefaultService) UpdateNote(ctx context.Context, actor Membership, noteID pgtype.UUID, in NoteInput, images []Upload) error {
 	in, visibility, err := in.clean()
 	if err != nil {
 		return err
 	}
-	return s.inTx(ctx, func(q *dbqueries.Queries) error {
+	stored, err := s.storeNoteImages(ctx, actor, images)
+	if err != nil {
+		return err
+	}
+	err = s.inTx(ctx, func(q *dbqueries.Queries) error {
 		if err := rowsAffected(q.UpdateNote(ctx, dbqueries.UpdateNoteParams{
 			Title:       in.Title,
 			BodyMd:      in.BodyMD,
@@ -114,8 +194,15 @@ func (s *DefaultService) UpdateNote(ctx context.Context, actor Membership, noteI
 		if err != nil {
 			return err
 		}
+		if err := attachNoteImages(ctx, q, actor, noteID, in.BodyMD, stored); err != nil {
+			return err
+		}
 		return logNote(ctx, q, actor, g.ActNoteEdited, noteID, in.Title, n.Visibility)
 	})
+	if err != nil {
+		s.discardStored(ctx, stored...)
+	}
+	return err
 }
 
 func (s *DefaultService) SetNotePinned(ctx context.Context, actor Membership, noteID pgtype.UUID, pinned bool) error {

@@ -23,7 +23,7 @@ func TestChatFileRefs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	noteID, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Mine", BodyMD: "", Private: true})
+	noteID, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Mine", BodyMD: "", Private: true}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestChatFileRefs(t *testing.T) {
 	}
 
 	// a note made private later hides a file only on it, one also in the chat stays visible
-	shared, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Ours", BodyMD: "", Private: false})
+	shared, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Ours", BodyMD: "", Private: false}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestChatFileRefs(t *testing.T) {
 	if err := s.PostMessage(ctx, ownerM, "the bill", none, nil, []pgtype.UUID{bill}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.UpdateNote(ctx, ownerM, shared, NoteInput{Title: "Ours", BodyMD: "", Private: true}); err != nil {
+	if err := s.UpdateNote(ctx, ownerM, shared, NoteInput{Title: "Ours", BodyMD: "", Private: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	seen := func(m Membership) int {
@@ -325,4 +325,63 @@ func TestHouseholdEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 	next("share paid", events.TopicExpenses)
+}
+
+func TestChatReactions(t *testing.T) {
+	s := newTestService(t)
+	ctx := context.Background()
+	ownerM, memberM, strangerM := newTestHousehold(t, s)
+	none := pgtype.UUID{}
+	if err := s.PostMessage(ctx, ownerM, "hello", none, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	reactions := func(viewer Membership) []Reaction {
+		c, err := s.ListChat(ctx, viewer, Cursor{})
+		if err != nil || len(c.Messages) != 1 {
+			t.Fatalf("chat %+v, %v", c, err)
+		}
+		return c.Messages[0].Reactions
+	}
+	c, _ := s.ListChat(ctx, ownerM, Cursor{})
+	id := c.Messages[0].ID
+
+	if err := s.ToggleReaction(ctx, ownerM, id, "👍"); err != nil {
+		t.Fatal(err)
+	}
+	if got := reactions(ownerM); len(got) != 1 || got[0].Count != 1 || !got[0].Mine {
+		t.Fatalf("after add: %+v", got)
+	}
+	if err := s.ToggleReaction(ctx, ownerM, id, "👍"); err != nil {
+		t.Fatal(err)
+	}
+	if got := reactions(ownerM); len(got) != 0 {
+		t.Fatalf("after second toggle: %+v", got)
+	}
+
+	for _, m := range []Membership{ownerM, memberM} {
+		if err := s.ToggleReaction(ctx, m, id, "👍"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := reactions(ownerM); len(got) != 1 || got[0].Count != 2 || !got[0].Mine {
+		t.Fatalf("owner sees %+v", got)
+	}
+	if err := s.ToggleReaction(ctx, memberM, id, "🎉"); err != nil {
+		t.Fatal(err)
+	}
+	if got := reactions(ownerM); len(got) != 2 || got[1].Emoji != "🎉" || got[1].Mine {
+		t.Fatalf("owner sees %+v", got)
+	}
+
+	wantErr(t, "stranger", s.ToggleReaction(ctx, strangerM, id, "👍"), g.ErrorNotFound)
+	wantErr(t, "unknown message", s.ToggleReaction(ctx, ownerM, pgtype.UUID{Bytes: [16]byte{1}, Valid: true}, "👍"), g.ErrorNotFound)
+	wantErr(t, "text", s.ToggleReaction(ctx, ownerM, id, "ok"), g.ErrorInvalidInput)
+
+	if err := s.DeleteMessage(ctx, ownerM, id); err != nil {
+		t.Fatal(err)
+	}
+	var left int
+	if err := s.pool.QueryRow(ctx, "SELECT count(*) FROM message_reactions").Scan(&left); err != nil || left != 0 {
+		t.Fatalf("reactions of a deleted message are left: %d, %v", left, err)
+	}
 }

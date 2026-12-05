@@ -145,8 +145,8 @@ SELECT n.id,
   n.pinned,
   n.edited_at,
   editor.username AS edited_by_name,
-  -- blank lines at the top would fill the slip's three lines
-  left(btrim(n.body_md, E' \t\r\n'), 160) AS excerpt
+  -- blank lines at the top would fill the slip's three lines, an image is no words
+  left(btrim(regexp_replace(n.body_md, '!\[[^\]]*\]\([^)]*\)', '', 'g'), E' \t\r\n'), 160) AS excerpt
 FROM notes n
   JOIN users editor ON editor.id = n.edited_by
 WHERE n.household_id = $1
@@ -280,4 +280,23 @@ func (q *Queries) UpdateNote(ctx context.Context, arg UpdateNoteParams) (int64, 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const updateNoteBody = `-- name: UpdateNoteBody :exec
+UPDATE notes
+SET body_md = $1
+WHERE id = $2
+  AND household_id = $3
+`
+
+type UpdateNoteBodyParams struct {
+	BodyMd      string      `json:"body_md"`
+	ID          pgtype.UUID `json:"id"`
+	HouseholdID pgtype.UUID `json:"household_id"`
+}
+
+// the body only, after pasted images got their file ids
+func (q *Queries) UpdateNoteBody(ctx context.Context, arg UpdateNoteBodyParams) error {
+	_, err := q.db.Exec(ctx, updateNoteBody, arg.BodyMd, arg.ID, arg.HouseholdID)
+	return err
 }

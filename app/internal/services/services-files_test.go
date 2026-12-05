@@ -140,7 +140,7 @@ func TestFileRefs(t *testing.T) {
 	own := upload(memberM, item, "own.txt")
 	loose := upload(ownerM, FileTarget{NoteID: pgtype.UUID{}, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}}, "loose.txt")
 	foreign := upload(strangerM, FileTarget{NoteID: pgtype.UUID{}, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}}, "foreign.txt")
-	private, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Secret", BodyMD: "", Private: true})
+	private, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Secret", BodyMD: "", Private: true}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +239,7 @@ func TestFileRefs(t *testing.T) {
 	}
 
 	// a file stays while something else refers to it, even where it was uploaded is gone
-	ours, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Ours", BodyMD: "", Private: false})
+	ours, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Ours", BodyMD: "", Private: false}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -491,7 +491,7 @@ func TestFiles(t *testing.T) {
 	wantErr(t, "stranger deletes file", s.DeleteFile(ctx, strangerM, loose), g.ErrorNotFound)
 
 	// a file on a private note is seen only by the note's author
-	private, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Lease", BodyMD: "", Private: true})
+	private, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Lease", BodyMD: "", Private: true}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -658,7 +658,7 @@ func TestOwnerDeletesFiles(t *testing.T) {
 	}
 
 	// a file only on a member's private note is not the owner's to see or delete
-	private, err := s.CreateNote(ctx, memberM, NoteInput{Title: "Diary", BodyMD: "", Private: true})
+	private, err := s.CreateNote(ctx, memberM, NoteInput{Title: "Diary", BodyMD: "", Private: true}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

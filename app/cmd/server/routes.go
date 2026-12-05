@@ -209,6 +209,7 @@ func initRoutes(r *gin.Engine, h *handlers.DefaultHandler, service *services.Def
 			household.GET(routes.ChatBadge, h.ChatBadge)
 			household.GET(routes.ChatFiles, h.ChatFilePicks)
 			household.POST(routes.ChatMessageDelete, h.DeleteMessage)
+			household.POST(routes.ChatMessageReact, h.ReactMessage)
 
 			household.GET(routes.Files, h.PageFiles)
 			household.POST(routes.Files, h.UploadFile)

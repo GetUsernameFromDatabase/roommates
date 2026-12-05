@@ -15,6 +15,22 @@
       "files/bricolage-grotesque-latin-wght-normal.woff2": "public/fonts/bricolage-grotesque-latin-wght-normal.woff2"
     }
   },
+  "emoji-picker-element": {
+    "version": "1.30.0",
+    "files": {
+      "LICENSE": "public/lib/emoji-picker/LICENSE.txt",
+      "database.js": "public/lib/emoji-picker/database.js",
+      "picker.js": "public/lib/emoji-picker/picker.js"
+    }
+  },
+  "emoji-picker-element-data": {
+    "version": "1.9.0",
+    "files": {
+      "LICENSE": "public/lib/emoji-picker/LICENSE-data.txt",
+      "en/emojibase/data.json": "public/lib/emoji-picker/en.json",
+      "et/cldr/data.json": "public/lib/emoji-picker/et.json"
+    }
+  },
   "htmx-ext-sse": {
     "version": "2.2.4",
     "files": {

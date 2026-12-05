@@ -19,6 +19,7 @@ const (
 	HHK_HXReplaceURL HTTPHeaderKey = "HX-Replace-Url"
 	HHK_HXPushURL    HTTPHeaderKey = "HX-Push-Url"
 	HHK_HXRefresh    HTTPHeaderKey = "HX-Refresh"
+	HHK_HXCurrentURL HTTPHeaderKey = "HX-Current-URL"
 )
 
 const (

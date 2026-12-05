@@ -317,7 +317,7 @@ func TestExpenses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	noteID, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Bills", BodyMD: "", Private: false})
+	noteID, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Bills", BodyMD: "", Private: false}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

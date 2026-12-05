@@ -218,6 +218,14 @@ type Message struct {
 	ReplyToID   pgtype.UUID        `json:"reply_to_id"`
 }
 
+type MessageReaction struct {
+	MessageID   pgtype.UUID        `json:"message_id"`
+	HouseholdID pgtype.UUID        `json:"household_id"`
+	UserID      pgtype.UUID        `json:"user_id"`
+	Emoji       string             `json:"emoji"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
 type Note struct {
 	ID          pgtype.UUID        `json:"id"`
 	HouseholdID pgtype.UUID        `json:"household_id"`

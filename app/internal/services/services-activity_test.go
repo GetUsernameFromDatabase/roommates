@@ -96,7 +96,7 @@ func TestActivity(t *testing.T) {
 	}
 
 	// a private note's activity is for its author
-	noteID, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Diary", BodyMD: "", Private: true})
+	noteID, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Diary", BodyMD: "", Private: true}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,19 +265,19 @@ func TestActivityNotes(t *testing.T) {
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, _ := newTestHousehold(t, s)
-	noteID, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Wifi", BodyMD: "", Private: false})
+	noteID, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Wifi", BodyMD: "", Private: false}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.UpdateNote(ctx, memberM, noteID, NoteInput{Title: "Wi-Fi", BodyMD: "x", Private: false}); err != nil {
+	if err := s.UpdateNote(ctx, memberM, noteID, NoteInput{Title: "Wi-Fi", BodyMD: "x", Private: false}, nil); err != nil {
 		t.Fatal(err)
 	}
 	// a private note leaves no trace, not even for its author
-	private, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Diary", BodyMD: "", Private: true})
+	private, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Diary", BodyMD: "", Private: true}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.UpdateNote(ctx, ownerM, private, NoteInput{Title: "Diary 2", BodyMD: "", Private: true}); err != nil {
+	if err := s.UpdateNote(ctx, ownerM, private, NoteInput{Title: "Diary 2", BodyMD: "", Private: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	body := []byte("hello")

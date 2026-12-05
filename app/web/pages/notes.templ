@@ -8,6 +8,7 @@ import "roommates/web/components/field"
 import "roommates/web/components/input"
 import "roommates/web/components/textarea"
 import "roommates/web/components/switch"
+import "roommates/web/components/tooltip"
 import "roommates/internal/db/dbqueries"
 import "roommates/internal/services"
 import "roommates/internal/events"
@@ -16,6 +17,7 @@ import "roommates/internal/locales"
 import "roommates/internal/routes"
 import "roommates/internal/utils"
 import "github.com/jackc/pgx/v5/pgtype"
+import "strconv"
 import "strings"
 
 // HouseholdNotes lists the household's notes and the actor's private ones, the pinned
@@ -165,15 +167,22 @@ templ NotePage(actor services.Membership, n services.Note, files []services.Atta
 		// a flatmate's edit, pin or unpin shows up here with the buttons that go with it
 		@liveRegion("note", events.TopicNotes) {
 			<div class="note-board -mt-4 space-y-4">
+				<div>
+					<h1 id="note-title" class="doorplate">{ n.Title }</h1>
+					<p class="mt-1 text-sm text-muted-foreground">
+						{ utils.T(ctx, locales.LK_NotesEditedBy, utils.MemberName(ctx, n.EditedByName)) + ", " }
+						@noteTime(n.EditedAt)
+						@notePrivate(n.Visibility)
+					</p>
+				</div>
 				<article
 					aria-labelledby="note-title"
-					class={ "note-paper", templ.KV("note-fold", n.Visibility == g.NoteVisibilityPrivate) }
+					class={ "note-paper p-3 sm:p-4", templ.KV("note-fold", n.Visibility == g.NoteVisibilityPrivate) }
 				>
 					if n.Pinned {
 						@notePin()
 					}
-					<h1 id="note-title" class="doorplate">{ n.Title }</h1>
-					<div class="note-body mt-5 max-w-[65ch] leading-relaxed">
+					<div class="note-body leading-relaxed">
 						if n.BodyMd == "" {
 							<p class="text-muted-foreground">
 								@components.T(locales.LK_NotesEmpty)
@@ -182,11 +191,6 @@ templ NotePage(actor services.Membership, n services.Note, files []services.Atta
 							@noteHTML(n.BodyMd)
 						}
 					</div>
-					<p class="mt-8 text-sm text-muted-foreground">
-						{ utils.T(ctx, locales.LK_NotesEditedBy, utils.MemberName(ctx, n.EditedByName)) + ", " }
-						@noteTime(n.EditedAt)
-						@notePrivate(n.Visibility)
-					</p>
 				</article>
 				<div class="flex flex-wrap gap-2">
 					@button.Button(button.Props{Href: routes.URL(routes.NoteEdit, actor.HouseholdID, n.ID), Size: button.SizeLg}) {
@@ -238,44 +242,69 @@ templ NoteEditor(actor services.Membership, f NoteForm) {
 		@backLink(cancel, utils.T(ctx, locales.LK_NotesCancel))
 		// the title input is the heading people see
 		<h1 class="sr-only">{ utils.IfElse(f.NoteID.Valid, f.Input.Title, utils.T(ctx, locales.LK_NotesNew)) }</h1>
-		<form id="note-form" action={ action } method="post" hx-boost="true" class="-mt-4 space-y-4">
+		// the picked images travel in this form's own request, note-editor.js adds them on submit
+		<form id="note-form" action={ action } method="post" enctype="multipart/form-data" hx-boost="true" class="-mt-4 space-y-4">
 			<div class="empty:hidden">
 				@formError(f.ErrorMessage)
-			</div>
-			<label for="note-title" class="sr-only">
-				@components.T(locales.LK_NotesNoteTitle)
-			</label>
-			// the input takes the doorplate's size and face, its own text-base would win over the utility
-			<div class="doorplate">
-				@input.Input(input.Props{
-					ID:          "note-title",
-					Name:        "title",
-					Type:        "text",
-					Value:       f.Input.Title,
-					Placeholder: utils.T(ctx, locales.LK_NotesNoteTitle),
-					Required:    true,
-					Class:       "h-auto rounded-none border-0 border-b-2 border-transparent bg-transparent px-0 py-1 text-[length:inherit] shadow-none focus-visible:border-ring focus-visible:ring-0 md:text-[length:inherit] dark:bg-transparent",
-					Attributes: templ.Attributes{
-						"maxlength": services.MaxNoteTitleLength,
-					},
-				})
 			</div>
 			// the note page's board and sheet, written on: note-editor.js shows the toolbar and the
 			// formatted note and keeps the textarea in step, without it the textarea is all there is
 			<div class="note-board space-y-4">
+				<label for="note-title" class="sr-only">
+					@components.T(locales.LK_NotesNoteTitle)
+				</label>
+				// the input takes the doorplate's size and face, its own text-base would win over the utility
+				<div class="doorplate">
+					@input.Input(input.Props{
+						ID:          "note-title",
+						Name:        "title",
+						Type:        "text",
+						Value:       f.Input.Title,
+						Placeholder: utils.T(ctx, locales.LK_NotesNoteTitle),
+						Required:    true,
+						Class:       "h-auto rounded-none border-0 border-b-2 border-transparent bg-transparent px-0 py-1 text-[length:inherit] shadow-none focus-visible:border-ring focus-visible:ring-0 md:text-[length:inherit] dark:bg-transparent",
+						Attributes: templ.Attributes{
+							"maxlength": services.MaxNoteTitleLength,
+						},
+					})
+				</div>
 				// the words set what is typed next or the line the cursor is on, the bubble at a
 				// selection changes the selected text
 				// the switch wraps to its own row when the buttons would not all fit beside it
 				<div id="note-tools" hidden class="sticky top-0 z-10 -mx-1 -mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-secondary px-1 py-1 max-lg:top-13">
-					<div role="toolbar" aria-controls="note-editor" class="flex min-w-0 grow items-center gap-0.5 overflow-x-auto scrollbar-none">
-						@noteToolButton("bold", "", "bold", locales.LK_NotesBold)
-						@noteToolButton("italic", "", "italic", locales.LK_NotesItalic)
-						@noteToolButton("link", "", "link", locales.LK_NotesLink)
+					// relative: the buttons' sr-only labels are absolute, past the scroll edge they would widen the page
+					<div role="toolbar" aria-controls="note-editor" class="relative flex min-w-0 grow items-center gap-0.5 overflow-x-auto scrollbar-none">
+						@noteToolButton("bold", "", "bold", locales.LK_NotesBold, "B")
+						@noteToolButton("italic", "", "italic", locales.LK_NotesItalic, "I")
+						@noteToolButton("link", "", "link", locales.LK_NotesLink, "K")
 						<span class="mx-1 h-6 w-px shrink-0 bg-foreground/15" aria-hidden="true"></span>
-						@noteToolButton("formatBlock", "h2", "heading", locales.LK_NotesHeading)
-						@noteToolButton("formatBlock", "blockquote", "quote", locales.LK_NotesQuote)
-						@noteToolButton("insertUnorderedList", "", "list", locales.LK_NotesList)
-						@noteToolButton("insertOrderedList", "", "list-ordered", locales.LK_NotesNumbered)
+						@noteToolButton("formatBlock", "h2", "heading", locales.LK_NotesHeading, "")
+						@noteToolButton("formatBlock", "blockquote", "quote", locales.LK_NotesQuote, "")
+						@noteToolButton("insertUnorderedList", "", "list", locales.LK_NotesList, "")
+						@noteToolButton("insertOrderedList", "", "list-ordered", locales.LK_NotesNumbered, "")
+						<span class="mx-1 h-6 w-px shrink-0 bg-foreground/15" aria-hidden="true"></span>
+						@noteToolButton("image", "", "image", locales.LK_NotesImage, "")
+						// no data-cmd: that one is off in the markdown view, where the emoji go in the textarea
+						@tooltip.Tooltip() {
+							@button.Button(button.Props{
+								Variant: button.VariantGhost,
+								Class:   "h-11 w-11 shrink-0 px-0",
+								Attributes: utils.MergeAttributes(tooltip.Trigger(ctx), templ.Attributes{
+									"data-emoji-insert": "#note-editor",
+									"aria-haspopup":     "dialog",
+									"aria-expanded":     "false",
+									"aria-label":        utils.T(ctx, locales.LK_EmojiButton),
+								}),
+							}) {
+								@navIcon("smile", "size-4")
+								<span class="sr-only">
+									@components.T(locales.LK_EmojiButton)
+								</span>
+							}
+							@noteToolTip(locales.LK_EmojiButton, "")
+						}
+						// has no name, so the form never sends it, note-editor.js adds the picked files to the request
+						<input id="note-image-input" type="file" accept="image/*" multiple hidden/>
 					</div>
 					<label class="flex min-h-11 shrink-0 cursor-pointer items-center gap-2 pr-2 text-sm text-muted-foreground">
 						@components.T(locales.LK_NotesMarkdown)
@@ -285,7 +314,24 @@ templ NoteEditor(actor services.Membership, f NoteForm) {
 				<div id="note-render-failed" hidden>
 					@formError(utils.T(ctx, locales.LK_NotesRenderFailed))
 				</div>
-				<div class="note-paper">
+				// note-editor.js writes the message when the images would not go through, before anything is sent;
+				// the alert is a live region, so it is announced when its text is set
+				<div
+					id="note-images-error"
+					hidden
+					data-max-images={ strconv.Itoa(services.MaxNoteImages) }
+					data-max-size={ strconv.FormatInt(services.MaxFileSize, 10) }
+					data-too-many={ utils.T(ctx, locales.LK_NotesImagesTooMany, services.MaxNoteImages) }
+					data-too-large={ utils.T(ctx, locales.LK_NotesImagesTooLarge, services.MaxFileSize>>20) }
+					data-not-image={ utils.T(ctx, locales.LK_NotesImagesNotImage) }
+				>
+					<p role="alert" class="flex items-start gap-2 text-sm font-medium text-destructive">
+						@navIcon("alert", "mt-px size-4 shrink-0")
+						<span class="min-w-0 wrap-break-word"></span>
+					</p>
+				</div>
+				// the sheet is where the writing goes, so the text gets nearly all of it
+				<div class="note-paper p-3 sm:p-4">
 					<label for="note-body" class="sr-only">
 						@components.T(locales.LK_NotesBody)
 					</label>
@@ -298,7 +344,7 @@ templ NoteEditor(actor services.Membership, f NoteForm) {
 						aria-multiline="true"
 						aria-label={ utils.T(ctx, locales.LK_NotesBody) }
 						data-render={ routes.URL(routes.NoteRender, actor.HouseholdID) }
-						class="note-body -mx-2 min-h-64 max-w-[65ch] rounded-lg px-2 py-1 leading-relaxed outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+						class="note-body -mx-2 min-h-64 rounded-lg px-2 py-1 leading-relaxed outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
 					>
 						@noteHTML(f.Input.BodyMD)
 					</div>
@@ -382,7 +428,8 @@ templ NoteEditor(actor services.Membership, f NoteForm) {
 							"aria-describedby": "note-body-hint",
 						},
 					})
-					@field.Description(field.DescriptionProps{ID: "note-body-hint", Class: "mt-2 text-xs"}) {
+					// padding: the component zeroes a last child's top margin
+					@field.Description(field.DescriptionProps{ID: "note-body-hint", Class: "pt-4 text-xs"}) {
 						@components.T(locales.LK_NotesBodyHint)
 					}
 				</div>
@@ -399,29 +446,44 @@ templ NoteEditor(actor services.Membership, f NoteForm) {
 				</div>
 			</div>
 		</form>
+		@emojiPanel()
 	}
 }
 
-// noteToolButton is an icon and word in the editor's top bar, lit while its style is on where
-// the cursor is; value is the block of formatBlock
-templ noteToolButton(command, value, icon string, label locales.LK) {
+// noteToolButton is an icon in the editor's top bar, named by its label and a tooltip, lit while its
+// style is on where the cursor is; value is the block of formatBlock, key the letter of its shortcut
+templ noteToolButton(command, value, icon string, label locales.LK, key string) {
 	{{ attrs := templ.Attributes{"data-cmd": command} }}
 	if value != "" {
 		{{ attrs["data-value"] = value }}
 	}
-	if command != "link" {
+	if command != "link" && command != "image" {
 		{{ attrs["aria-pressed"] = "false" }}
 	}
-	@button.Button(button.Props{
-		Variant:    button.VariantGhost,
-		Class:      "h-11 shrink-0 gap-1.5 px-3 max-lg:w-11 max-lg:px-0 aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-[0_2px_0_var(--door-frame)]",
-		Attributes: attrs,
-	}) {
-		@navIcon(icon, "size-4")
-		// a phone or tablet shows only the icons, the label still names the button
-		<span class="max-lg:sr-only">
-			@components.T(label)
-		</span>
+	@tooltip.Tooltip() {
+		@button.Button(button.Props{
+			Variant:    button.VariantGhost,
+			Class:      "h-11 w-11 shrink-0 px-0 aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-[0_2px_0_var(--door-frame)]",
+			// the trigger's id comes from the Tooltip around it, so it is read in here
+			Attributes: utils.MergeAttributes(tooltip.Trigger(ctx), attrs),
+		}) {
+			@navIcon(icon, "size-4")
+			<span class="sr-only">
+				@components.T(label)
+			</span>
+		}
+		@noteToolTip(label, key)
+	}
+}
+
+// noteToolTip names a tool for mouse users, note-editor.js writes the shortcut as ⌘ on a Mac
+templ noteToolTip(label locales.LK, key string) {
+	@tooltip.Content(tooltip.ContentProps{Class: "pointer-coarse:hidden"}) {
+		@components.T(label)
+		if key != "" {
+			<span aria-hidden="true">·</span>
+			<kbd data-shortcut={ key }>{ "Ctrl+" + key }</kbd>
+		}
 	}
 }
 

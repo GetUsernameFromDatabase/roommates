@@ -238,6 +238,10 @@ en:
     yesterday-at: yesterday at %s
     length: The title must be 1 to %d characters long and the text at most %d
     empty: This note is empty
+    image: Image
+    images-too-large: Each image can be at most %d MB
+    images-not-image: Only images can go into a note
+    images-too-many: At most %d images per save
   files:
     none: No files yet
     upload: Upload a file
@@ -285,6 +289,36 @@ en:
     delete-keep: Delete, keep in Files
     delete-shared: "Removed from %d places\nDeleting the file takes it off everything it is attached to."
     keep: Keep in Files
+  emoji:
+    button: Emoji
+    categories-label: Categories
+    favorites-label: Favorites
+    loading: Loading…
+    network-error: Could not load the emoji
+    region-label: Emoji picker
+    search-description: When search results are available, press up or down to select and enter to choose.
+    search-label: Search
+    search-results-label: Search results
+    skin-tone-description: Skin tone, currently {skinTone}. Press to change it.
+    skin-tone-label: Choose a skin tone (currently {skinTone})
+    skin-tones-label: Skin tones
+    emoji-unsupported: Your browser does not support the newest emoji.
+    tone-default: Default
+    tone-light: Light
+    tone-medium-light: Medium-Light
+    tone-medium: Medium
+    tone-medium-dark: Medium-Dark
+    tone-dark: Dark
+    category-custom: Custom
+    category-smileys: Smileys and emotion
+    category-people: People and body
+    category-animals: Animals and nature
+    category-food: Food and drink
+    category-travel: Travel and places
+    category-activities: Activities
+    category-objects: Objects
+    category-symbols: Symbols
+    category-flags: Flags
   chat:
     reference: Add an existing file
     reference-search: Search files
@@ -308,6 +342,9 @@ en:
     replying-to: "Replying to %s"
     cancel-reply: Cancel reply
     reply-file: File
+  reactions:
+    add: React
+    chip-label: "%s %d: %s"
   push:
     label: Notifications
     denied: Notifications are blocked for this site in the browser settings

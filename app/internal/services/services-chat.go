@@ -37,7 +37,8 @@ type MessageFile = dbqueries.ListMessageFilesRow
 // Message is a chat message with its files
 type Message struct {
 	dbqueries.ListMessagesRow
-	Files []MessageFile
+	Files     []MessageFile
+	Reactions []Reaction
 	// LastFiles is how many files go with the message when it is deleted
 	LastFiles int
 }
@@ -174,7 +175,7 @@ func (s *DefaultService) SearchChat(ctx context.Context, actor Membership, befor
 	c := Chat{Messages: make([]Message, 0, len(rows)), HasOlder: len(rows) > ChatPageSize}
 	ids := make([]pgtype.UUID, 0, len(rows))
 	for _, r := range rows[:min(len(rows), ChatPageSize)] {
-		c.Messages = append(c.Messages, Message{ListMessagesRow: r, Files: nil, LastFiles: 0})
+		c.Messages = append(c.Messages, Message{ListMessagesRow: r, Files: nil, Reactions: nil, LastFiles: 0})
 		ids = append(ids, r.ID)
 	}
 	files, err := s.db.ListMessageFiles(ctx, dbqueries.ListMessageFilesParams{
@@ -197,6 +198,14 @@ func (s *DefaultService) SearchChat(ctx context.Context, actor Membership, befor
 			}
 		}
 	}
+	reactions, err := s.db.ListMessageReactions(ctx, dbqueries.ListMessageReactionsParams{
+		HouseholdID: actor.HouseholdID,
+		MessageIds:  ids,
+	})
+	if err != nil {
+		return Chat{}, err
+	}
+	groupReactions(c.Messages, reactions, actor.UserID)
 	if !before.At.Valid && q == "" {
 		if err := s.db.MarkChatRead(ctx, dbqueries.MarkChatReadParams{HouseholdID: actor.HouseholdID, UserID: actor.UserID}); err != nil {
 			return Chat{}, err

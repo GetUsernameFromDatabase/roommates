@@ -23,6 +23,7 @@ func TestChatRuns(t *testing.T) {
 			AuthorID:        author,
 			CreatedAt:       pgtype.Timestamptz{Time: at.Add(time.Duration(minutes) * time.Minute), InfinityModifier: pgtype.Finite, Valid: true},
 			Files:           nil,
+			Reactions:       nil,
 			LastFiles:       0,
 		}
 	}

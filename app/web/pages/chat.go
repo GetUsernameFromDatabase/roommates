@@ -1,8 +1,24 @@
 package pages
 
-import "github.com/a-h/templ"
+import (
+	"context"
+	"roommates/internal/services"
+	"roommates/internal/utils"
+	"strings"
+
+	"github.com/a-h/templ"
+)
 
 var chatScript = templ.NewOnceHandle()
+
+// reactionNames lists who gave a reaction, an erased account reads as a former member
+func reactionNames(ctx context.Context, r services.Reaction) string {
+	names := make([]string, len(r.Names))
+	for i, n := range r.Names {
+		names[i] = utils.MemberName(ctx, n)
+	}
+	return strings.Join(names, ", ")
+}
 
 const chatControlsClass = "shrink-0 gap-0.5 self-center px-0 pointer-events-none opacity-0 " +
 	"pointer-coarse:absolute pointer-coarse:-top-4 pointer-coarse:z-10 pointer-coarse:rounded-full pointer-coarse:bg-popover " +

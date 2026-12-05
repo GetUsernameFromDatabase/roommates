@@ -278,7 +278,7 @@ func (h *DefaultHandler) RestoreHousehold(ctx *gin.Context) {
 	case err == nil:
 		// the household page the banner is on, or home
 		next := routes.Home
-		if u, err := url.Parse(ctx.GetHeader("HX-Current-URL")); err == nil && strings.HasPrefix(u.Path, routes.URL(routes.Household, householdID)) {
+		if u, err := url.Parse(ctx.GetHeader(g.HHK_HXCurrentURL.String())); err == nil && strings.HasPrefix(u.Path, routes.URL(routes.Household, householdID)) {
 			next = u.RequestURI()
 		}
 		stay(ctx, next)

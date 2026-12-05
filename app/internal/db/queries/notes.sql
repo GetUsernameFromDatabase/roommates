@@ -24,8 +24,8 @@ SELECT n.id,
   n.pinned,
   n.edited_at,
   editor.username AS edited_by_name,
-  -- blank lines at the top would fill the slip's three lines
-  left(btrim(n.body_md, E' \t\r\n'), 160) AS excerpt
+  -- blank lines at the top would fill the slip's three lines, an image is no words
+  left(btrim(regexp_replace(n.body_md, '!\[[^\]]*\]\([^)]*\)', '', 'g'), E' \t\r\n'), 160) AS excerpt
 FROM notes n
   JOIN users editor ON editor.id = n.edited_by
 WHERE n.household_id = sqlc.arg(household_id)
@@ -74,6 +74,12 @@ WHERE id = sqlc.arg(id)
     visibility = 'household'
     OR author_id = sqlc.arg(user_id)
   );
+-- the body only, after pasted images got their file ids
+-- name: UpdateNoteBody :exec
+UPDATE notes
+SET body_md = sqlc.arg(body_md)
+WHERE id = sqlc.arg(id)
+  AND household_id = sqlc.arg(household_id);
 -- name: SetNotePinned :execrows
 UPDATE notes
 SET pinned = sqlc.arg(pinned)

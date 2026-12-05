@@ -208,6 +208,7 @@ const (
 	ChatBadge         = Chat + "/badge"
 	ChatFiles         = Chat + "/files"
 	ChatMessageDelete = Chat + "/:" + ParamMessageID + "/delete"
+	ChatMessageReact  = Chat + "/:" + ParamMessageID + "/react"
 
 	Files      = Household + "/files"
 	File       = Files + "/:" + ParamFileID

@@ -24,7 +24,7 @@ func TestTUnescapesTextButNotArgs(t *testing.T) {
 		t.Errorf("a text without verbs must ignore its args, got %q", got)
 	}
 
-	if got := unescapeJSON(`a&b\"c\\d`);got != `a&b"c\d` {
+	if got := unescapeJSON(`a&b\"c\\d`); got != `a&b"c\d` {
 		t.Errorf("unescapeJSON = %q", got)
 	}
 	if got := unescapeJSON(`broken\`); got != `broken\` {

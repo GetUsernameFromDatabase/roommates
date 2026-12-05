@@ -238,6 +238,10 @@ et:
     yesterday-at: eile kell %s
     length: Pealkiri peab olema 1 kuni %d märki ja tekst kuni %d märki
     empty: See märge on tühi
+    image: Pilt
+    images-too-large: Iga pilt võib olla kuni %d MB
+    images-not-image: Märkmesse saab lisada ainult pilte
+    images-too-many: Korraga saab lisada kuni %d pilti
   files:
     none: Faile veel pole
     upload: Lae fail üles
@@ -285,6 +289,36 @@ et:
     delete-keep: Kustuta, hoia failide all
     delete-shared: "Eemaldatakse %d kohast\nFaili kustutamine eemaldab selle kõikjalt, kuhu see on lisatud."
     keep: Hoia failide all
+  emoji:
+    button: Emotikon
+    categories-label: Kategooriad
+    favorites-label: Lemmikud
+    loading: Laadin…
+    network-error: Emotikonide laadimine ebaõnnestus
+    region-label: Emotikonide valija
+    search-description: Kui otsingutulemused on olemas, vali nooleklahvidega ja kinnita sisestusklahviga.
+    search-label: Otsi
+    search-results-label: Otsingutulemused
+    skin-tone-description: Nahatoon, praegu {skinTone}. Vajuta muutmiseks.
+    skin-tone-label: Vali nahatoon (praegu {skinTone})
+    skin-tones-label: Nahatoonid
+    emoji-unsupported: Sinu brauser ei toeta uusimaid emotikone.
+    tone-default: Vaikimisi
+    tone-light: Hele
+    tone-medium-light: Keskmiselt hele
+    tone-medium: Keskmine
+    tone-medium-dark: Keskmiselt tume
+    tone-dark: Tume
+    category-custom: Kohandatud
+    category-smileys: Naerunäod ja emotsioonid
+    category-people: Inimesed ja keha
+    category-animals: Loomad ja loodus
+    category-food: Toit ja jook
+    category-travel: Reisimine ja kohad
+    category-activities: Tegevused
+    category-objects: Esemed
+    category-symbols: Sümbolid
+    category-flags: Lipud
   chat:
     reference: Lisa olemasolev fail
     reference-search: Otsi faile
@@ -308,6 +342,9 @@ et:
     replying-to: "Vastad kasutajale %s"
     cancel-reply: Tühista vastamine
     reply-file: Fail
+  reactions:
+    add: Reageeri
+    chip-label: "%s %d: %s"
   push:
     label: Teavitused
     denied: Teavitused on sellele saidile brauseri seadetes keelatud

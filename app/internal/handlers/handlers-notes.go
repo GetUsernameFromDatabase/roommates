@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"errors"
+	"mime/multipart"
 	"net/http"
 	g "roommates/internal/config"
 	"roommates/internal/locales"
@@ -21,6 +22,48 @@ func noteFromForm(ctx *gin.Context) services.NoteInput {
 		BodyMD:  ctx.PostForm("body"),
 		Private: ctx.PostForm("private") == "1",
 	}
+}
+
+// withNoteImages limits the request body and calls save with the form's "image" files,
+// [g.ErrorFileTooLarge] when the body is over the limit
+func withNoteImages(ctx *gin.Context, save func(images []services.Upload) error) error {
+	ctx.Request.Body = http.MaxBytesReader(ctx.Writer, ctx.Request.Body, services.MaxNoteUploadBody)
+	form, err := ctx.MultipartForm()
+	var tooLarge *http.MaxBytesError
+	switch {
+	case errors.As(err, &tooLarge):
+		return g.ErrorFileTooLarge
+	case errors.Is(err, http.ErrNotMultipart):
+		// a form without files
+		form = &multipart.Form{}
+	case err != nil:
+		return g.ErrorInvalidInput
+	}
+	var images []services.Upload
+	for _, header := range form.File["image"] {
+		f, err := header.Open()
+		if err != nil {
+			return err
+		}
+		defer f.Close() //nolint:errcheck // read only
+		images = append(images, services.Upload{Name: header.Filename, Body: f, Size: header.Size})
+	}
+	return save(images)
+}
+
+// noteSaveError is the status and message of the editor after a failed save, ok is false for other errors
+func noteSaveError(ctx *gin.Context, err error) (status int, message string, ok bool) {
+	switch {
+	case errors.Is(err, g.ErrorFileTooLarge):
+		return http.StatusRequestEntityTooLarge, utils.T(ctx.Request.Context(), locales.LK_NotesImagesTooLarge, services.MaxFileSize>>20), true
+	case errors.Is(err, g.ErrorNotImage):
+		return http.StatusUnprocessableEntity, utils.T(ctx.Request.Context(), locales.LK_NotesImagesNotImage), true
+	case errors.Is(err, g.ErrorTooManyFiles):
+		return http.StatusUnprocessableEntity, utils.T(ctx.Request.Context(), locales.LK_NotesImagesTooMany, services.MaxNoteImages), true
+	case errors.Is(err, g.ErrorInvalidInput):
+		return http.StatusUnprocessableEntity, noteLengthMessage(ctx), true
+	}
+	return 0, "", false
 }
 
 // pageError shows the not found page for [g.ErrorNotFound], the error page with 403 for
@@ -61,17 +104,23 @@ func (h *DefaultHandler) PageNewNote(ctx *gin.Context) {
 // CreateNote opens the new note
 func (h *DefaultHandler) CreateNote(ctx *gin.Context) {
 	actor := membershipFromContext(ctx)
-	in := noteFromForm(ctx)
-	noteID, err := h.service.CreateNote(ctx, actor, in)
-	switch {
-	case err == nil:
+	var noteID pgtype.UUID
+	err := withNoteImages(ctx, func(images []services.Upload) error {
+		var err error
+		noteID, err = h.service.CreateNote(ctx, actor, noteFromForm(ctx), images)
+		return err
+	})
+	if err == nil {
 		Redirect(ctx, routes.URL(routes.Note, actor.HouseholdID, noteID))
-	case errors.Is(err, g.ErrorInvalidInput):
-		RenderTemplStatus(ctx, http.StatusUnprocessableEntity, pages.NoteEditor(actor,
-			pages.NoteForm{NoteID: pgtype.UUID{}, Input: in, IsAuthor: true, ErrorMessage: noteLengthMessage(ctx)}))
-	default:
-		InternalError(ctx, err)
+		return
 	}
+	status, message, ok := noteSaveError(ctx, err)
+	if !ok {
+		InternalError(ctx, err)
+		return
+	}
+	RenderTemplStatus(ctx, status, pages.NoteEditor(actor,
+		pages.NoteForm{NoteID: pgtype.UUID{}, Input: noteFromForm(ctx), IsAuthor: true, ErrorMessage: message}))
 }
 
 // RenderNoteBody is the editor's formatted view of the markdown typed in its markdown view
@@ -143,26 +192,29 @@ func (h *DefaultHandler) UpdateNote(ctx *gin.Context) {
 		return
 	}
 	actor := membershipFromContext(ctx)
-	in := noteFromForm(ctx)
-	err = h.service.UpdateNote(ctx, actor, noteID, in)
-	switch {
-	case err == nil:
+	err = withNoteImages(ctx, func(images []services.Upload) error {
+		return h.service.UpdateNote(ctx, actor, noteID, noteFromForm(ctx), images)
+	})
+	if err == nil {
 		Redirect(ctx, routes.URL(routes.Note, actor.HouseholdID, noteID))
-	case errors.Is(err, g.ErrorInvalidInput):
-		// loaded only here, to know whether to show the private switch
-		n, ok := h.loadNote(ctx)
-		if !ok {
-			return
-		}
-		RenderTemplStatus(ctx, http.StatusUnprocessableEntity, pages.NoteEditor(actor, pages.NoteForm{
-			NoteID:       n.ID,
-			Input:        in,
-			IsAuthor:     n.AuthorID == actor.UserID,
-			ErrorMessage: noteLengthMessage(ctx),
-		}))
-	default:
-		pageError(ctx, err)
+		return
 	}
+	status, message, ok := noteSaveError(ctx, err)
+	if !ok {
+		pageError(ctx, err)
+		return
+	}
+	// loaded only here, to know whether to show the private switch
+	n, ok := h.loadNote(ctx)
+	if !ok {
+		return
+	}
+	RenderTemplStatus(ctx, status, pages.NoteEditor(actor, pages.NoteForm{
+		NoteID:       n.ID,
+		Input:        noteFromForm(ctx),
+		IsAuthor:     n.AuthorID == actor.UserID,
+		ErrorMessage: message,
+	}))
 }
 
 // noteAction runs an action on the :noteID note and goes to next with done ([stay] or [Redirect])

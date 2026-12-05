@@ -4,6 +4,7 @@ import (
 	"errors"
 	"mime/multipart"
 	"net/http"
+	"net/url"
 	g "roommates/internal/config"
 	"roommates/internal/locales"
 	"roommates/internal/routes"
@@ -24,7 +25,8 @@ func (h *DefaultHandler) PageChat(ctx *gin.Context) {
 		RenderTemplStatus(ctx, http.StatusNotFound, pages.NotFound())
 		return
 	}
-	h.renderChat(ctx, http.StatusOK, before, replyTo, "", "")
+	// ?search= narrows the messages (not q, the file picker has it)
+	h.renderChat(ctx, http.StatusOK, before, ctx.Query("search"), replyTo, "", "")
 }
 
 // optionalUUID is a zero UUID for an empty s
@@ -35,11 +37,27 @@ func optionalUUID(s string) (pgtype.UUID, error) {
 	return utils.ParseUUID(s)
 }
 
+// chatView is the older page and search of the chat page an htmx request came from, so an action on
+// a message keeps the reader where they were; anything else is the newest messages
+func chatView(ctx *gin.Context, actor services.Membership) (services.Cursor, string) {
+	u, err := url.Parse(ctx.GetHeader(g.HHK_HXCurrentURL.String()))
+	if err != nil || u.Path != routes.URL(routes.Chat, actor.HouseholdID) {
+		return services.Cursor{}, ""
+	}
+	// a bad cursor parses as the zero one, the newest messages
+	before, _ := services.ParseCursor(u.Query().Get("before"))
+	return before, u.Query().Get("search")
+}
+
+// renderChatView renders the chat the htmx request came from, see [chatView]
+func (h *DefaultHandler) renderChatView(ctx *gin.Context, status int, actor services.Membership) {
+	before, search := chatView(ctx, actor)
+	h.renderChat(ctx, status, before, search, pgtype.UUID{}, "", "")
+}
+
 // renderChat shows the composer answering replyTo, a message that is gone is no longer answered
-func (h *DefaultHandler) renderChat(ctx *gin.Context, status int, before services.Cursor, replyTo pgtype.UUID, draft, errorMessage string) {
+func (h *DefaultHandler) renderChat(ctx *gin.Context, status int, before services.Cursor, search string, replyTo pgtype.UUID, draft, errorMessage string) {
 	actor := membershipFromContext(ctx)
-	// ?search= narrows the messages (not q, the file picker has it), only pages have it
-	search := ctx.Query("search")
 	c, err := h.service.SearchChat(ctx, actor, before, search)
 	if err != nil {
 		swapMainOnError(ctx)
@@ -77,17 +95,21 @@ func (h *DefaultHandler) PostMessage(ctx *gin.Context) {
 	case err == nil && IsRequestHTMX(ctx):
 		// a ?reply= left in the address bar would answer the same message again after a reload
 		ctx.Header(g.HHK_HXReplaceURL.String(), routes.URL(routes.Chat, actor.HouseholdID))
-		h.renderChat(ctx, http.StatusOK, services.Cursor{}, pgtype.UUID{}, "", "")
+		h.renderChat(ctx, http.StatusOK, services.Cursor{}, "", pgtype.UUID{}, "", "")
 	case err == nil:
 		Redirect(ctx, routes.URL(routes.Chat, actor.HouseholdID))
+	// a failed send keeps the reader where they were, like the address bar does
 	case errors.Is(err, g.ErrorFileTooLarge):
-		h.renderChat(ctx, http.StatusRequestEntityTooLarge, services.Cursor{}, replyTo, body,
+		before, search := chatView(ctx, actor)
+		h.renderChat(ctx, http.StatusRequestEntityTooLarge, before, search, replyTo, body,
 			utils.T(c, locales.LK_ChatFilesTooLarge, services.MaxFileSize>>20))
 	case errors.Is(err, g.ErrorNotFound):
 		// the answered message is gone, the draft comes back without its banner and is sent as a plain message
-		h.renderChat(ctx, http.StatusUnprocessableEntity, services.Cursor{}, pgtype.UUID{}, body, "")
+		before, search := chatView(ctx, actor)
+		h.renderChat(ctx, http.StatusUnprocessableEntity, before, search, pgtype.UUID{}, body, "")
 	case errors.Is(err, g.ErrorInvalidInput):
-		h.renderChat(ctx, http.StatusUnprocessableEntity, services.Cursor{}, replyTo, body,
+		before, search := chatView(ctx, actor)
+		h.renderChat(ctx, http.StatusUnprocessableEntity, before, search, replyTo, body,
 			utils.T(c, locales.LK_ChatLength, services.MaxMessageFiles, services.MaxMessageLength))
 	default:
 		swapMainOnError(ctx)
@@ -149,11 +171,35 @@ func (h *DefaultHandler) DeleteMessage(ctx *gin.Context) {
 	switch {
 	case (err == nil || errors.Is(err, g.ErrorNotFound)) && IsRequestHTMX(ctx):
 		// the form swaps only the messages out of it, a message already gone (another tab) is no error
-		h.renderChat(ctx, http.StatusOK, services.Cursor{}, pgtype.UUID{}, "", "")
+		h.renderChatView(ctx, http.StatusOK, actor)
 	case err == nil:
 		Redirect(ctx, routes.URL(routes.Chat, actor.HouseholdID))
 	case errors.Is(err, g.ErrorNotFound):
 		RenderTemplStatus(ctx, http.StatusNotFound, pages.NotFound())
+	default:
+		InternalError(ctx, err)
+	}
+}
+
+// ReactMessage toggles the "emoji" field as the actor's reaction, htmx requests get the chat back
+func (h *DefaultHandler) ReactMessage(ctx *gin.Context) {
+	messageID, err := utils.ParseUUID(ctx.Param(routes.ParamMessageID))
+	if err != nil {
+		RenderTemplStatus(ctx, http.StatusNotFound, pages.NotFound())
+		return
+	}
+	actor := membershipFromContext(ctx)
+	err = h.service.ToggleReaction(ctx, actor, messageID, ctx.PostForm("emoji"))
+	switch {
+	case (err == nil || errors.Is(err, g.ErrorNotFound)) && IsRequestHTMX(ctx):
+		// a message deleted meanwhile (another tab) is no error, the refreshed chat just lacks it
+		h.renderChatView(ctx, http.StatusOK, actor)
+	case err == nil:
+		Redirect(ctx, routes.URL(routes.Chat, actor.HouseholdID))
+	case errors.Is(err, g.ErrorNotFound):
+		RenderTemplStatus(ctx, http.StatusNotFound, pages.NotFound())
+	case errors.Is(err, g.ErrorInvalidInput):
+		h.renderChatView(ctx, http.StatusUnprocessableEntity, actor)
 	default:
 		InternalError(ctx, err)
 	}

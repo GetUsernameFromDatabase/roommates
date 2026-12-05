@@ -34,6 +34,34 @@ func (q *Queries) DeleteMessage(ctx context.Context, arg DeleteMessageParams) (i
 	return result.RowsAffected(), nil
 }
 
+const deleteReaction = `-- name: DeleteReaction :execrows
+DELETE FROM message_reactions
+WHERE message_id = $1
+  AND household_id = $2
+  AND user_id = $3
+  AND emoji = $4
+`
+
+type DeleteReactionParams struct {
+	MessageID   pgtype.UUID `json:"message_id"`
+	HouseholdID pgtype.UUID `json:"household_id"`
+	UserID      pgtype.UUID `json:"user_id"`
+	Emoji       string      `json:"emoji"`
+}
+
+func (q *Queries) DeleteReaction(ctx context.Context, arg DeleteReactionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteReaction,
+		arg.MessageID,
+		arg.HouseholdID,
+		arg.UserID,
+		arg.Emoji,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getMessageAuthor = `-- name: GetMessageAuthor :one
 SELECT author_id
 FROM messages
@@ -133,6 +161,29 @@ func (q *Queries) InsertMessageFileRefs(ctx context.Context, arg InsertMessageFi
 	return result.RowsAffected(), nil
 }
 
+const insertReaction = `-- name: InsertReaction :exec
+INSERT INTO message_reactions (message_id, household_id, user_id, emoji)
+VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING
+`
+
+type InsertReactionParams struct {
+	MessageID   pgtype.UUID `json:"message_id"`
+	HouseholdID pgtype.UUID `json:"household_id"`
+	UserID      pgtype.UUID `json:"user_id"`
+	Emoji       string      `json:"emoji"`
+}
+
+// a double tap on the same emoji is no error, the first one wins
+func (q *Queries) InsertReaction(ctx context.Context, arg InsertReactionParams) error {
+	_, err := q.db.Exec(ctx, insertReaction,
+		arg.MessageID,
+		arg.HouseholdID,
+		arg.UserID,
+		arg.Emoji,
+	)
+	return err
+}
+
 const listMessageFiles = `-- name: ListMessageFiles :many
 SELECT f.id,
   r.message_id,
@@ -191,6 +242,55 @@ func (q *Queries) ListMessageFiles(ctx context.Context, arg ListMessageFilesPara
 			&i.SizeBytes,
 			&i.HasThumb,
 			&i.LastRef,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMessageReactions = `-- name: ListMessageReactions :many
+SELECT r.message_id,
+  r.emoji,
+  r.user_id,
+  u.username
+FROM message_reactions r
+  JOIN users u ON u.id = r.user_id
+WHERE r.household_id = $1
+  AND r.message_id = ANY($2::uuid [])
+ORDER BY r.created_at
+`
+
+type ListMessageReactionsParams struct {
+	HouseholdID pgtype.UUID   `json:"household_id"`
+	MessageIds  []pgtype.UUID `json:"message_ids"`
+}
+
+type ListMessageReactionsRow struct {
+	MessageID pgtype.UUID `json:"message_id"`
+	Emoji     string      `json:"emoji"`
+	UserID    pgtype.UUID `json:"user_id"`
+	Username  string      `json:"username"`
+}
+
+func (q *Queries) ListMessageReactions(ctx context.Context, arg ListMessageReactionsParams) ([]ListMessageReactionsRow, error) {
+	rows, err := q.db.Query(ctx, listMessageReactions, arg.HouseholdID, arg.MessageIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMessageReactionsRow
+	for rows.Next() {
+		var i ListMessageReactionsRow
+		if err := rows.Scan(
+			&i.MessageID,
+			&i.Emoji,
+			&i.UserID,
+			&i.Username,
 		); err != nil {
 			return nil, err
 		}

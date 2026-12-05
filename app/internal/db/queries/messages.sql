@@ -98,3 +98,23 @@ UPDATE memberships
 SET chat_read_at = CURRENT_TIMESTAMP
 WHERE household_id = $1
   AND user_id = $2;
+-- a double tap on the same emoji is no error, the first one wins
+-- name: InsertReaction :exec
+INSERT INTO message_reactions (message_id, household_id, user_id, emoji)
+VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING;
+-- name: DeleteReaction :execrows
+DELETE FROM message_reactions
+WHERE message_id = $1
+  AND household_id = $2
+  AND user_id = $3
+  AND emoji = $4;
+-- name: ListMessageReactions :many
+SELECT r.message_id,
+  r.emoji,
+  r.user_id,
+  u.username
+FROM message_reactions r
+  JOIN users u ON u.id = r.user_id
+WHERE r.household_id = sqlc.arg(household_id)
+  AND r.message_id = ANY(sqlc.arg(message_ids)::uuid [])
+ORDER BY r.created_at;
