@@ -4,8 +4,9 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	g "roommates/internal/config"
 	"testing"
+
+	g "roommates/internal/config"
 
 	"github.com/gin-gonic/gin"
 )

@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"net/http"
+
 	g "roommates/internal/config"
 	"roommates/internal/locales"
 	"roommates/internal/push"
@@ -72,8 +73,16 @@ func (h *DefaultHandler) Manifest(ctx *gin.Context) {
 		"scope":      routes.Home,
 		"display":    "standalone",
 		"icons": []gin.H{
-			{"src": routes.Icons + "/web-app-manifest-192x192.png", "sizes": "192x192", "type": "image/png"},
-			{"src": routes.Icons + "/web-app-manifest-512x512.png", "sizes": "512x512", "type": "image/png"},
+			{
+				"src":   routes.Icons + "/web-app-manifest-192x192.png",
+				"sizes": "192x192",
+				"type":  "image/png",
+			},
+			{
+				"src":   routes.Icons + "/web-app-manifest-512x512.png",
+				"sizes": "512x512",
+				"type":  "image/png",
+			},
 		},
 	})
 }

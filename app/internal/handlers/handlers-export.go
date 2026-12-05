@@ -13,7 +13,11 @@ import (
 
 // ExportExpenses downloads the expenses as CSV, ?format= is wide or long
 func (h *DefaultHandler) ExportExpenses(ctx *gin.Context) {
-	data, err := h.service.ExportExpenses(ctx.Request.Context(), membershipFromContext(ctx), ctx.DefaultQuery("format", services.ExportWide))
+	data, err := h.service.ExportExpenses(
+		ctx.Request.Context(),
+		membershipFromContext(ctx),
+		ctx.DefaultQuery("format", services.ExportWide),
+	)
 	sendCSV(ctx, "expenses", data, err)
 }
 
@@ -32,6 +36,9 @@ func sendCSV(ctx *gin.Context, name string, data []byte, err error) {
 		InternalError(ctx, err)
 		return
 	}
-	ctx.Header("Content-Disposition", `attachment; filename="`+name+"-"+time.Now().Format(time.DateOnly)+`.csv"`)
+	ctx.Header(
+		"Content-Disposition",
+		`attachment; filename="`+name+"-"+time.Now().Format(time.DateOnly)+`.csv"`,
+	)
 	ctx.Data(http.StatusOK, "text/csv; charset=utf-8", data)
 }

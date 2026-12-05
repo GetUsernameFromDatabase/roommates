@@ -3,14 +3,15 @@ package services
 import (
 	"cmp"
 	"context"
+	"slices"
+	"time"
+
 	g "roommates/internal/config"
 	"roommates/internal/db/dbqueries"
 	"roommates/internal/locales"
 	"roommates/internal/push"
 	"roommates/internal/routes"
 	"roommates/internal/utils"
-	"slices"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -19,8 +20,9 @@ import (
 type RecurringInput struct {
 	ExpenseInput
 	Interval string
-	// [time.DateOnly], the next due day the edit form was shown with: an IncurredOn still on it is no
-	// change, so a draft added since is not due again, "" compares with the stored one
+	// [time.DateOnly], the next due day the edit form was shown with:
+	// an IncurredOn still on it is no change, so a draft added since is not due again,
+	// "" compares with the stored one
 	ShownDue string
 }
 
@@ -85,7 +87,14 @@ func dateOf(t time.Time) pgtype.Date {
 }
 
 // insertRecurring starts a schedule of p from its date, call it in the expense's transaction
-func insertRecurring(ctx context.Context, q *dbqueries.Queries, p dbqueries.InsertExpenseParams, custom bool, interval string, shares []expenseShare) (pgtype.UUID, error) {
+func insertRecurring(
+	ctx context.Context,
+	q *dbqueries.Queries,
+	p dbqueries.InsertExpenseParams,
+	custom bool,
+	interval string,
+	shares []expenseShare,
+) (pgtype.UUID, error) {
 	id, err := q.InsertRecurring(ctx, dbqueries.InsertRecurringParams{
 		HouseholdID: p.HouseholdID,
 		PayerID:     p.PayerID,
@@ -104,7 +113,13 @@ func insertRecurring(ctx context.Context, q *dbqueries.Queries, p dbqueries.Inse
 }
 
 // insertRecurringShares stores who shares a schedule, their amounts only for a custom split
-func insertRecurringShares(ctx context.Context, q *dbqueries.Queries, id, householdID pgtype.UUID, custom bool, shares []expenseShare) error {
+func insertRecurringShares(
+	ctx context.Context,
+	q *dbqueries.Queries,
+	id, householdID pgtype.UUID,
+	custom bool,
+	shares []expenseShare,
+) error {
 	for _, sh := range shares {
 		var cents *int64
 		if custom {
@@ -125,8 +140,17 @@ func insertRecurringShares(ctx context.Context, q *dbqueries.Queries, id, househ
 // advanceRecurring moves the actor's schedule id on from due, the draft due then was added or
 // skipped: [g.ErrorNotFound] unless the actor pays it, a [FieldError] for [FieldRecurring]
 // when due is not its next due day any more, a second tab or a skip got there first
-func advanceRecurring(ctx context.Context, q *dbqueries.Queries, actor Membership, id pgtype.UUID, due pgtype.Date) (string, error) {
-	r, err := q.LockRecurring(ctx, dbqueries.LockRecurringParams{ID: id, HouseholdID: actor.HouseholdID})
+func advanceRecurring(
+	ctx context.Context,
+	q *dbqueries.Queries,
+	actor Membership,
+	id pgtype.UUID,
+	due pgtype.Date,
+) (string, error) {
+	r, err := q.LockRecurring(
+		ctx,
+		dbqueries.LockRecurringParams{ID: id, HouseholdID: actor.HouseholdID},
+	)
 	if err != nil {
 		return "", noRowsAs(err, g.ErrorNotFound)
 	}
@@ -145,8 +169,16 @@ func advanceRecurring(ctx context.Context, q *dbqueries.Queries, actor Membershi
 
 // lockRecurringToChange locks schedule id for the actor to edit or delete, [g.ErrorNotFound]
 // unless they pay it or own the household
-func lockRecurringToChange(ctx context.Context, q *dbqueries.Queries, actor Membership, id pgtype.UUID) (dbqueries.RecurringExpense, error) {
-	r, err := q.LockRecurring(ctx, dbqueries.LockRecurringParams{ID: id, HouseholdID: actor.HouseholdID})
+func lockRecurringToChange(
+	ctx context.Context,
+	q *dbqueries.Queries,
+	actor Membership,
+	id pgtype.UUID,
+) (dbqueries.RecurringExpense, error) {
+	r, err := q.LockRecurring(
+		ctx,
+		dbqueries.LockRecurringParams{ID: id, HouseholdID: actor.HouseholdID},
+	)
 	if err != nil {
 		return r, noRowsAs(err, g.ErrorNotFound)
 	}
@@ -157,23 +189,60 @@ func lockRecurringToChange(ctx context.Context, q *dbqueries.Queries, actor Memb
 }
 
 // ListRecurring returns the household's schedules, soonest due first
-func (s *DefaultService) ListRecurring(ctx context.Context, actor Membership) ([]RecurringRow, error) {
-	return s.listRecurring(ctx, dbqueries.ListRecurringParams{HouseholdID: actor.HouseholdID, ID: pgtype.UUID{}, DueFor: pgtype.UUID{}})
+func (s *DefaultService) ListRecurring(
+	ctx context.Context,
+	actor Membership,
+) ([]RecurringRow, error) {
+	return s.listRecurring(
+		ctx,
+		dbqueries.ListRecurringParams{
+			HouseholdID: actor.HouseholdID,
+			ID:          pgtype.UUID{},
+			DueFor:      pgtype.UUID{},
+		},
+	)
 }
 
 // ListDueRecurring returns the schedules the actor pays that are due, oldest first
-func (s *DefaultService) ListDueRecurring(ctx context.Context, actor Membership) ([]RecurringRow, error) {
-	return s.listRecurring(ctx, dbqueries.ListRecurringParams{HouseholdID: actor.HouseholdID, ID: pgtype.UUID{}, DueFor: actor.UserID})
+func (s *DefaultService) ListDueRecurring(
+	ctx context.Context,
+	actor Membership,
+) ([]RecurringRow, error) {
+	return s.listRecurring(
+		ctx,
+		dbqueries.ListRecurringParams{
+			HouseholdID: actor.HouseholdID,
+			ID:          pgtype.UUID{},
+			DueFor:      actor.UserID,
+		},
+	)
 }
 
-func (s *DefaultService) listRecurring(ctx context.Context, p dbqueries.ListRecurringParams) ([]RecurringRow, error) {
+func (s *DefaultService) listRecurring(
+	ctx context.Context,
+	p dbqueries.ListRecurringParams,
+) ([]RecurringRow, error) {
 	rows, err := s.db.ListRecurring(ctx, p)
-	return utils.Map(rows, func(r dbqueries.ListRecurringRow) RecurringRow { return RecurringRow{ListRecurringRow: r, Shares: nil} }), err
+	toRow := func(r dbqueries.ListRecurringRow) RecurringRow {
+		return RecurringRow{ListRecurringRow: r, Shares: nil}
+	}
+	return utils.Map(rows, toRow), err
 }
 
 // GetRecurring returns a schedule of the actor's household with its shares, or [g.ErrorNotFound]
-func (s *DefaultService) GetRecurring(ctx context.Context, actor Membership, id pgtype.UUID) (RecurringRow, error) {
-	rows, err := s.listRecurring(ctx, dbqueries.ListRecurringParams{HouseholdID: actor.HouseholdID, ID: id, DueFor: pgtype.UUID{}})
+func (s *DefaultService) GetRecurring(
+	ctx context.Context,
+	actor Membership,
+	id pgtype.UUID,
+) (RecurringRow, error) {
+	rows, err := s.listRecurring(
+		ctx,
+		dbqueries.ListRecurringParams{
+			HouseholdID: actor.HouseholdID,
+			ID:          id,
+			DueFor:      pgtype.UUID{},
+		},
+	)
 	if err != nil {
 		return RecurringRow{}, err
 	}
@@ -181,13 +250,21 @@ func (s *DefaultService) GetRecurring(ctx context.Context, actor Membership, id 
 		return RecurringRow{}, g.ErrorNotFound
 	}
 	r := rows[0]
-	r.Shares, err = s.db.ListRecurringShares(ctx, dbqueries.ListRecurringSharesParams{RecurringID: id, HouseholdID: actor.HouseholdID})
+	r.Shares, err = s.db.ListRecurringShares(
+		ctx,
+		dbqueries.ListRecurringSharesParams{RecurringID: id, HouseholdID: actor.HouseholdID},
+	)
 	return r, err
 }
 
 // UpdateRecurring saves a schedule, only its payer or an owner can; a new date starts it again
 // from that day, see [lockRecurringToChange] and [ExpenseInput.clean] for errors
-func (s *DefaultService) UpdateRecurring(ctx context.Context, actor Membership, id pgtype.UUID, in RecurringInput) error {
+func (s *DefaultService) UpdateRecurring(
+	ctx context.Context,
+	actor Membership,
+	id pgtype.UUID,
+	in RecurringInput,
+) error {
 	if !slices.Contains(g.Intervals, in.Interval) {
 		return g.ErrorInvalidInput
 	}
@@ -208,8 +285,8 @@ func (s *DefaultService) UpdateRecurring(ctx context.Context, actor Membership, 
 		if err != nil {
 			return err
 		}
-		// a new date starts it again from that day, a new interval alone counts from the next due day,
-		// the old anchor is on the old step
+		// a new date starts it again from that day,
+		// a new interval alone counts from the next due day, the old anchor is on the old step
 		anchor, next := r.Anchor, r.NextDue
 		switch {
 		case p.IncurredOn.Time.Format(time.DateOnly) != cmp.Or(in.ShownDue, r.NextDue.Time.Format(time.DateOnly)):
@@ -230,10 +307,20 @@ func (s *DefaultService) UpdateRecurring(ctx context.Context, actor Membership, 
 		}); err != nil {
 			return err
 		}
-		if err := q.DeleteRecurringShares(ctx, dbqueries.DeleteRecurringSharesParams{RecurringID: id, HouseholdID: actor.HouseholdID}); err != nil {
+		if err := q.DeleteRecurringShares(
+			ctx,
+			dbqueries.DeleteRecurringSharesParams{RecurringID: id, HouseholdID: actor.HouseholdID},
+		); err != nil {
 			return err
 		}
-		if err := insertRecurringShares(ctx, q, id, actor.HouseholdID, in.Custom, shares); err != nil {
+		if err := insertRecurringShares(
+			ctx,
+			q,
+			id,
+			actor.HouseholdID,
+			in.Custom,
+			shares,
+		); err != nil {
 			return err
 		}
 		// a schedule has no currency of its own, its drafts get the household's; read under the
@@ -243,12 +330,28 @@ func (s *DefaultService) UpdateRecurring(ctx context.Context, actor Membership, 
 			return err
 		}
 		cents := p.AmountCents
-		return logActivity(ctx, q, actor, ActivityEntry{Kind: g.ActRecurringEdited, SubjectID: id, TargetUserID: pgtype.UUID{}, Title: p.Title, AmountCents: &cents, Currency: h.Currency})
+		return logActivity(
+			ctx,
+			q,
+			actor,
+			ActivityEntry{
+				Kind:         g.ActRecurringEdited,
+				SubjectID:    id,
+				TargetUserID: pgtype.UUID{},
+				Title:        p.Title,
+				AmountCents:  &cents,
+				Currency:     h.Currency,
+			},
+		)
 	})
 }
 
 // DeleteRecurring ends a schedule, the expenses it added stay, see [lockRecurringToChange]
-func (s *DefaultService) DeleteRecurring(ctx context.Context, actor Membership, id pgtype.UUID) error {
+func (s *DefaultService) DeleteRecurring(
+	ctx context.Context,
+	actor Membership,
+	id pgtype.UUID,
+) error {
 	return s.inTx(ctx, func(q *dbqueries.Queries) error {
 		// the household is locked before the schedule like a leaver does, see [cleanChore]
 		if err := q.LockHousehold(ctx, actor.HouseholdID); err != nil {
@@ -258,21 +361,51 @@ func (s *DefaultService) DeleteRecurring(ctx context.Context, actor Membership, 
 		if err != nil {
 			return err
 		}
-		if err := rowsAffected(q.DeleteRecurring(ctx, dbqueries.DeleteRecurringParams{ID: id, HouseholdID: actor.HouseholdID})); err != nil {
+		params := dbqueries.DeleteRecurringParams{ID: id, HouseholdID: actor.HouseholdID}
+		if err := rowsAffected(q.DeleteRecurring(ctx, params)); err != nil {
 			return err
 		}
-		return logActivity(ctx, q, actor, ActivityEntry{Kind: g.ActRecurringDeleted, SubjectID: id, TargetUserID: pgtype.UUID{}, Title: r.Title, AmountCents: nil, Currency: ""})
+		return logActivity(
+			ctx,
+			q,
+			actor,
+			ActivityEntry{
+				Kind:         g.ActRecurringDeleted,
+				SubjectID:    id,
+				TargetUserID: pgtype.UUID{},
+				Title:        r.Title,
+				AmountCents:  nil,
+				Currency:     "",
+			},
+		)
 	})
 }
 
 // SkipRecurring moves the actor's schedule past the draft due on due, see [advanceRecurring]
-func (s *DefaultService) SkipRecurring(ctx context.Context, actor Membership, id pgtype.UUID, due pgtype.Date) error {
+func (s *DefaultService) SkipRecurring(
+	ctx context.Context,
+	actor Membership,
+	id pgtype.UUID,
+	due pgtype.Date,
+) error {
 	return s.inTx(ctx, func(q *dbqueries.Queries) error {
 		title, err := advanceRecurring(ctx, q, actor, id, due)
 		if err != nil {
 			return err
 		}
-		return logActivity(ctx, q, actor, ActivityEntry{Kind: g.ActRecurringSkipped, SubjectID: id, TargetUserID: pgtype.UUID{}, Title: title, AmountCents: nil, Currency: ""})
+		return logActivity(
+			ctx,
+			q,
+			actor,
+			ActivityEntry{
+				Kind:         g.ActRecurringSkipped,
+				SubjectID:    id,
+				TargetUserID: pgtype.UUID{},
+				Title:        title,
+				AmountCents:  nil,
+				Currency:     "",
+			},
+		)
 	})
 }
 
@@ -284,14 +417,20 @@ func (s *DefaultService) NotifyRecurringDue(ctx context.Context) error {
 	}
 	for _, r := range rows {
 		// claimed first, so two runs at once cannot both push
-		n, err := s.db.SetRecurringNotified(ctx, dbqueries.SetRecurringNotifiedParams{ID: r.ID, NextDue: r.NextDue})
+		n, err := s.db.SetRecurringNotified(
+			ctx,
+			dbqueries.SetRecurringNotifiedParams{ID: r.ID, NextDue: r.NextDue},
+		)
 		if err != nil {
 			return err
 		}
 		if n == 0 {
 			continue
 		}
-		payer, err := s.db.GetActiveMembership(ctx, dbqueries.GetActiveMembershipParams{HouseholdID: r.HouseholdID, UserID: r.PayerID})
+		payer, err := s.db.GetActiveMembership(
+			ctx,
+			dbqueries.GetActiveMembershipParams{HouseholdID: r.HouseholdID, UserID: r.PayerID},
+		)
 		if err != nil {
 			// left since the list was read, the trigger ended the schedule
 			if err = noRowsAs(err, nil); err != nil {
@@ -299,14 +438,25 @@ func (s *DefaultService) NotifyRecurringDue(ctx context.Context) error {
 			}
 			continue
 		}
-		s.notifyAsync(ctx, payer, g.NotifyRecurring, []pgtype.UUID{r.PayerID}, func(ctx context.Context, _ pgtype.UUID, _, household string) push.Message {
-			return push.Message{
-				Title: utils.T(ctx, locales.LK_RecurringPushTitle, household),
-				Body:  utils.T(ctx, locales.LK_RecurringPushBody, r.Title, utils.FormatDate(ctx, r.NextDue.Time)),
-				URL:   routes.URL(routes.Expenses, r.HouseholdID),
-				Tag:   "recurring-" + r.ID.String(),
-			}
-		})
+		s.notifyAsync(
+			ctx,
+			payer,
+			g.NotifyRecurring,
+			[]pgtype.UUID{r.PayerID},
+			func(ctx context.Context, _ pgtype.UUID, _, household string) push.Message {
+				return push.Message{
+					Title: utils.T(ctx, locales.LK_RecurringPushTitle, household),
+					Body: utils.T(
+						ctx,
+						locales.LK_RecurringPushBody,
+						r.Title,
+						utils.FormatDate(ctx, r.NextDue.Time),
+					),
+					URL: routes.URL(routes.Expenses, r.HouseholdID),
+					Tag: "recurring-" + r.ID.String(),
+				}
+			},
+		)
 	}
 	return nil
 }

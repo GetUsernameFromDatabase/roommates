@@ -99,7 +99,7 @@ templ ChatPage(actor services.Membership, c services.Chat, older bool, search st
 								Variant: button.VariantGhost,
 								Size:    button.SizeIconLg,
 								Class:   "size-11",
-								Attributes: utils.MergeAttributes(chatReplySwap(routes.URL(routes.Chat, actor.HouseholdID)),templ.Attributes{
+								Attributes: utils.MergeAttributes(chatReplySwap(routes.URL(routes.Chat, actor.HouseholdID)), templ.Attributes{
 									"aria-label": utils.T(ctx, locales.LK_ChatCancelReply),
 								}),
 							}) {

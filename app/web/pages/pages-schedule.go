@@ -9,8 +9,8 @@ import (
 	"roommates/internal/locales"
 )
 
-// scheduleNone is the schedule control's value for an event that does not repeat
-const scheduleNone = "none"
+// optionNone is the value of a select's "nothing" option, handlers read it as not a valid value
+const optionNone = "none"
 
 // schedulePick is what the [schedulePicker] shows: a weekdays schedule, "every N unit" and with
 // None also no repeat, which is a Unit of ""
@@ -25,7 +25,7 @@ type schedulePick struct {
 func (p schedulePick) value() string {
 	switch {
 	case p.None && p.Unit == "":
-		return scheduleNone
+		return optionNone
 	case p.Unit == g.ChoreUnitWeekdays:
 		return g.ChoreUnitWeekdays
 	}
@@ -34,7 +34,8 @@ func (p schedulePick) value() string {
 
 func (p schedulePick) options() []segmentOption {
 	if p.None {
-		return append([]segmentOption{{Value: scheduleNone, Label: locales.LK_CalendarRepeatNone}}, choreScheduleOptions...)
+		none := segmentOption{Value: optionNone, Label: locales.LK_CalendarRepeatNone}
+		return append([]segmentOption{none}, choreScheduleOptions...)
 	}
 	return choreScheduleOptions
 }

@@ -3,6 +3,9 @@ package middleware
 import (
 	"errors"
 	"net/http"
+	"slices"
+	"strings"
+
 	g "roommates/internal/config"
 	"roommates/internal/locales"
 	"roommates/internal/routes"
@@ -11,8 +14,6 @@ import (
 	"roommates/internal/utils"
 	"roommates/web/pages"
 	"roommates/web/renderer"
-	"slices"
-	"strings"
 
 	"github.com/a-h/templ"
 	"github.com/gin-gonic/gin"
@@ -45,8 +46,12 @@ func NewHouseholdMember(service *services.DefaultService) gin.HandlerFunc {
 		}
 
 		// a deleted household is read-only until it is purged, restoring it is outside this group
-		if m.DeletedAt.Valid && ctx.Request.Method != http.MethodGet && ctx.Request.Method != http.MethodHead &&
-			!slices.Contains(userSettings, strings.TrimPrefix(ctx.FullPath(), routes.HouseholdSettings)) {
+		if m.DeletedAt.Valid && ctx.Request.Method != http.MethodGet &&
+			ctx.Request.Method != http.MethodHead &&
+			!slices.Contains(
+				userSettings,
+				strings.TrimPrefix(ctx.FullPath(), routes.HouseholdSettings),
+			) {
 			readOnly(ctx, m)
 			return
 		}
@@ -92,9 +97,16 @@ func readOnly(ctx *gin.Context, m services.Membership) {
 		ctx.Header(g.HHK_HXReswap.String(), "innerHTML")
 		ctx.Header(g.HHK_HXPushURL.String(), "false")
 	}
-	page := pages.Notice(utils.T(rctx, locales.LK_OwnershipReadOnlyTitle),
-		utils.T(rctx, locales.LK_OwnershipReadOnly, utils.FormatDate(rctx, services.PurgeDate(m.DeletedAt))),
-		templ.SafeURL(routes.URL(routes.Household, m.HouseholdID)), utils.T(rctx, locales.LK_OwnershipBack))
+	page := pages.Notice(
+		utils.T(rctx, locales.LK_OwnershipReadOnlyTitle),
+		utils.T(
+			rctx,
+			locales.LK_OwnershipReadOnly,
+			utils.FormatDate(rctx, services.PurgeDate(m.DeletedAt)),
+		),
+		templ.SafeURL(routes.URL(routes.Household, m.HouseholdID)),
+		utils.T(rctx, locales.LK_OwnershipBack),
+	)
 	r := renderer.New(rctx, http.StatusForbidden, page)
 	ctx.Render(r.Status, r)
 	ctx.Abort()

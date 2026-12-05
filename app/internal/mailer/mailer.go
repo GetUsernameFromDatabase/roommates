@@ -3,6 +3,7 @@ package mailer
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/tls"
 	"fmt"
@@ -11,10 +12,11 @@ import (
 	"net"
 	"net/mail"
 	"net/smtp"
-	g "roommates/internal/config"
-	"roommates/internal/logger"
 	"strings"
 	"time"
+
+	g "roommates/internal/config"
+	"roommates/internal/logger"
 )
 
 var log = logger.Main.With().Str("package", "mailer").Logger()
@@ -82,7 +84,9 @@ func (m *SMTPMailer) Send(msg Message) error {
 		return err
 	}
 
-	conn, err := net.DialTimeout("tcp", net.JoinHostPort(m.Host, m.Port), smtpTimeout)
+	//exhaustruct:ignore
+	dialer := net.Dialer{Timeout: smtpTimeout}
+	conn, err := dialer.DialContext(context.Background(), "tcp", net.JoinHostPort(m.Host, m.Port))
 	if err != nil {
 		return err
 	}
@@ -92,7 +96,8 @@ func (m *SMTPMailer) Send(msg Message) error {
 		_ = conn.Close()
 		return err
 	}
-	defer c.Close() //nolint:errcheck // Quit below reports the real outcome
+	//nolint:errcheck // Quit below reports the real outcome
+	defer c.Close()
 
 	if ok, _ := c.Extension("STARTTLS"); ok {
 		//exhaustruct:ignore

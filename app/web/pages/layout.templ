@@ -133,13 +133,13 @@ templ householdNav(nav HouseholdNav) {
 		</div>
 		// the rooms of the household, on phones only the three used most
 		<ul class="mx-auto flex w-full max-w-lg px-2 py-1.5 sm:px-8 lg:mt-6 lg:max-w-none lg:flex-col lg:gap-1 lg:p-0">
-			@householdNavItem(routes.URL(routes.Household, nav.HouseholdID),locales.LK_NavShopping, "shopping", nav.Section == SectionShopping, "")
-			@householdNavItem(routes.URL(routes.Expenses, nav.HouseholdID),locales.LK_NavExpenses, "expenses", nav.Section == SectionExpenses, desktopOnly)
-			@householdNavItem(routes.URL(routes.Notes, nav.HouseholdID),locales.LK_NavNotes, "notes", nav.Section == SectionNotes, "")
-			@householdNavItem(routes.URL(routes.Files, nav.HouseholdID),locales.LK_NavFiles, "files", nav.Section == SectionFiles, desktopOnly)
-			@householdNavItem(routes.URL(routes.Chores, nav.HouseholdID),locales.LK_NavChores, "chores", nav.Section == SectionChores, desktopOnly)
-			@householdNavItem(routes.URL(routes.Calendar, nav.HouseholdID),locales.LK_NavCalendar, "calendar", nav.Section == SectionCalendar, desktopOnly)
-			@householdNavItem(routes.URL(routes.Chat, nav.HouseholdID),locales.LK_NavChat, "chat", nav.Section == SectionChat, "") {
+			@householdNavItem(routes.URL(routes.Household, nav.HouseholdID), locales.LK_NavShopping, "shopping", nav.Section == SectionShopping, "")
+			@householdNavItem(routes.URL(routes.Expenses, nav.HouseholdID), locales.LK_NavExpenses, "expenses", nav.Section == SectionExpenses, desktopOnly)
+			@householdNavItem(routes.URL(routes.Notes, nav.HouseholdID), locales.LK_NavNotes, "notes", nav.Section == SectionNotes, "")
+			@householdNavItem(routes.URL(routes.Files, nav.HouseholdID), locales.LK_NavFiles, "files", nav.Section == SectionFiles, desktopOnly)
+			@householdNavItem(routes.URL(routes.Chores, nav.HouseholdID), locales.LK_NavChores, "chores", nav.Section == SectionChores, desktopOnly)
+			@householdNavItem(routes.URL(routes.Calendar, nav.HouseholdID), locales.LK_NavCalendar, "calendar", nav.Section == SectionCalendar, desktopOnly)
+			@householdNavItem(routes.URL(routes.Chat, nav.HouseholdID), locales.LK_NavChat, "chat", nav.Section == SectionChat, "") {
 				// the chat page marks everything read
 				if nav.Section != SectionChat {
 					@ChatBadge(nav.HouseholdID, utils.GetUnreadChat(ctx))
@@ -148,9 +148,9 @@ templ householdNav(nav HouseholdNav) {
 		</ul>
 		// the house itself, set apart by space only
 		<ul class={ desktopOnly + " mt-6 flex flex-col gap-1" }>
-			@householdNavItem(routes.URL(routes.HouseholdPeople, nav.HouseholdID),locales.LK_NavPeople, "people", nav.Section == SectionPeople, "")
-			@householdNavItem(routes.URL(routes.HouseholdActivity, nav.HouseholdID),locales.LK_ActivityTitle, "activity", nav.Section == SectionActivity, "")
-			@householdNavItem(routes.URL(routes.HouseholdSettings, nav.HouseholdID),locales.LK_NavSettings, "settings", nav.Section == SectionSettings, "")
+			@householdNavItem(routes.URL(routes.HouseholdPeople, nav.HouseholdID), locales.LK_NavPeople, "people", nav.Section == SectionPeople, "")
+			@householdNavItem(routes.URL(routes.HouseholdActivity, nav.HouseholdID), locales.LK_ActivityTitle, "activity", nav.Section == SectionActivity, "")
+			@householdNavItem(routes.URL(routes.HouseholdSettings, nav.HouseholdID), locales.LK_NavSettings, "settings", nav.Section == SectionSettings, "")
 		</ul>
 		<div class={ desktopOnly + " mt-auto" }>
 			@logoutForm()
@@ -201,13 +201,13 @@ templ householdMenu(nav HouseholdNav) {
 			}
 		</summary>
 		<ul class={ menuPanelClass + " right-0 w-60 origin-top-right" }>
-			@householdMenuItem(routes.URL(routes.Expenses, nav.HouseholdID),locales.LK_NavExpenses, "expenses", nav.Section == SectionExpenses)
-			@householdMenuItem(routes.URL(routes.Files, nav.HouseholdID),locales.LK_NavFiles, "files", nav.Section == SectionFiles)
-			@householdMenuItem(routes.URL(routes.Chores, nav.HouseholdID),locales.LK_NavChores, "chores", nav.Section == SectionChores)
-			@householdMenuItem(routes.URL(routes.Calendar, nav.HouseholdID),locales.LK_NavCalendar, "calendar", nav.Section == SectionCalendar)
-			@householdMenuItem(routes.URL(routes.HouseholdPeople, nav.HouseholdID),locales.LK_NavPeople, "people", nav.Section == SectionPeople)
-			@householdMenuItem(routes.URL(routes.HouseholdActivity, nav.HouseholdID),locales.LK_ActivityTitle, "activity", nav.Section == SectionActivity)
-			@householdMenuItem(routes.URL(routes.HouseholdSettings, nav.HouseholdID),locales.LK_NavSettings, "settings", nav.Section == SectionSettings)
+			@householdMenuItem(routes.URL(routes.Expenses, nav.HouseholdID), locales.LK_NavExpenses, "expenses", nav.Section == SectionExpenses)
+			@householdMenuItem(routes.URL(routes.Files, nav.HouseholdID), locales.LK_NavFiles, "files", nav.Section == SectionFiles)
+			@householdMenuItem(routes.URL(routes.Chores, nav.HouseholdID), locales.LK_NavChores, "chores", nav.Section == SectionChores)
+			@householdMenuItem(routes.URL(routes.Calendar, nav.HouseholdID), locales.LK_NavCalendar, "calendar", nav.Section == SectionCalendar)
+			@householdMenuItem(routes.URL(routes.HouseholdPeople, nav.HouseholdID), locales.LK_NavPeople, "people", nav.Section == SectionPeople)
+			@householdMenuItem(routes.URL(routes.HouseholdActivity, nav.HouseholdID), locales.LK_ActivityTitle, "activity", nav.Section == SectionActivity)
+			@householdMenuItem(routes.URL(routes.HouseholdSettings, nav.HouseholdID), locales.LK_NavSettings, "settings", nav.Section == SectionSettings)
 			<li class="mt-1 border-t pt-1">
 				@logoutForm()
 			</li>

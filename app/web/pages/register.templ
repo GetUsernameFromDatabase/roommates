@@ -108,7 +108,7 @@ templ RegisterForm(m models.Register) {
 					Name:     "password_2",
 					Required: true,
 					Attributes: templ.Attributes{
-						"autocomplete": "new-password",
+						"autocomplete":     "new-password",
 						"aria-invalid":     len(passwordMatchValidations) > 0,
 						"aria-describedby": "password-2-errors",
 					},

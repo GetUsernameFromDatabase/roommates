@@ -18,7 +18,10 @@ func TestCN(t *testing.T) {
 		// v4 trailing important marker
 		{[]any{"group-data-[x]:p-2!", "group-data-[x]:p-4!"}, "group-data-[x]:p-4!"},
 		// clsx-style inputs
-		{[]any{"p-2", map[string]bool{"m-1": true, "m-2": false}, []string{"", "text-sm"}, nil}, "p-2 m-1 text-sm"},
+		{
+			[]any{"p-2", map[string]bool{"m-1": true, "m-2": false}, []string{"", "text-sm"}, nil},
+			"p-2 m-1 text-sm",
+		},
 	}
 	for _, tt := range tests {
 		if got := CN(tt.in...); got != tt.want {

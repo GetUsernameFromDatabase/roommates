@@ -2,10 +2,11 @@ package services
 
 import (
 	"context"
-	g "roommates/internal/config"
-	"roommates/internal/db/dbqueries"
 	"slices"
 	"time"
+
+	g "roommates/internal/config"
+	"roommates/internal/db/dbqueries"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -38,26 +39,39 @@ func (e Expense) EditInput(order []pgtype.UUID) ExpenseInput {
 }
 
 // UpdateExpense lets the payer change an expense, [g.ErrorNotFound] for anyone else, errors of
-// the input as [ExpenseInput.clean]; the amount and split change only without an [Expense.AmountLock],
-// with one an amount other than the old is a [FieldError] and the split is left as it is
+// the input as [ExpenseInput.clean];
+// the amount and split change only without an [Expense.AmountLock], with one an amount other than
+// the old is a [FieldError]
+// and the split is left as it is
 //
 // a paid share that changes is opened again: what was paid outside the app becomes a confirmed
 // payment from_edit, the payments spent on it are given back, and it is paid again only when
 // all that covers the new amount; each balance then moves by exactly the change of the share
-func (s *DefaultService) UpdateExpense(ctx context.Context, actor Membership, expenseID pgtype.UUID, in ExpenseInput) error {
+func (s *DefaultService) UpdateExpense(
+	ctx context.Context,
+	actor Membership,
+	expenseID pgtype.UUID,
+	in ExpenseInput,
+) error {
 	return s.inTx(ctx, func(q *dbqueries.Queries) error {
 		// a member leaving or the currency changing waits for the edit
 		if err := q.LockHousehold(ctx, actor.HouseholdID); err != nil {
 			return err
 		}
-		ex, err := q.GetExpenseToEdit(ctx, dbqueries.GetExpenseToEditParams{ID: expenseID, HouseholdID: actor.HouseholdID})
+		ex, err := q.GetExpenseToEdit(
+			ctx,
+			dbqueries.GetExpenseToEditParams{ID: expenseID, HouseholdID: actor.HouseholdID},
+		)
 		if err != nil {
 			return noRowsAs(err, g.ErrorNotFound)
 		}
 		if ex.PayerID != actor.UserID {
 			return g.ErrorNotFound
 		}
-		old, err := q.LockExpenseShares(ctx, dbqueries.LockExpenseSharesParams{ExpenseID: expenseID, HouseholdID: actor.HouseholdID})
+		old, err := q.LockExpenseShares(
+			ctx,
+			dbqueries.LockExpenseSharesParams{ExpenseID: expenseID, HouseholdID: actor.HouseholdID},
+		)
 		if err != nil {
 			return err
 		}
@@ -74,10 +88,14 @@ func (s *DefaultService) UpdateExpense(ctx context.Context, actor Membership, ex
 			IncurredOn:  date,
 		}
 		locked := ex.Currency != ex.HouseholdCurrency ||
-			slices.ContainsFunc(old, func(sh dbqueries.LockExpenseSharesRow) bool { return !sh.Active })
+			slices.ContainsFunc(
+				old,
+				func(sh dbqueries.LockExpenseSharesRow) bool { return !sh.Active },
+			)
 		if locked {
 			// the form disables the amount, so it is sent only by hand
-			if cents, err := ParseCents(in.Amount); in.Amount != "" && (err != nil || cents != ex.AmountCents) {
+			cents, err := ParseCents(in.Amount)
+			if in.Amount != "" && (err != nil || cents != ex.AmountCents) {
 				return FieldError{Field: FieldAmount}
 			}
 			if err := q.UpdateExpense(ctx, p); err != nil {
@@ -97,22 +115,57 @@ func (s *DefaultService) UpdateExpense(ctx context.Context, actor Membership, ex
 		if err := q.UpdateExpense(ctx, p); err != nil {
 			return err
 		}
-		if err := editShares(ctx, q, actor.HouseholdID, expenseID, actor.UserID, ex.Currency, old, shares); err != nil {
+		if err := editShares(
+			ctx,
+			q,
+			actor.HouseholdID,
+			expenseID,
+			actor.UserID,
+			ex.Currency,
+			old,
+			shares,
+		); err != nil {
 			return err
 		}
 		return logExpenseEdit(ctx, q, actor, p, ex.Currency)
 	})
 }
 
-// logExpenseEdit logs p in currency, the expense's own, which an older expense keeps after the household's changes
-func logExpenseEdit(ctx context.Context, q *dbqueries.Queries, actor Membership, p dbqueries.UpdateExpenseParams, currency string) error {
+// logExpenseEdit logs p in currency, the expense's own,
+// which an older expense keeps after the household's changes
+func logExpenseEdit(
+	ctx context.Context,
+	q *dbqueries.Queries,
+	actor Membership,
+	p dbqueries.UpdateExpenseParams,
+	currency string,
+) error {
 	cents := p.AmountCents
-	return logActivity(ctx, q, actor, ActivityEntry{Kind: g.ActExpenseEdited, SubjectID: p.ID, TargetUserID: pgtype.UUID{}, Title: p.Title, AmountCents: &cents, Currency: currency})
+	return logActivity(
+		ctx,
+		q,
+		actor,
+		ActivityEntry{
+			Kind:         g.ActExpenseEdited,
+			SubjectID:    p.ID,
+			TargetUserID: pgtype.UUID{},
+			Title:        p.Title,
+			AmountCents:  &cents,
+			Currency:     currency,
+		},
+	)
 }
 
-// editShares turns the locked old shares of an expense into shares, see [DefaultService.UpdateExpense]
-func editShares(ctx context.Context, q *dbqueries.Queries, householdID, expenseID, payerID pgtype.UUID, currency string,
-	old []dbqueries.LockExpenseSharesRow, shares []expenseShare) error {
+// editShares turns the locked old shares of an expense into shares,
+// see [DefaultService.UpdateExpense]
+func editShares(
+	ctx context.Context,
+	q *dbqueries.Queries,
+	householdID, expenseID, payerID pgtype.UUID,
+	currency string,
+	old []dbqueries.LockExpenseSharesRow,
+	shares []expenseShare,
+) error {
 	added := map[pgtype.UUID]int64{}
 	for _, sh := range shares {
 		added[sh.userID] = sh.cents
@@ -138,7 +191,10 @@ func editShares(ctx context.Context, q *dbqueries.Queries, householdID, expenseI
 					return err
 				}
 			}
-			if err := q.DeleteSettlementShares(ctx, dbqueries.DeleteSettlementSharesParams{ExpenseID: expenseID, UserID: o.UserID}); err != nil {
+			if err := q.DeleteSettlementShares(
+				ctx,
+				dbqueries.DeleteSettlementSharesParams{ExpenseID: expenseID, UserID: o.UserID},
+			); err != nil {
 				return err
 			}
 			if err := rowsAffected(q.SetExpenseSharePaid(ctx, dbqueries.SetExpenseSharePaidParams{
@@ -152,7 +208,14 @@ func editShares(ctx context.Context, q *dbqueries.Queries, householdID, expenseI
 			}
 		}
 		if !kept {
-			if err := q.DeleteExpenseShare(ctx, dbqueries.DeleteExpenseShareParams{ExpenseID: expenseID, UserID: o.UserID, HouseholdID: householdID}); err != nil {
+			if err := q.DeleteExpenseShare(
+				ctx,
+				dbqueries.DeleteExpenseShareParams{
+					ExpenseID:   expenseID,
+					UserID:      o.UserID,
+					HouseholdID: householdID,
+				},
+			); err != nil {
 				return err
 			}
 			continue
@@ -166,7 +229,15 @@ func editShares(ctx context.Context, q *dbqueries.Queries, householdID, expenseI
 			return err
 		}
 		if reopened {
-			if err := payIfCovered(ctx, q, householdID, expenseID, o.UserID, payerID, cents); err != nil {
+			if err := payIfCovered(
+				ctx,
+				q,
+				householdID,
+				expenseID,
+				o.UserID,
+				payerID,
+				cents,
+			); err != nil {
 				return err
 			}
 		}
@@ -189,11 +260,30 @@ func editShares(ctx context.Context, q *dbqueries.Queries, householdID, expenseI
 
 // payIfCovered marks an unpaid share paid when userID's confirmed payments to payerID cover all
 // of it, [payShare] would count an uncovered rest as paid outside the app
-func payIfCovered(ctx context.Context, q *dbqueries.Queries, householdID, expenseID, userID, payerID pgtype.UUID, cents int64) error {
-	if err := q.LockSettlementCredit(ctx, dbqueries.LockSettlementCreditParams{HouseholdID: householdID, FromUser: userID, ToUser: payerID}); err != nil {
+func payIfCovered(
+	ctx context.Context,
+	q *dbqueries.Queries,
+	householdID, expenseID, userID, payerID pgtype.UUID,
+	cents int64,
+) error {
+	if err := q.LockSettlementCredit(
+		ctx,
+		dbqueries.LockSettlementCreditParams{
+			HouseholdID: householdID,
+			FromUser:    userID,
+			ToUser:      payerID,
+		},
+	); err != nil {
 		return err
 	}
-	credits, err := q.ListSettlementCredit(ctx, dbqueries.ListSettlementCreditParams{HouseholdID: householdID, FromUser: userID, ToUser: payerID})
+	credits, err := q.ListSettlementCredit(
+		ctx,
+		dbqueries.ListSettlementCreditParams{
+			HouseholdID: householdID,
+			FromUser:    userID,
+			ToUser:      payerID,
+		},
+	)
 	if err != nil {
 		return err
 	}

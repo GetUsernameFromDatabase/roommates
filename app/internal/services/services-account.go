@@ -3,13 +3,14 @@ package services
 import (
 	"context"
 	"errors"
+	"time"
+
 	g "roommates/internal/config"
 	"roommates/internal/db/dbqueries"
 	"roommates/internal/locales"
 	"roommates/internal/mailer"
 	"roommates/internal/routes"
 	"roommates/internal/utils"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -20,7 +21,11 @@ import (
 var ErrorEmailUnchanged = errors.New("email unchanged")
 
 // checkPassword returns [g.ErrorInvalidCredential] if password is not the user's
-func (s *DefaultService) checkPassword(ctx context.Context, userID pgtype.UUID, password string) error {
+func (s *DefaultService) checkPassword(
+	ctx context.Context,
+	userID pgtype.UUID,
+	password string,
+) error {
 	hashed, err := s.db.GetUserPassword(ctx, userID)
 	if err != nil {
 		return err
@@ -33,7 +38,11 @@ func (s *DefaultService) checkPassword(ctx context.Context, userID pgtype.UUID, 
 
 // ChangePassword sets a new password if current is right, cancels a pending email change
 // and signs the user out everywhere, the caller signs the current session in again
-func (s *DefaultService) ChangePassword(ctx context.Context, userID pgtype.UUID, current, password string) error {
+func (s *DefaultService) ChangePassword(
+	ctx context.Context,
+	userID pgtype.UUID,
+	current, password string,
+) error {
 	if err := s.checkPassword(ctx, userID, current); err != nil {
 		return err
 	}
@@ -93,7 +102,11 @@ func (e AccountDeleteBlocked) Error() string {
 // returns [g.ErrorInvalidCredential] or [AccountDeleteBlocked], then nothing changed
 //
 // ctx gives the language of the email
-func (s *DefaultService) DeleteAccount(ctx context.Context, userID pgtype.UUID, password string) error {
+func (s *DefaultService) DeleteAccount(
+	ctx context.Context,
+	userID pgtype.UUID,
+	password string,
+) error {
 	if err := s.checkPassword(ctx, userID, password); err != nil {
 		return err
 	}
@@ -112,7 +125,10 @@ func (s *DefaultService) DeleteAccount(ctx context.Context, userID pgtype.UUID, 
 			if err := q.LockHousehold(ctx, h.ID); err != nil {
 				return err
 			}
-			actor, err := q.GetActiveMembership(ctx, dbqueries.GetActiveMembershipParams{HouseholdID: h.ID, UserID: userID})
+			actor, err := q.GetActiveMembership(
+				ctx,
+				dbqueries.GetActiveMembershipParams{HouseholdID: h.ID, UserID: userID},
+			)
 			if errors.Is(err, pgx.ErrNoRows) {
 				continue // removed meanwhile
 			} else if err != nil {
@@ -133,12 +149,25 @@ func (s *DefaultService) DeleteAccount(ctx context.Context, userID pgtype.UUID, 
 				if err := q.SoftDeleteHousehold(ctx, h.ID); err != nil {
 					return err
 				}
-				if err := logActivity(ctx, q, actor, ActivityEntry{Kind: g.ActHouseholdDeleted, SubjectID: pgtype.UUID{}, TargetUserID: pgtype.UUID{}, Title: h.Name, AmountCents: nil, Currency: ""}); err != nil {
+				if err := logActivity(
+					ctx,
+					q,
+					actor,
+					ActivityEntry{
+						Kind:         g.ActHouseholdDeleted,
+						SubjectID:    pgtype.UUID{},
+						TargetUserID: pgtype.UUID{},
+						Title:        h.Name,
+						AmountCents:  nil,
+						Currency:     "",
+					},
+				); err != nil {
 					return err
 				}
 				continue
 			}
-			// keeps going after a blocked one so the page can name them all, the rollback undoes the rest
+			// keeps going after a blocked one so the page can name them all,
+			// the rollback undoes the rest
 			switch err := leaveTx(ctx, q, actor); {
 			case errors.Is(err, g.ErrorLastOwner):
 				blocked.LastOwner = append(blocked.LastOwner, h.Name)
@@ -174,7 +203,12 @@ func (s *DefaultService) DeleteAccount(ctx context.Context, userID pgtype.UUID, 
 	s.sendAsync(mailer.Message{
 		To:      user.Email,
 		Subject: utils.T(ctx, locales.LK_MailAccountDeletedSubject),
-		Body:    utils.T(ctx, locales.LK_MailAccountDeletedBody, user.Username, utils.FormatDate(ctx, time.Now().Add(g.AccountEraseAfter))),
+		Body: utils.T(
+			ctx,
+			locales.LK_MailAccountDeletedBody,
+			user.Username,
+			utils.FormatDate(ctx, time.Now().Add(g.AccountEraseAfter)),
+		),
 	})
 	return nil
 }
@@ -206,11 +240,18 @@ func (s *DefaultService) EraseDeletedAccounts(ctx context.Context) error {
 	return nil
 }
 
-func (s *DefaultService) eraseAccount(ctx context.Context, userID pgtype.UUID, before pgtype.Timestamptz) error {
+func (s *DefaultService) eraseAccount(
+	ctx context.Context,
+	userID pgtype.UUID,
+	before pgtype.Timestamptz,
+) error {
 	var user dbqueries.LockAccountToEraseRow
 	err := s.inTx(ctx, func(q *dbqueries.Queries) error {
 		var err error
-		if user, err = q.LockAccountToErase(ctx, dbqueries.LockAccountToEraseParams{ID: userID, DeletedBefore: before}); err != nil {
+		if user, err = q.LockAccountToErase(
+			ctx,
+			dbqueries.LockAccountToEraseParams{ID: userID, DeletedBefore: before},
+		); err != nil {
 			return err
 		}
 		steps := []func(context.Context, pgtype.UUID) error{
@@ -248,7 +289,11 @@ func (s *DefaultService) eraseAccount(ctx context.Context, userID pgtype.UUID, b
 }
 
 // SetUsername saves a validated username, usernames are not unique
-func (s *DefaultService) SetUsername(ctx context.Context, userID pgtype.UUID, username string) error {
+func (s *DefaultService) SetUsername(
+	ctx context.Context,
+	userID pgtype.UUID,
+	username string,
+) error {
 	return s.db.UpdateUsername(ctx, dbqueries.UpdateUsernameParams{ID: userID, Username: username})
 }
 
@@ -256,7 +301,11 @@ func (s *DefaultService) SetUsername(ctx context.Context, userID pgtype.UUID, us
 // returns [g.ErrorInvalidCredential], [ErrorEmailUnchanged] or [g.ErrorAccountAlreadyExists]
 //
 // ctx gives the language of the email
-func (s *DefaultService) RequestEmailChange(ctx context.Context, userID pgtype.UUID, password, newEmail string) error {
+func (s *DefaultService) RequestEmailChange(
+	ctx context.Context,
+	userID pgtype.UUID,
+	password, newEmail string,
+) error {
 	if err := s.checkPassword(ctx, userID, password); err != nil {
 		return err
 	}
@@ -274,7 +323,14 @@ func (s *DefaultService) RequestEmailChange(ctx context.Context, userID pgtype.U
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
-	token, err := newEmailToken(ctx, s.db, userID, tokenKindEmailChange, emailChangeTokenValidFor, &email)
+	token, err := newEmailToken(
+		ctx,
+		s.db,
+		userID,
+		tokenKindEmailChange,
+		emailChangeTokenValidFor,
+		&email,
+	)
 	if err != nil {
 		return err
 	}
@@ -302,7 +358,10 @@ func (s *DefaultService) ConfirmEmailChange(ctx context.Context, token string) e
 		}
 		newEmail = row.NewEmail
 		// the unique email is the check, a failed one rolls back and the link stays usable
-		if err := q.UpdateUserEmail(ctx, dbqueries.UpdateUserEmailParams{ID: row.UserID, Email: newEmail}); err != nil {
+		if err := q.UpdateUserEmail(
+			ctx,
+			dbqueries.UpdateUserEmailParams{ID: row.UserID, Email: newEmail},
+		); err != nil {
 			if isUniqueViolation(err) {
 				return g.ErrorAccountAlreadyExists
 			}

@@ -2,6 +2,11 @@
 package services
 
 import (
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
 	"roommates/internal/db/dbqueries"
 	"roommates/internal/logger"
 	"roommates/internal/mailer"
@@ -9,10 +14,6 @@ import (
 	"roommates/internal/routes"
 	"roommates/internal/storage"
 	"roommates/internal/utils"
-	"strconv"
-	"strings"
-	"sync"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -37,7 +38,12 @@ type DefaultService struct {
 	stoppingOnce sync.Once
 }
 
-func NewDefaultService(dbpool *pgxpool.Pool, m mailer.Mailer, store storage.Store, pusher push.Pusher) *DefaultService {
+func NewDefaultService(
+	dbpool *pgxpool.Pool,
+	m mailer.Mailer,
+	store storage.Store,
+	pusher push.Pusher,
+) *DefaultService {
 	dbHandler := dbqueries.New(dbpool)
 	return &DefaultService{
 		db:      dbHandler,

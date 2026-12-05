@@ -1,9 +1,10 @@
 package models
 
 import (
-	l "roommates/internal/locales"
 	"strings"
 	"unicode/utf8"
+
+	l "roommates/internal/locales"
 )
 
 type Register struct {

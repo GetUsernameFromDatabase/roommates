@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+
 	g "roommates/internal/config"
 	"roommates/internal/events"
 	"roommates/internal/logger"
@@ -96,7 +97,8 @@ func stay(ctx *gin.Context, location string) {
 // backTo is [stay] when next is the page the htmx form is on, keeping its ?query such as a filter,
 // otherwise [Redirect] to next
 func backTo(ctx *gin.Context, next string) {
-	if u, err := url.Parse(ctx.GetHeader(g.HHK_HXCurrentURL.String())); err == nil && IsRequestHTMX(ctx) && u.Path == next {
+	current := ctx.GetHeader(g.HHK_HXCurrentURL.String())
+	if u, err := url.Parse(current); err == nil && IsRequestHTMX(ctx) && u.Path == next {
 		stay(ctx, u.RequestURI())
 		return
 	}

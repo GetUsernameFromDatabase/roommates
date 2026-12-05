@@ -25,7 +25,8 @@ const calendarAgendaDays = 30
 
 // calendarDayPath is the calendar on the month of day with day picked
 func calendarDayPath(householdID pgtype.UUID, day time.Time) string {
-	return routes.URL(routes.Calendar, householdID) + "?month=" + day.Format(pages.MonthLayout) + "&day=" + day.Format(time.DateOnly)
+	base := routes.URL(routes.Calendar, householdID)
+	return base + "?month=" + day.Format(pages.MonthLayout) + "&day=" + day.Format(time.DateOnly)
 }
 
 // eventFromContext is the :eventID of the request, or shows the not found page and returns false
@@ -113,7 +114,8 @@ func eventInputFromForm(ctx *gin.Context) services.EventInput {
 		in.RepeatUntil = strings.TrimSpace(ctx.PostForm("repeat_until"))
 	}
 	// "none" and anything else that is no minute count is no reminder
-	if m, err := strconv.Atoi(ctx.PostForm(utils.IfElse(in.AllDay, "remind_allday", "remind_timed"))); err == nil {
+	remindField := utils.IfElse(in.AllDay, "remind_allday", "remind_timed")
+	if m, err := strconv.Atoi(ctx.PostForm(remindField)); err == nil {
 		in.Remind = &m
 	}
 	for _, v := range ctx.PostFormArray("member") {
@@ -147,7 +149,12 @@ func newEventInput(today time.Time) services.EventInput {
 
 // renderCalendar shows the agenda of the next days and the month of ?month= with ?day= picked,
 // notice is the toast of what just happened, a nil form is the empty new event form, folded
-func (h *DefaultHandler) renderCalendar(ctx *gin.Context, status int, notice string, form *pages.EventForm) {
+func (h *DefaultHandler) renderCalendar(
+	ctx *gin.Context,
+	status int,
+	notice string,
+	form *pages.EventForm,
+) {
 	actor := membershipFromContext(ctx)
 	today, err := h.service.HouseholdToday(ctx, actor)
 	if err != nil {
@@ -155,7 +162,12 @@ func (h *DefaultHandler) renderCalendar(ctx *gin.Context, status int, notice str
 		return
 	}
 	today = services.DateOnly(today)
-	agenda, err := h.service.ListCalendar(ctx, actor, today, today.AddDate(0, 0, calendarAgendaDays))
+	agenda, err := h.service.ListCalendar(
+		ctx,
+		actor,
+		today,
+		today.AddDate(0, 0, calendarAgendaDays),
+	)
 	if err != nil {
 		InternalError(ctx, err)
 		return
@@ -169,7 +181,11 @@ func (h *DefaultHandler) renderCalendar(ctx *gin.Context, status int, notice str
 	if !today.Before(month) && today.Before(next) {
 		day = today
 	}
-	if d, err := time.Parse(time.DateOnly, ctx.Query("day")); err == nil && !d.Before(month) && d.Before(next) {
+	if d, err := time.Parse(
+		time.DateOnly,
+		ctx.Query("day"),
+	); err == nil && !d.Before(month) &&
+		d.Before(next) {
 		day = d
 	}
 	from, to := pages.CalendarGrid(month)
@@ -184,7 +200,14 @@ func (h *DefaultHandler) renderCalendar(ctx *gin.Context, status int, notice str
 		return
 	}
 	if form == nil {
-		form = &pages.EventForm{Input: newEventInput(today), Message: "", Field: "", Saved: false, Open: false, Scope: ""}
+		form = &pages.EventForm{
+			Input:   newEventInput(today),
+			Message: "",
+			Field:   "",
+			Saved:   false,
+			Open:    false,
+			Scope:   "",
+		}
 	}
 	view := pages.CalendarView{
 		Today:      today,
@@ -202,7 +225,8 @@ func (h *DefaultHandler) PageCalendar(ctx *gin.Context) {
 	h.renderCalendar(ctx, http.StatusOK, "", nil)
 }
 
-// CalendarAgenda is the next days of the phone's agenda from ?from= after the day ?last=, "load more"
+// CalendarAgenda is the next days of the phone's agenda from ?from= after the day ?last=,
+// "load more"
 // appends it
 func (h *DefaultHandler) CalendarAgenda(ctx *gin.Context) {
 	actor := membershipFromContext(ctx)
@@ -223,10 +247,14 @@ func (h *DefaultHandler) CalendarAgenda(ctx *gin.Context) {
 	}
 	// the last day already shown, its month is not named again
 	last, _ := time.Parse(time.DateOnly, ctx.Query("last"))
-	RenderTempl(ctx, pages.CalendarMore(actor, today, from.AddDate(0, 0, calendarAgendaDays), last, items))
+	RenderTempl(
+		ctx,
+		pages.CalendarMore(actor, today, from.AddDate(0, 0, calendarAgendaDays), last, items),
+	)
 }
 
-// CreateEvent adds the event and shows the calendar with it, an invalid form shows again with its error
+// CreateEvent adds the event and shows the calendar with it,
+// an invalid form shows again with its error
 func (h *DefaultHandler) CreateEvent(ctx *gin.Context) {
 	actor := membershipFromContext(ctx)
 	in := eventInputFromForm(ctx)
@@ -236,11 +264,34 @@ func (h *DefaultHandler) CreateEvent(ctx *gin.Context) {
 	case err == nil:
 		h.renderCalendar(ctx, http.StatusOK, utils.T(c, locales.LK_CalendarNoticeAdded), nil)
 	case errors.Is(err, services.ErrorTooManyEvents):
-		h.renderCalendar(ctx, http.StatusUnprocessableEntity, "",
-			&pages.EventForm{Input: in, Message: utils.T(c, locales.LK_CalendarTooMany, g.MaxUpcomingEvents), Field: "", Saved: false, Open: true, Scope: ""})
+		h.renderCalendar(
+			ctx,
+			http.StatusUnprocessableEntity,
+			"",
+			&pages.EventForm{
+				Input:   in,
+				Message: utils.T(c, locales.LK_CalendarTooMany, g.MaxUpcomingEvents),
+				Field:   "",
+				Saved:   false,
+				Open:    true,
+				Scope:   "",
+			},
+		)
 	case errors.Is(err, g.ErrorInvalidInput):
 		message, field := eventFormError(ctx, err)
-		h.renderCalendar(ctx, http.StatusUnprocessableEntity, "", &pages.EventForm{Input: in, Message: message, Field: field, Saved: false, Open: true, Scope: ""})
+		h.renderCalendar(
+			ctx,
+			http.StatusUnprocessableEntity,
+			"",
+			&pages.EventForm{
+				Input:   in,
+				Message: message,
+				Field:   field,
+				Saved:   false,
+				Open:    true,
+				Scope:   "",
+			},
+		)
 	default:
 		InternalError(ctx, err)
 	}
@@ -248,7 +299,15 @@ func (h *DefaultHandler) CreateEvent(ctx *gin.Context) {
 
 // renderEvent shows the event's page for its occurrence on on, a nil form is the event as it is
 // stored, with "Saved" when saved; fileError is the outcome of an upload
-func (h *DefaultHandler) renderEvent(ctx *gin.Context, status int, id pgtype.UUID, on time.Time, form *pages.EventForm, saved bool, fileError string) {
+func (h *DefaultHandler) renderEvent(
+	ctx *gin.Context,
+	status int,
+	id pgtype.UUID,
+	on time.Time,
+	form *pages.EventForm,
+	saved bool,
+	fileError string,
+) {
 	actor := membershipFromContext(ctx)
 	d, err := h.service.GetOccurrence(ctx, actor, id, on)
 	if err != nil {
@@ -261,7 +320,14 @@ func (h *DefaultHandler) renderEvent(ctx *gin.Context, status int, id pgtype.UUI
 		return
 	}
 	if form == nil {
-		form = &pages.EventForm{Input: d.Input, Message: "", Field: "", Saved: saved, Open: false, Scope: ""}
+		form = &pages.EventForm{
+			Input:   d.Input,
+			Message: "",
+			Field:   "",
+			Saved:   saved,
+			Open:    false,
+			Scope:   "",
+		}
 	}
 	RenderTemplStatus(ctx, status, pages.EventPage(actor, d, members, *form, fileError))
 }
@@ -310,7 +376,22 @@ func (h *DefaultHandler) UpdateEvent(ctx *gin.Context) {
 		h.renderEvent(ctx, http.StatusOK, id, moved, nil, true, "")
 	case errors.Is(err, g.ErrorInvalidInput):
 		message, field := eventFormError(ctx, err)
-		h.renderEvent(ctx, http.StatusUnprocessableEntity, id, d.On, &pages.EventForm{Input: in, Message: message, Field: field, Saved: false, Open: false, Scope: scope}, false, "")
+		h.renderEvent(
+			ctx,
+			http.StatusUnprocessableEntity,
+			id,
+			d.On,
+			&pages.EventForm{
+				Input:   in,
+				Message: message,
+				Field:   field,
+				Saved:   false,
+				Open:    false,
+				Scope:   scope,
+			},
+			false,
+			"",
+		)
 	default:
 		pageError(ctx, err)
 	}
@@ -329,7 +410,13 @@ func (h *DefaultHandler) DeleteEvent(ctx *gin.Context) {
 		pageError(ctx, err)
 		return
 	}
-	if err := h.service.DeleteEvent(ctx, actor, id, d.On, cmp.Or(ctx.PostForm("scope"), services.EventScopeAll)); err != nil {
+	if err := h.service.DeleteEvent(
+		ctx,
+		actor,
+		id,
+		d.On,
+		cmp.Or(ctx.PostForm("scope"), services.EventScopeAll),
+	); err != nil {
 		pageError(ctx, err)
 		return
 	}
@@ -359,6 +446,14 @@ func (h *DefaultHandler) UploadEventFile(ctx *gin.Context) {
 // the actor may change it
 func (h *DefaultHandler) EventFileTarget(ctx *gin.Context) (services.FileTarget, string, bool) {
 	id, ok := eventFromContext(ctx)
-	return services.FileTarget{NoteID: pgtype.UUID{}, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: id},
-		routes.URL(routes.CalendarEvent, membershipFromContext(ctx).HouseholdID, id), ok
+	target := services.FileTarget{
+		NoteID:         pgtype.UUID{},
+		ListID:         pgtype.UUID{},
+		ShoppingItemID: pgtype.UUID{},
+		ExpenseID:      pgtype.UUID{},
+		MessageID:      pgtype.UUID{},
+		EventID:        id,
+	}
+	path := routes.URL(routes.CalendarEvent, membershipFromContext(ctx).HouseholdID, id)
+	return target, path, ok
 }

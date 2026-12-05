@@ -269,7 +269,7 @@ templ fileRow(actor services.Membership, back, detach string, lastRef, shared bo
 					@button.Button(button.Props{
 						Type:    button.TypeSubmit,
 						Variant: button.VariantGhost,
-						Class:   utils.CN("h-11 px-3",utils.IfElse(lastRef, "text-destructive", "")),
+						Class:   utils.CN("h-11 px-3", utils.IfElse(lastRef, "text-destructive", "")),
 					}) {
 						@components.T(locales.LK_FilesDetach)
 					}

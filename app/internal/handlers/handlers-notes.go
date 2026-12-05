@@ -4,13 +4,14 @@ import (
 	"errors"
 	"mime/multipart"
 	"net/http"
+	"unicode/utf8"
+
 	g "roommates/internal/config"
 	"roommates/internal/locales"
 	"roommates/internal/routes"
 	"roommates/internal/services"
 	"roommates/internal/utils"
 	"roommates/web/pages"
-	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -45,21 +46,26 @@ func withNoteImages(ctx *gin.Context, save func(images []services.Upload) error)
 		if err != nil {
 			return err
 		}
-		defer f.Close() //nolint:errcheck // read only
+		//nolint:errcheck // read only
+		defer f.Close()
 		images = append(images, services.Upload{Name: header.Filename, Body: f, Size: header.Size})
 	}
 	return save(images)
 }
 
-// noteSaveError is the status and message of the editor after a failed save, ok is false for other errors
+// noteSaveError is the status and message of the editor after a failed save,
+// ok is false for other errors
 func noteSaveError(ctx *gin.Context, err error) (status int, message string, ok bool) {
+	c := ctx.Request.Context()
 	switch {
 	case errors.Is(err, g.ErrorFileTooLarge):
-		return http.StatusRequestEntityTooLarge, utils.T(ctx.Request.Context(), locales.LK_NotesImagesTooLarge, services.MaxFileSize>>20), true
+		message := utils.T(c, locales.LK_NotesImagesTooLarge, services.MaxFileSize>>20)
+		return http.StatusRequestEntityTooLarge, message, true
 	case errors.Is(err, g.ErrorNotImage):
-		return http.StatusUnprocessableEntity, utils.T(ctx.Request.Context(), locales.LK_NotesImagesNotImage), true
+		return http.StatusUnprocessableEntity, utils.T(c, locales.LK_NotesImagesNotImage), true
 	case errors.Is(err, g.ErrorTooManyFiles):
-		return http.StatusUnprocessableEntity, utils.T(ctx.Request.Context(), locales.LK_NotesImagesTooMany, services.MaxNoteImages), true
+		message := utils.T(c, locales.LK_NotesImagesTooMany, services.MaxNoteImages)
+		return http.StatusUnprocessableEntity, message, true
 	case errors.Is(err, g.ErrorInvalidInput):
 		return http.StatusUnprocessableEntity, noteLengthMessage(ctx), true
 	}
@@ -83,7 +89,12 @@ func pageError(ctx *gin.Context, err error) {
 }
 
 func noteLengthMessage(ctx *gin.Context) string {
-	return utils.T(ctx.Request.Context(), locales.LK_NotesLength, services.MaxNoteTitleLength, services.MaxNoteBodyLength)
+	return utils.T(
+		ctx.Request.Context(),
+		locales.LK_NotesLength,
+		services.MaxNoteTitleLength,
+		services.MaxNoteBodyLength,
+	)
 }
 
 func (h *DefaultHandler) PageNotes(ctx *gin.Context) {
@@ -98,7 +109,18 @@ func (h *DefaultHandler) PageNotes(ctx *gin.Context) {
 }
 
 func (h *DefaultHandler) PageNewNote(ctx *gin.Context) {
-	RenderTempl(ctx, pages.NoteEditor(membershipFromContext(ctx), pages.NoteForm{NoteID: pgtype.UUID{}, Input: services.NoteInput{}, IsAuthor: true, ErrorMessage: ""}))
+	RenderTempl(
+		ctx,
+		pages.NoteEditor(
+			membershipFromContext(ctx),
+			pages.NoteForm{
+				NoteID:       pgtype.UUID{},
+				Input:        services.NoteInput{},
+				IsAuthor:     true,
+				ErrorMessage: "",
+			},
+		),
+	)
 }
 
 // CreateNote opens the new note
@@ -119,8 +141,15 @@ func (h *DefaultHandler) CreateNote(ctx *gin.Context) {
 		InternalError(ctx, err)
 		return
 	}
-	RenderTemplStatus(ctx, status, pages.NoteEditor(actor,
-		pages.NoteForm{NoteID: pgtype.UUID{}, Input: noteFromForm(ctx), IsAuthor: true, ErrorMessage: message}))
+	RenderTemplStatus(ctx, status, pages.NoteEditor(
+		actor,
+		pages.NoteForm{
+			NoteID:       pgtype.UUID{},
+			Input:        noteFromForm(ctx),
+			IsAuthor:     true,
+			ErrorMessage: message,
+		},
+	))
 }
 
 // RenderNoteBody is the editor's formatted view of the markdown typed in its markdown view
@@ -155,10 +184,25 @@ func (h *DefaultHandler) PageNote(ctx *gin.Context) {
 }
 
 // renderNote shows the note with its files, errorMessage is the outcome of an upload
-func (h *DefaultHandler) renderNote(ctx *gin.Context, status int, n services.Note, errorMessage string) {
+func (h *DefaultHandler) renderNote(
+	ctx *gin.Context,
+	status int,
+	n services.Note,
+	errorMessage string,
+) {
 	actor := membershipFromContext(ctx)
-	files, err := h.service.AttachedFiles(ctx, actor,
-		services.FileTarget{NoteID: n.ID, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}})
+	files, err := h.service.AttachedFiles(
+		ctx,
+		actor,
+		services.FileTarget{
+			NoteID:         n.ID,
+			ListID:         pgtype.UUID{},
+			ShoppingItemID: pgtype.UUID{},
+			ExpenseID:      pgtype.UUID{},
+			MessageID:      pgtype.UUID{},
+			EventID:        pgtype.UUID{},
+		},
+	)
 	if err != nil {
 		InternalError(ctx, err)
 		return
@@ -218,8 +262,12 @@ func (h *DefaultHandler) UpdateNote(ctx *gin.Context) {
 }
 
 // noteAction runs an action on the :noteID note and goes to next with done ([stay] or [Redirect])
-func (h *DefaultHandler) noteAction(ctx *gin.Context, done func(*gin.Context, string), next func(householdID, noteID pgtype.UUID) string,
-	action func(actor services.Membership, noteID pgtype.UUID) error) {
+func (h *DefaultHandler) noteAction(
+	ctx *gin.Context,
+	done func(*gin.Context, string),
+	next func(householdID, noteID pgtype.UUID) string,
+	action func(actor services.Membership, noteID pgtype.UUID) error,
+) {
 	noteID, err := utils.ParseUUID(ctx.Param(routes.ParamNoteID))
 	if err != nil {
 		RenderTemplStatus(ctx, http.StatusNotFound, pages.NotFound())
@@ -235,15 +283,23 @@ func (h *DefaultHandler) noteAction(ctx *gin.Context, done func(*gin.Context, st
 
 // SetNotePinned takes the wanted state, not a toggle, so a stale page cannot undo others
 func (h *DefaultHandler) SetNotePinned(ctx *gin.Context) {
-	h.noteAction(ctx, stay, func(householdID, noteID pgtype.UUID) string { return routes.URL(routes.Note, householdID, noteID) },
+	h.noteAction(
+		ctx,
+		stay,
+		func(householdID, noteID pgtype.UUID) string { return routes.URL(routes.Note, householdID, noteID) },
 		func(actor services.Membership, noteID pgtype.UUID) error {
 			return h.service.SetNotePinned(ctx, actor, noteID, ctx.PostForm("pinned") == "1")
-		})
+		},
+	)
 }
 
 func (h *DefaultHandler) DeleteNote(ctx *gin.Context) {
-	h.noteAction(ctx, Redirect, func(householdID, _ pgtype.UUID) string { return routes.URL(routes.Notes, householdID) },
+	h.noteAction(
+		ctx,
+		Redirect,
+		func(householdID, _ pgtype.UUID) string { return routes.URL(routes.Notes, householdID) },
 		func(actor services.Membership, noteID pgtype.UUID) error {
 			return h.service.DeleteNote(ctx, actor, noteID)
-		})
+		},
+	)
 }

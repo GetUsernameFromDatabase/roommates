@@ -3,10 +3,11 @@ package services
 import (
 	"context"
 	"errors"
+	"strings"
+
 	g "roommates/internal/config"
 	"roommates/internal/db/dbqueries"
 	"roommates/internal/models"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
@@ -23,10 +24,14 @@ func NormalizeEmail(email string) string {
 // ~250ms per hash, see the auth rate limit in routes.go
 const bcryptCost = 12
 
-// compared against when the email is unknown, made once at start so it costs the same as a real hash
+// compared against when the email is unknown,
+// made once at start so it costs the same as a real hash
 var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("dummy"), bcryptCost)
 
-func (s *DefaultService) RegisterUser(ctx *gin.Context, user dbqueries.InsertUserParams) (*pgtype.UUID, error) {
+func (s *DefaultService) RegisterUser(
+	ctx *gin.Context,
+	user dbqueries.InsertUserParams,
+) (*pgtype.UUID, error) {
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(user.Password), bcryptCost)
 	if err != nil { // only happens if password is longer than 72 bytes
 		log.Error().Err(err).Msg("error processing password")
@@ -61,11 +66,18 @@ func isUniqueViolation(err error) bool {
 }
 
 // SetUserLanguage saves the language the user picked, it is put in the cookie on sign in
-func (s *DefaultService) SetUserLanguage(ctx context.Context, userID pgtype.UUID, lang string) error {
+func (s *DefaultService) SetUserLanguage(
+	ctx context.Context,
+	userID pgtype.UUID,
+	lang string,
+) error {
 	return s.db.SetUserLanguage(ctx, dbqueries.SetUserLanguageParams{ID: userID, Language: &lang})
 }
 
-func (s *DefaultService) ShouldUserBeSignedIn(ctx *gin.Context, req models.LoginRequest) (*dbqueries.GetUserCredentialsRow, error) {
+func (s *DefaultService) ShouldUserBeSignedIn(
+	ctx *gin.Context,
+	req models.LoginRequest,
+) (*dbqueries.GetUserCredentialsRow, error) {
 	credsInDB, err := s.db.GetUserCredentials(ctx, NormalizeEmail(req.Email))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

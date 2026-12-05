@@ -64,7 +64,10 @@ func editHelpers(t *testing.T, s *DefaultService, ownerM Membership) (
 	}
 	fromEdit = func(id pgtype.UUID) []dbqueries.ListDebtItemsRow {
 		t.Helper()
-		open, err := s.db.ListDebtItems(ctx, dbqueries.ListDebtItemsParams{HouseholdID: ownerM.HouseholdID, UserID: pgtype.UUID{}})
+		open, err := s.db.ListDebtItems(
+			ctx,
+			dbqueries.ListDebtItemsParams{HouseholdID: ownerM.HouseholdID, UserID: pgtype.UUID{}},
+		)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -116,7 +119,8 @@ func TestEditExpenseOverpaidOutside(t *testing.T) {
 	wantPaid("the cash covers the share", id, true)
 	made := fromEdit(id)
 	// a settlement is listed as a debt the other way, so the member who paid is ToUser
-	if len(made) != 1 || made[0].ToUser != memberM.UserID || made[0].AmountCents != 400 || made[0].Method != nil {
+	if len(made) != 1 || made[0].ToUser != memberM.UserID || made[0].AmountCents != 400 ||
+		made[0].Method != nil {
 		t.Fatalf("payment from the edit = %+v", made)
 	}
 }
@@ -164,7 +168,12 @@ func TestEditExpenseParticipants(t *testing.T) {
 
 	// someone added gets an unpaid share
 	alone := create(map[pgtype.UUID]string{ownerM.UserID: "8"}, "8")
-	if err := edit(ownerM, alone, map[pgtype.UUID]string{ownerM.UserID: "4", memberM.UserID: "4"}, "8"); err != nil {
+	if err := edit(
+		ownerM,
+		alone,
+		map[pgtype.UUID]string{ownerM.UserID: "4", memberM.UserID: "4"},
+		"8",
+	); err != nil {
 		t.Fatal(err)
 	}
 	wantDebt("member added", -100)
@@ -181,37 +190,86 @@ func TestEditExpenseRefused(t *testing.T) {
 	wantErr(t, "member edits payer's expense", edit(memberM, id, shares, "10"), g.ErrorNotFound)
 	wantErr(t, "stranger edits", edit(strangerM, id, shares, "10"), g.ErrorNotFound)
 	var fe FieldError
-	if err := edit(ownerM, id, map[pgtype.UUID]string{memberM.UserID: "9"}, "10"); !errors.As(err, &fe) || fe.Field != FieldShares {
+	if err := edit(
+		ownerM,
+		id,
+		map[pgtype.UUID]string{memberM.UserID: "9"},
+		"10",
+	); !errors.As(err, &fe) ||
+		fe.Field != FieldShares {
 		t.Fatalf("shares not adding up: %v", err)
 	}
 
 	// the household moved to another currency, the old expense keeps its amount
-	if _, err := s.pool.Exec(ctx, "UPDATE households SET currency = 'USD' WHERE id = $1", ownerM.HouseholdID); err != nil {
+	if _, err := s.pool.Exec(
+		ctx,
+		"UPDATE households SET currency = 'USD' WHERE id = $1",
+		ownerM.HouseholdID,
+	); err != nil {
 		t.Fatal(err)
 	}
-	if err := edit(ownerM, id, map[pgtype.UUID]string{memberM.UserID: "12"}, "12"); !errors.As(err, &fe) || fe.Field != FieldAmount {
+	if err := edit(
+		ownerM,
+		id,
+		map[pgtype.UUID]string{memberM.UserID: "12"},
+		"12",
+	); !errors.As(err, &fe) ||
+		fe.Field != FieldAmount {
 		t.Fatalf("amount of an old currency expense: %v", err)
 	}
-	// the disabled amount is not sent, the rest still changes; a request now loads the household in USD
+	// the disabled amount is not sent, the rest still changes;
+	// a request now loads the household in USD
 	ownerNow := mustMembership(t, s, ownerM.HouseholdID, ownerM.UserID)
-	if err := s.UpdateExpense(ctx, ownerNow, id, ExpenseInput{Title: "Renamed", Amount: "", Category: "rent", IncurredOn: "2026-10-02",
-		Custom: false, Members: nil, Shares: nil, ListID: pgtype.UUID{}, ItemID: pgtype.UUID{}}); err != nil {
+	if err := s.UpdateExpense(
+		ctx,
+		ownerNow,
+		id,
+		ExpenseInput{
+			Title:      "Renamed",
+			Amount:     "",
+			Category:   "rent",
+			IncurredOn: "2026-10-02",
+			Custom:     false,
+			Members:    nil,
+			Shares:     nil,
+			ListID:     pgtype.UUID{},
+			ItemID:     pgtype.UUID{},
+		},
+	); err != nil {
 		t.Fatal(err)
 	}
 	e, err := s.GetExpense(ctx, ownerM, id)
-	if err != nil || e.Expense.Title != "Renamed" || e.Expense.AmountCents != 1000 || e.Expense.Currency == "USD" ||
+	if err != nil || e.Expense.Title != "Renamed" || e.Expense.AmountCents != 1000 ||
+		e.Expense.Currency == "USD" ||
 		e.AmountLock("USD") != AmountLockCurrency {
 		t.Fatalf("after editing an old currency expense = %+v, %v", e, err)
 	}
 	// the history shows the edit in the expense's own currency, not the household's new one
 	rows, err := s.ListActivity(ctx, ownerNow, Cursor{})
-	if err != nil || len(rows) == 0 || rows[0].Kind != g.ActExpenseEdited || rows[0].Currency == nil || *rows[0].Currency != e.Expense.Currency {
+	if err != nil || len(rows) == 0 || rows[0].Kind != g.ActExpenseEdited ||
+		rows[0].Currency == nil ||
+		*rows[0].Currency != e.Expense.Currency {
 		t.Fatalf("newest activity %+v, %v", rows[:min(len(rows), 1)], err)
 	}
 	// marking or deleting it would open its old-currency money in USD
-	wantErr(t, "mark an old currency share", s.SetExpenseSharePaid(ctx, ownerNow, id, memberM.UserID, true), g.ErrorNotFound)
-	wantErr(t, "delete an old currency expense", s.DeleteExpense(ctx, ownerNow, id), g.ErrorNotFound)
-	wantErr(t, "delete it keeping files", s.DeleteExpenseKeepingFiles(ctx, ownerNow, id), g.ErrorNotFound)
+	wantErr(
+		t,
+		"mark an old currency share",
+		s.SetExpenseSharePaid(ctx, ownerNow, id, memberM.UserID, true),
+		g.ErrorNotFound,
+	)
+	wantErr(
+		t,
+		"delete an old currency expense",
+		s.DeleteExpense(ctx, ownerNow, id),
+		g.ErrorNotFound,
+	)
+	wantErr(
+		t,
+		"delete it keeping files",
+		s.DeleteExpenseKeepingFiles(ctx, ownerNow, id),
+		g.ErrorNotFound,
+	)
 }
 
 // whatever the share was paid with, each balance moves by exactly the change of the share
@@ -248,7 +306,13 @@ func TestEditExpenseMovesBalanceByTheChange(t *testing.T) {
 			}
 			change := newShare - 600
 			if got := net(memberM) - memberBefore; got != -change {
-				t.Errorf("%s to %d: member's balance moved %d, want %d", paid, newShare, got, -change)
+				t.Errorf(
+					"%s to %d: member's balance moved %d, want %d",
+					paid,
+					newShare,
+					got,
+					-change,
+				)
 			}
 			if got := net(ownerM) - ownerBefore; got != change {
 				t.Errorf("%s to %d: owner's balance moved %d, want %d", paid, newShare, got, change)

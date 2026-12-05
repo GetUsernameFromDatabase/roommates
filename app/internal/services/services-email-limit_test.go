@@ -9,7 +9,13 @@ import (
 )
 
 func TestUserLimit(t *testing.T) {
-	l := userLimit{mu: sync.Mutex{}, limit: 2, window: time.Hour, windowEnd: time.Time{}, counts: map[pgtype.UUID]int{}}
+	l := userLimit{
+		mu:        sync.Mutex{},
+		limit:     2,
+		window:    time.Hour,
+		windowEnd: time.Time{},
+		counts:    map[pgtype.UUID]int{},
+	}
 	a := pgtype.UUID{Bytes: [16]byte{1}, Valid: true}
 	b := pgtype.UUID{Bytes: [16]byte{2}, Valid: true}
 	for range 3 {

@@ -5,8 +5,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path"
-	"roommates/web/assets"
 	"testing"
+
+	"roommates/web/assets"
 
 	"github.com/gin-gonic/gin"
 )
@@ -44,8 +45,15 @@ func TestAssetCaching(t *testing.T) {
 		}
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, req)
-		if w.Code != tc.status || w.Header().Get("Cache-Control") != tc.cacheControl || (tc.cacheControl != "") != (w.Header().Get("ETag") != "") {
-			t.Errorf("%s: status %d, Cache-Control %q, ETag %q", tc.url, w.Code, w.Header().Get("Cache-Control"), w.Header().Get("ETag"))
+		if w.Code != tc.status || w.Header().Get("Cache-Control") != tc.cacheControl ||
+			(tc.cacheControl != "") != (w.Header().Get("ETag") != "") {
+			t.Errorf(
+				"%s: status %d, Cache-Control %q, ETag %q",
+				tc.url,
+				w.Code,
+				w.Header().Get("Cache-Control"),
+				w.Header().Get("ETag"),
+			)
 		}
 	}
 }

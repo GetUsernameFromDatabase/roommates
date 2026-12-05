@@ -13,9 +13,10 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
-	"roommates/internal/logger"
 	"strconv"
 	"time"
+
+	"roommates/internal/logger"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -260,7 +261,7 @@ func (m *migrations) loadMigrationFiles() {
 	for _, file := range files {
 		// the dir is required to read from [migrationFS] later
 		// file.Name() just gets base name, seems like file.Info.Name() also does the same
-		// do not use [filepath.Join] as that uses os specific seperator
+		// do not use [filepath.Join] as that uses os specific separator
 		joinedName := dir + "/" + file.Name()
 		m.modifyAddMigration(joinedName)
 	}

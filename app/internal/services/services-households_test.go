@@ -6,14 +6,15 @@ import (
 	"crypto/rand"
 	"errors"
 	"os"
+	"strings"
+	"testing"
+	"time"
+
 	g "roommates/internal/config"
 	"roommates/internal/db"
 	"roommates/internal/db/dbqueries"
 	"roommates/internal/mailer"
 	"roommates/internal/models"
-	"strings"
-	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -37,7 +38,12 @@ func newTestService(t *testing.T) *DefaultService {
 	t.Cleanup(pool.Close)
 	db.LockTestDB(t, pool)
 	db.MigrateToLatest(pool)
-	return NewDefaultService(pool, &fakeMailer{sent: make(chan mailer.Message, 10)}, newFakeStore(), newFakePusher())
+	return NewDefaultService(
+		pool,
+		&fakeMailer{sent: make(chan mailer.Message, 10)},
+		newFakeStore(),
+		newFakePusher(),
+	)
 }
 
 // fakeMailer collects emails, [DefaultService] sends them from a goroutine
@@ -138,13 +144,18 @@ func mustMembership(t *testing.T, s *DefaultService, householdID, userID pgtype.
 
 // lockHouseholdInTx is a household change in flight, holding the lock until tx ends,
 // pid is its connection for [waitBlockedBy]
-func lockHouseholdInTx(t *testing.T, s *DefaultService, householdID pgtype.UUID) (tx pgx.Tx, pid int32) {
+func lockHouseholdInTx(
+	t *testing.T,
+	s *DefaultService,
+	householdID pgtype.UUID,
+) (tx pgx.Tx, pid int32) {
 	t.Helper()
 	tx, err := s.pool.Begin(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { tx.Rollback(context.Background()) }) //nolint:errcheck // no-op after commit
+	//nolint:errcheck // no-op after commit
+	t.Cleanup(func() { tx.Rollback(context.Background()) })
 	if err := s.db.WithTx(tx).LockHousehold(t.Context(), householdID); err != nil {
 		t.Fatal(err)
 	}
@@ -162,8 +173,10 @@ func waitBlockedBy(t *testing.T, s *DefaultService, pid int32) {
 		if time.Now().After(deadline) {
 			t.Fatal("nothing waited for the lock")
 		}
-		if err := s.pool.QueryRow(t.Context(),
-			"SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1::int = ANY(pg_blocking_pids(pid)))", pid,
+		if err := s.pool.QueryRow(
+			t.Context(),
+			"SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1::int = ANY(pg_blocking_pids(pid)))",
+			pid,
 		).Scan(&blocked); err != nil {
 			t.Fatal(err)
 		}
@@ -209,7 +222,9 @@ func wantErr(t *testing.T, step string, got, want error) {
 func TestHouseholdLifecycle(t *testing.T) {
 	s := newTestService(t)
 	ctx := context.Background()
-	owner, member, stranger := newVerifiedTestUser(t, s), newVerifiedTestUser(t, s), newTestUser(t, s)
+	owner := newVerifiedTestUser(t, s)
+	member := newVerifiedTestUser(t, s)
+	stranger := newTestUser(t, s)
 
 	householdID, err := s.CreateHousehold(ctx, owner, "  Flat 1 ", "Asia/Tokyo")
 	if err != nil {
@@ -227,7 +242,11 @@ func TestHouseholdLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h, err := s.GetHouseholdSettings(ctx, mustMembership(t, s, otherID, owner)); err != nil || h.TimeZone != "Europe/Tallinn" {
+	if h, err := s.GetHouseholdSettings(
+		ctx,
+		mustMembership(t, s, otherID, owner),
+	); err != nil ||
+		h.TimeZone != "Europe/Tallinn" {
 		t.Fatalf("default time zone %q %v", h.TimeZone, err)
 	}
 
@@ -385,10 +404,37 @@ func TestUpdateHousehold(t *testing.T) {
 	ownerM, memberM, _ := newTestHousehold(t, s)
 
 	const tz = "Europe/Tallinn"
-	wantErr(t, "member updates", s.UpdateHousehold(ctx, memberM, "Mine", "EUR", tz, 9), g.ErrorForbidden)
-	wantErr(t, "empty name", s.UpdateHousehold(ctx, ownerM, "  ", "EUR", tz, 9), g.ErrorInvalidInput)
-	wantErr(t, "long name", s.UpdateHousehold(ctx, ownerM, strings.Repeat("x", models.MaxHouseholdNameLength+1), "EUR", tz, 9), g.ErrorInvalidInput)
-	wantErr(t, "unknown currency", s.UpdateHousehold(ctx, ownerM, "Flat", "XYZ", tz, 9), g.ErrorInvalidInput)
+	wantErr(
+		t,
+		"member updates",
+		s.UpdateHousehold(ctx, memberM, "Mine", "EUR", tz, 9),
+		g.ErrorForbidden,
+	)
+	wantErr(
+		t,
+		"empty name",
+		s.UpdateHousehold(ctx, ownerM, "  ", "EUR", tz, 9),
+		g.ErrorInvalidInput,
+	)
+	wantErr(
+		t,
+		"long name",
+		s.UpdateHousehold(
+			ctx,
+			ownerM,
+			strings.Repeat("x", models.MaxHouseholdNameLength+1),
+			"EUR",
+			tz,
+			9,
+		),
+		g.ErrorInvalidInput,
+	)
+	wantErr(
+		t,
+		"unknown currency",
+		s.UpdateHousehold(ctx, ownerM, "Flat", "XYZ", tz, 9),
+		g.ErrorInvalidInput,
+	)
 	for _, bad := range []string{"", "Mars/Olympus", "posix/Europe/Tallinn", "EST5EDT"} {
 		err := s.UpdateHousehold(ctx, ownerM, "Flat", "EUR", bad, 9)
 		var fe FieldError
@@ -409,7 +455,9 @@ func TestUpdateHousehold(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := s.GetHouseholdSettings(ctx, memberM)
-	if err != nil || got.Name != "Home" || got.Currency != "USD" || !got.Settled || got.TimeZone != "America/New_York" || got.ReminderHour != 20 {
+	if err != nil || got.Name != "Home" || got.Currency != "USD" || !got.Settled ||
+		got.TimeZone != "America/New_York" ||
+		got.ReminderHour != 20 {
 		t.Fatalf("settings %+v %v", got, err)
 	}
 
@@ -426,7 +474,11 @@ func TestUpdateHousehold(t *testing.T) {
 	if !errors.As(err, &fe) || fe.Field != FieldCurrency {
 		t.Fatalf("error %v is not a currency FieldError", err)
 	}
-	if got, err = s.GetHouseholdSettings(ctx, ownerM); err != nil || got.Settled || got.Currency != "USD" {
+	if got, err = s.GetHouseholdSettings(
+		ctx,
+		ownerM,
+	); err != nil || got.Settled ||
+		got.Currency != "USD" {
 		t.Fatalf("settings with a debt %+v %v", got, err)
 	}
 	// the same currency is no change, a rename is fine
@@ -445,7 +497,10 @@ func TestUpdateHousehold(t *testing.T) {
 	if err := s.UpdateHousehold(ctx, ownerM, "Flat", "EUR", tz, 9); err != nil {
 		t.Fatalf("currency when even: %v", err)
 	}
-	rows, err := s.db.ListDebtItems(ctx, dbqueries.ListDebtItemsParams{HouseholdID: ownerM.HouseholdID, UserID: pgtype.UUID{}})
+	rows, err := s.db.ListDebtItems(
+		ctx,
+		dbqueries.ListDebtItemsParams{HouseholdID: ownerM.HouseholdID, UserID: pgtype.UUID{}},
+	)
 	if err != nil || len(rows) != 0 {
 		t.Fatalf("open items after the change %v %v", rows, err)
 	}
@@ -456,8 +511,18 @@ func TestTransferOwnershipAndStepDown(t *testing.T) {
 	ctx := context.Background()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
 
-	wantErr(t, "member transfers", s.TransferOwnership(ctx, memberM, ownerM.UserID), g.ErrorForbidden)
-	wantErr(t, "transfer to a stranger", s.TransferOwnership(ctx, ownerM, strangerM.UserID), g.ErrorNotFound)
+	wantErr(
+		t,
+		"member transfers",
+		s.TransferOwnership(ctx, memberM, ownerM.UserID),
+		g.ErrorForbidden,
+	)
+	wantErr(
+		t,
+		"transfer to a stranger",
+		s.TransferOwnership(ctx, ownerM, strangerM.UserID),
+		g.ErrorNotFound,
+	)
 	wantErr(t, "only owner steps down", s.StepDown(ctx, ownerM), g.ErrorLastOwner)
 
 	if err := s.TransferOwnership(ctx, ownerM, memberM.UserID); err != nil {
@@ -468,8 +533,14 @@ func TestTransferOwnershipAndStepDown(t *testing.T) {
 	if formerOwner.Role != g.RoleMember || newOwner.Role != g.RoleOwner {
 		t.Fatalf("roles after transfer: former %s, new %s", formerOwner.Role, newOwner.Role)
 	}
-	// a request of the owner's that ran at the same time (a double submit) loaded the role before the transfer
-	wantErr(t, "stale owner promotes itself back", s.PromoteMember(ctx, ownerM, ownerM.UserID), g.ErrorForbidden)
+	// a request of the owner's that ran at the same time (a double submit)
+	// loaded the role before the transfer
+	wantErr(
+		t,
+		"stale owner promotes itself back",
+		s.PromoteMember(ctx, ownerM, ownerM.UserID),
+		g.ErrorForbidden,
+	)
 	wantErr(t, "member steps down", s.StepDown(ctx, formerOwner), g.ErrorForbidden)
 	wantErr(t, "new only owner steps down", s.StepDown(ctx, newOwner), g.ErrorLastOwner)
 
@@ -499,7 +570,11 @@ func TestDeleteAndRestoreHousehold(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if settings, err := s.GetHouseholdSettings(ctx, ownerM); err != nil || len(settings.Debts) != 1 {
+	if settings, err := s.GetHouseholdSettings(
+		ctx,
+		ownerM,
+	); err != nil ||
+		len(settings.Debts) != 1 {
 		t.Fatalf("settings debts %+v, %v", settings.Debts, err)
 	}
 
@@ -524,8 +599,18 @@ func TestDeleteAndRestoreHousehold(t *testing.T) {
 		t.Fatalf("invites after delete %v, %v", invites, err)
 	}
 
-	wantErr(t, "member restores", s.RestoreHousehold(ctx, memberM.UserID, ownerM.HouseholdID), g.ErrorForbidden)
-	wantErr(t, "stranger restores", s.RestoreHousehold(ctx, strangerM.UserID, ownerM.HouseholdID), g.ErrorNotFound)
+	wantErr(
+		t,
+		"member restores",
+		s.RestoreHousehold(ctx, memberM.UserID, ownerM.HouseholdID),
+		g.ErrorForbidden,
+	)
+	wantErr(
+		t,
+		"stranger restores",
+		s.RestoreHousehold(ctx, strangerM.UserID, ownerM.HouseholdID),
+		g.ErrorNotFound,
+	)
 	if err := s.RestoreHousehold(ctx, ownerM.UserID, ownerM.HouseholdID); err != nil {
 		t.Fatal(err)
 	}
@@ -539,14 +624,29 @@ func TestPurgeDeletedHouseholds(t *testing.T) {
 	ctx := context.Background()
 	oldM, _, _ := newTestHousehold(t, s)
 	recentM, _, _ := newTestHousehold(t, s)
-	none := FileTarget{NoteID: pgtype.UUID{}, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}}
+	none := FileTarget{
+		NoteID:         pgtype.UUID{},
+		ListID:         pgtype.UUID{},
+		ShoppingItemID: pgtype.UUID{},
+		ExpenseID:      pgtype.UUID{},
+		MessageID:      pgtype.UUID{},
+		EventID:        pgtype.UUID{},
+	}
 	body := []byte("\x89PNG\r\n\x1a\n rest of the image")
-	fileID, err := s.UploadFile(ctx, oldM, none, "photo.png", bytes.NewReader(body), int64(len(body)))
+	fileID, err := s.UploadFile(
+		ctx,
+		oldM,
+		none,
+		"photo.png",
+		bytes.NewReader(body),
+		int64(len(body)),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var key string
-	if err := s.pool.QueryRow(ctx, "SELECT object_key FROM files WHERE id = $1", fileID).Scan(&key); err != nil {
+	if err := s.pool.QueryRow(ctx, "SELECT object_key FROM files WHERE id = $1", fileID).
+		Scan(&key); err != nil {
 		t.Fatal(err)
 	}
 	for _, m := range []Membership{oldM, recentM} {
@@ -584,7 +684,9 @@ func TestPurgeDeletedHouseholds(t *testing.T) {
 		t.Fatalf("recently deleted household purged: %v", err)
 	}
 	var queued int
-	if err := s.pool.QueryRow(ctx, "SELECT count(*) FROM file_purges WHERE object_key = $1", key).Scan(&queued); err != nil || queued != 1 {
+	if err := s.pool.QueryRow(ctx, "SELECT count(*) FROM file_purges WHERE object_key = $1", key).
+		Scan(&queued); err != nil ||
+		queued != 1 {
 		t.Fatalf("queued %d, %v", queued, err)
 	}
 }

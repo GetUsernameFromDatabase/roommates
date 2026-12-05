@@ -1,15 +1,22 @@
 package pages
 
 import (
-	"roommates/internal/services"
 	"testing"
 	"time"
+
+	"roommates/internal/services"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func TestChatRuns(t *testing.T) {
-	mari, jaan := pgtype.UUID{Bytes: [16]byte{1}, Valid: true}, pgtype.UUID{Bytes: [16]byte{2}, Valid: true}
+	mari, jaan := pgtype.UUID{
+		Bytes: [16]byte{1},
+		Valid: true,
+	}, pgtype.UUID{
+		Bytes: [16]byte{2},
+		Valid: true,
+	}
 	at := time.Date(2026, 10, 29, 14, 0, 0, 0, time.UTC)
 	msg := func(author pgtype.UUID, minutes int) services.Message {
 		return services.Message{
@@ -21,10 +28,14 @@ func TestChatRuns(t *testing.T) {
 			ReplyAuthorName: nil,
 			ReplyBody:       "",
 			AuthorID:        author,
-			CreatedAt:       pgtype.Timestamptz{Time: at.Add(time.Duration(minutes) * time.Minute), InfinityModifier: pgtype.Finite, Valid: true},
-			Files:           nil,
-			Reactions:       nil,
-			LastFiles:       0,
+			CreatedAt: pgtype.Timestamptz{
+				Time:             at.Add(time.Duration(minutes) * time.Minute),
+				InfinityModifier: pgtype.Finite,
+				Valid:            true,
+			},
+			Files:     nil,
+			Reactions: nil,
+			LastFiles: 0,
 		}
 	}
 	// newest first: jaan 14:20, mari 14:10, mari 14:06, mari 14:00
@@ -40,10 +51,21 @@ func TestChatRuns(t *testing.T) {
 		}
 	}
 	file := func(name string, thumb bool) services.MessageFile {
-		return services.MessageFile{ID: pgtype.UUID{}, MessageID: pgtype.UUID{}, Name: name, Mime: "", SizeBytes: 0, HasThumb: thumb, LastRef: false}
+		return services.MessageFile{
+			ID:        pgtype.UUID{},
+			MessageID: pgtype.UUID{},
+			Name:      name,
+			Mime:      "",
+			SizeBytes: 0,
+			HasThumb:  thumb,
+			LastRef:   false,
+		}
 	}
-	images, others := splitFiles([]services.MessageFile{file("a.jpg", true), file("b.pdf", false), file("c.png", true)})
-	if len(images) != 2 || images[0].Name != "a.jpg" || images[1].Name != "c.png" || len(others) != 1 || others[0].Name != "b.pdf" {
+	files := []services.MessageFile{file("a.jpg", true), file("b.pdf", false), file("c.png", true)}
+	images, others := splitFiles(files)
+	if len(images) != 2 || images[0].Name != "a.jpg" || images[1].Name != "c.png" ||
+		len(others) != 1 ||
+		others[0].Name != "b.pdf" {
 		t.Errorf("splitFiles = %v, %v", images, others)
 	}
 	for name, want := range map[string]string{"mari": "M", " õie": "Õ", "": "?"} {

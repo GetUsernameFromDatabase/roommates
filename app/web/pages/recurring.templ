@@ -15,7 +15,7 @@ import "time"
 templ HouseholdRecurring(actor services.Membership, rows []services.RecurringRow) {
 	{{ title := utils.T(ctx, locales.LK_RecurringTitle) }}
 	@appShell(title, &HouseholdNav{HouseholdID: actor.HouseholdID, Section: SectionExpenses}) {
-		@doorplateHeader(routes.URL(routes.Expenses, actor.HouseholdID),utils.T(ctx, locales.LK_ExpensesBack), title)
+		@doorplateHeader(routes.URL(routes.Expenses, actor.HouseholdID), utils.T(ctx, locales.LK_ExpensesBack), title)
 		@liveRegion("recurring", events.TopicExpenses) {
 			<section class="till-roll w-full max-w-2xl">
 				<div class="till-paper">
@@ -105,7 +105,7 @@ templ recurringDue(actor services.Membership, due []services.RecurringRow) {
 							<span class="tabular-nums">{ utils.FormatMoney(ctx, r.AmountCents, actor.Currency) }</span>
 						</p>
 						<div class="flex gap-2">
-							@button.Button(button.Props{Href: routes.URL(routes.ExpenseNew, actor.HouseholdID) + "?recurring=" + routes.ShortUUID(r.ID),Class: "h-11 px-4"}) {
+							@button.Button(button.Props{Href: routes.URL(routes.ExpenseNew, actor.HouseholdID) + "?recurring=" + routes.ShortUUID(r.ID), Class: "h-11 px-4"}) {
 								@components.T(locales.LK_RecurringAdd)
 							}
 							<form action={ routes.URL(routes.RecurringExpenseSkip, actor.HouseholdID, r.ID) } method="post" hx-boost="true">

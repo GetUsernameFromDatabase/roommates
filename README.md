@@ -89,7 +89,7 @@ Install [golangci-lint](https://golangci-lint.run/docs/welcome/install/local/)
 - `task build` builds for production → `bin/app`, the git version is logged at startup
 - `task generate` regenerates sqlc, locale keys, templ and script bundles
 - `task lint` / `sh scripts/lint.sh` runs staticcheck + golangci-lint
-- `task fmt` / `sh scripts/format.sh` runs `templ fmt` + `gofmt`
+- `task fmt` / `sh scripts/format.sh` runs `templ fmt` + `golangci-lint fmt` (gofmt + goimports + golines)
 - `go test ./...` (`task test`) skips DB tests unless `TEST_POSTGRES_DB` names a throwaway database (the migration test drops all tables), never the dev database
 
 Code generation (regenerate after editing the source, never edit the output):

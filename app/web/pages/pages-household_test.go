@@ -22,7 +22,14 @@ func TestSplitBought(t *testing.T) {
 	for _, c := range cases {
 		o, b := splitBought(c.items)
 		if len(o) != c.wantOpen || len(b) != c.wantIn {
-			t.Errorf("%s: got %d open and %d bought, want %d and %d", c.name, len(o), len(b), c.wantOpen, c.wantIn)
+			t.Errorf(
+				"%s: got %d open and %d bought, want %d and %d",
+				c.name,
+				len(o),
+				len(b),
+				c.wantOpen,
+				c.wantIn,
+			)
 		}
 	}
 }

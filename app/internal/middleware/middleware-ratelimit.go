@@ -2,10 +2,11 @@ package middleware
 
 import (
 	"net/http"
-	"roommates/internal/locales"
-	"roommates/internal/utils"
 	"sync"
 	"time"
+
+	"roommates/internal/locales"
+	"roommates/internal/utils"
 
 	"github.com/gin-gonic/gin"
 )
@@ -33,7 +34,10 @@ func NewRateLimit(limit int, window time.Duration) gin.HandlerFunc {
 		mu.Unlock()
 
 		if over {
-			c.String(http.StatusTooManyRequests, utils.T(c.Request.Context(), locales.LK_CommonTooManyRequests))
+			c.String(
+				http.StatusTooManyRequests,
+				utils.T(c.Request.Context(), locales.LK_CommonTooManyRequests),
+			)
 			c.Abort()
 			return
 		}

@@ -589,7 +589,7 @@ func JoinForm(code string) templ.Component {
 			}
 			templ_7745c5c3_Err = input.Input(input.Props{
 				ID:       "code",
-				Name:     "code",
+				Name:     routes.ParamInviteCode,
 				Type:     "text",
 				Value:    code,
 				Required: true,

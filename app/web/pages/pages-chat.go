@@ -1,12 +1,13 @@
 package pages
 
 import (
-	"roommates/internal/routes"
-	"roommates/internal/services"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"roommates/internal/routes"
+	"roommates/internal/services"
 
 	"github.com/a-h/templ"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -47,7 +48,8 @@ func chatReplySwap(url string) templ.Attributes {
 	}
 }
 
-// splitFiles is the images of a message (the files with a thumbnail) and its other files, each in order
+// splitFiles is the images of a message (the files with a thumbnail)
+// and its other files, each in order
 func splitFiles(fs []services.MessageFile) (images, others []services.MessageFile) {
 	for _, f := range fs {
 		if f.HasThumb {

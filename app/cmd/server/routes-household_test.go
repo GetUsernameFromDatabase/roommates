@@ -7,6 +7,9 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"strings"
+	"testing"
+
 	g "roommates/internal/config"
 	"roommates/internal/db"
 	"roommates/internal/db/dbqueries"
@@ -19,8 +22,6 @@ import (
 	"roommates/internal/services"
 	"roommates/internal/sessions"
 	"roommates/web/renderer"
-	"strings"
-	"testing"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -38,7 +39,9 @@ func randomUUID(t *testing.T) string {
 
 // newRouteTest is the app's router on the database named in TEST_POSTGRES_DB,
 // signIn registers a user and logs them in through the real route
-func newRouteTest(t *testing.T) (r *gin.Engine, service *services.DefaultService, signIn func(name string) (pgtype.UUID, []*http.Cookie)) {
+func newRouteTest(
+	t *testing.T,
+) (r *gin.Engine, service *services.DefaultService, signIn func(name string) (pgtype.UUID, []*http.Cookie)) {
 	t.Helper()
 	testDB := os.Getenv("TEST_POSTGRES_DB")
 	if testDB == "" {
@@ -69,7 +72,15 @@ func newRouteTest(t *testing.T) (r *gin.Engine, service *services.DefaultService
 	ginCtx, _ := gin.CreateTestContext(httptest.NewRecorder())
 	signIn = func(name string) (pgtype.UUID, []*http.Cookie) {
 		email := strings.ToLower(rand.Text()) + "@example.com"
-		id, err := service.RegisterUser(ginCtx, dbqueries.InsertUserParams{Email: email, Username: name, Password: password, Language: nil})
+		id, err := service.RegisterUser(
+			ginCtx,
+			dbqueries.InsertUserParams{
+				Email:    email,
+				Username: name,
+				Password: password,
+				Language: nil,
+			},
+		)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -95,8 +106,15 @@ func TestHouseholdRoutesHideFromStrangers(t *testing.T) {
 	}
 	household := householdID.String()
 
-	if w := send(r, http.MethodGet, routes.URL(routes.Household, household), nil, memberCookies); w.Code == http.StatusNotFound {
-		t.Fatalf("member got 404 on their household home: the test would pass with everything broken")
+	if w := send(
+		r,
+		http.MethodGet,
+		routes.URL(routes.Household, household),
+		nil,
+		memberCookies,
+	); w.Code == http.StatusNotFound {
+		t.Fatal("member got 404 on their household home: " +
+			"the test would pass with everything broken")
 	}
 
 	param := regexp.MustCompile(`:\w+`)
@@ -114,7 +132,13 @@ func TestHouseholdRoutesHideFromStrangers(t *testing.T) {
 			return randomUUID(t)
 		})
 		t.Run(route.Method+" "+route.Path, func(t *testing.T) {
-			if w := send(r, route.Method, path, nil, strangerCookies); w.Code != http.StatusNotFound {
+			if w := send(
+				r,
+				route.Method,
+				path,
+				nil,
+				strangerCookies,
+			); w.Code != http.StatusNotFound {
 				t.Errorf("stranger got %d, want 404", w.Code)
 			}
 		})
@@ -145,7 +169,13 @@ func TestDeletedHouseholdIsReadOnly(t *testing.T) {
 		t.Errorf("GET of a deleted household got %d, want 200", w.Code)
 	}
 	form := url.Values{"name": {"Groceries"}}
-	if w := send(r, http.MethodPost, routes.URL(routes.ShoppingLists, householdID), strings.NewReader(form.Encode()), cookies); w.Code != http.StatusForbidden {
+	if w := send(
+		r,
+		http.MethodPost,
+		routes.URL(routes.ShoppingLists, householdID),
+		strings.NewReader(form.Encode()),
+		cookies,
+	); w.Code != http.StatusForbidden {
 		t.Errorf("POST into a deleted household got %d, want 403", w.Code)
 	}
 	lists, err := service.GetHouseholdOverview(t.Context(), m)
@@ -160,14 +190,25 @@ func TestDeletedHouseholdIsReadOnly(t *testing.T) {
 		// a wrong password stops it before anything changes
 		routes.AccountDelete: {"current_password": {"wrong"}},
 	} {
-		if w := send(r, http.MethodPost, settings+route, strings.NewReader(form.Encode()), cookies); w.Code == http.StatusForbidden {
+		if w := send(
+			r,
+			http.MethodPost,
+			settings+route,
+			strings.NewReader(form.Encode()),
+			cookies,
+		); w.Code == http.StatusForbidden {
 			t.Errorf("POST %s in a deleted household was refused", route)
 		}
 	}
 }
 
 // send makes the request a same-origin browser would, so CrossOriginProtection lets it through
-func send(r *gin.Engine, method, path string, body *strings.Reader, cookies []*http.Cookie) *httptest.ResponseRecorder {
+func send(
+	r *gin.Engine,
+	method, path string,
+	body *strings.Reader,
+	cookies []*http.Cookie,
+) *httptest.ResponseRecorder {
 	var req *http.Request
 	if body != nil {
 		req = httptest.NewRequest(method, path, body)

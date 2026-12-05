@@ -4,6 +4,10 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+
 	g "roommates/internal/config"
 	"roommates/internal/locales"
 	"roommates/internal/models"
@@ -12,9 +16,6 @@ import (
 	"roommates/internal/sessions"
 	"roommates/internal/utils"
 	"roommates/web/pages"
-	"slices"
-	"strconv"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -31,7 +32,7 @@ func sessionUserID(ctx *gin.Context) (pgtype.UUID, error) {
 
 // PageInvite shows the household of ?code=, POST joins it
 func (h *DefaultHandler) PageInvite(ctx *gin.Context) {
-	code := services.NormalizeInviteCode(ctx.Query("code"))
+	code := services.NormalizeInviteCode(ctx.Query(routes.ParamInviteCode))
 	invite, err := h.service.GetInvite(ctx, code)
 	if err != nil {
 		if errors.Is(err, g.ErrorInviteInvalid) {
@@ -81,7 +82,11 @@ func (h *DefaultHandler) renderShopping(ctx *gin.Context, status int, errorMessa
 		stayInPlace(ctx)
 	}
 	// a failed create keeps the typed list name
-	RenderTemplStatus(ctx, status, pages.HouseholdShopping(actor, overview, errorMessage, ctx.PostForm("name")))
+	RenderTemplStatus(
+		ctx,
+		status,
+		pages.HouseholdShopping(actor, overview, errorMessage, ctx.PostForm("name")),
+	)
 }
 
 // PagePeople shows members and, for owners, invites
@@ -94,7 +99,11 @@ func (h *DefaultHandler) PagePeople(ctx *gin.Context) {
 }
 
 // renderPeople shows infoMessage as a toast and errorMessage by the action at (a pages.PeopleAt*)
-func (h *DefaultHandler) renderPeople(ctx *gin.Context, status int, infoMessage, at, errorMessage string) {
+func (h *DefaultHandler) renderPeople(
+	ctx *gin.Context,
+	status int,
+	infoMessage, at, errorMessage string,
+) {
 	actor := membershipFromContext(ctx)
 	overview, err := h.service.GetHouseholdOverview(ctx, actor)
 	if err != nil {
@@ -103,7 +112,10 @@ func (h *DefaultHandler) renderPeople(ctx *gin.Context, status int, infoMessage,
 	}
 	// an action answers htmx with the page itself, at the people address and where it was scrolled
 	if ctx.Request.Method == http.MethodPost && IsRequestHTMX(ctx) {
-		ctx.Header(g.HHK_HXReplaceURL.String(), routes.URL(routes.HouseholdPeople, actor.HouseholdID))
+		ctx.Header(
+			g.HHK_HXReplaceURL.String(),
+			routes.URL(routes.HouseholdPeople, actor.HouseholdID),
+		)
 		stayInPlace(ctx)
 	}
 	inviteURL := g.GetAppBaseURL() + routes.Invite + "?code="
@@ -112,12 +124,28 @@ func (h *DefaultHandler) renderPeople(ctx *gin.Context, status int, infoMessage,
 	if at == pages.PeopleAtInviteEmail {
 		inviteEmail = ctx.PostForm("email")
 	}
-	RenderTemplStatus(ctx, status, pages.HouseholdPeople(actor, overview, inviteURL, infoMessage, at, errorMessage, inviteEmail))
+	RenderTemplStatus(
+		ctx,
+		status,
+		pages.HouseholdPeople(
+			actor,
+			overview,
+			inviteURL,
+			infoMessage,
+			at,
+			errorMessage,
+			inviteEmail,
+		),
+	)
 }
 
 // householdAction runs an action of the people page and goes back to it,
 // an error shows by the action at (a pages.PeopleAt*)
-func (h *DefaultHandler) householdAction(ctx *gin.Context, at string, action func(actor services.Membership) error) {
+func (h *DefaultHandler) householdAction(
+	ctx *gin.Context,
+	at string,
+	action func(actor services.Membership) error,
+) {
 	actor := membershipFromContext(ctx)
 	err := action(actor)
 	switch {
@@ -179,41 +207,76 @@ func (h *DefaultHandler) SendInviteEmail(ctx *gin.Context) {
 	// the request context carries the language of the email
 	err := h.service.SendInviteEmail(ctx.Request.Context(), actor, model.Email)
 	if err != nil {
-		h.householdAction(ctx, pages.PeopleAtInviteEmail, func(services.Membership) error { return err })
+		h.householdAction(
+			ctx,
+			pages.PeopleAtInviteEmail,
+			func(services.Membership) error { return err },
+		)
 		return
 	}
 	// htmx gets the page with the toast in place, without JS the redirect carries the address
 	if IsRequestHTMX(ctx) {
-		h.renderPeople(ctx, http.StatusOK,
-			utils.T(ctx.Request.Context(), locales.LK_HouseholdInviteEmailSent, model.Email), "", "")
+		h.renderPeople(
+			ctx,
+			http.StatusOK,
+			utils.T(
+				ctx.Request.Context(),
+				locales.LK_HouseholdInviteEmailSent,
+				model.Email,
+			),
+			"",
+			"",
+		)
 		return
 	}
-	Redirect(ctx, routes.URL(routes.HouseholdPeople, actor.HouseholdID)+"?"+url.Values{queryInvited: {model.Email}}.Encode())
+	people := routes.URL(routes.HouseholdPeople, actor.HouseholdID)
+	Redirect(ctx, people+"?"+url.Values{queryInvited: {model.Email}}.Encode())
 }
 
 func (h *DefaultHandler) DeleteInvite(ctx *gin.Context) {
-	h.householdTargetAction(ctx, routes.ParamInviteID, pages.PeopleAtInvites, func(actor services.Membership, inviteID pgtype.UUID) error {
-		return h.service.DeleteInvite(ctx, actor, inviteID)
-	})
+	h.householdTargetAction(
+		ctx,
+		routes.ParamInviteID,
+		pages.PeopleAtInvites,
+		func(actor services.Membership, inviteID pgtype.UUID) error {
+			return h.service.DeleteInvite(ctx, actor, inviteID)
+		},
+	)
 }
 
 func (h *DefaultHandler) RemoveMember(ctx *gin.Context) {
-	h.householdTargetAction(ctx, routes.ParamUserID, pages.PeopleAtMembers, func(actor services.Membership, userID pgtype.UUID) error {
-		return h.service.RemoveMember(ctx, actor, userID)
-	})
+	h.householdTargetAction(
+		ctx,
+		routes.ParamUserID,
+		pages.PeopleAtMembers,
+		func(actor services.Membership, userID pgtype.UUID) error {
+			return h.service.RemoveMember(ctx, actor, userID)
+		},
+	)
 }
 
 func (h *DefaultHandler) PromoteMember(ctx *gin.Context) {
-	h.householdTargetAction(ctx, routes.ParamUserID, pages.PeopleAtMembers, func(actor services.Membership, userID pgtype.UUID) error {
-		return h.service.PromoteMember(ctx, actor, userID)
-	})
+	h.householdTargetAction(
+		ctx,
+		routes.ParamUserID,
+		pages.PeopleAtMembers,
+		func(actor services.Membership, userID pgtype.UUID) error {
+			return h.service.PromoteMember(ctx, actor, userID)
+		},
+	)
 }
 
-// TransferOwnership makes a member an owner and the actor a member, the page then shows the new role
+// TransferOwnership makes a member an owner and the actor a member,
+// the page then shows the new role
 func (h *DefaultHandler) TransferOwnership(ctx *gin.Context) {
-	h.householdTargetAction(ctx, routes.ParamUserID, pages.PeopleAtMembers, func(actor services.Membership, userID pgtype.UUID) error {
-		return h.reloadActor(ctx, actor, h.service.TransferOwnership(ctx, actor, userID))
-	})
+	h.householdTargetAction(
+		ctx,
+		routes.ParamUserID,
+		pages.PeopleAtMembers,
+		func(actor services.Membership, userID pgtype.UUID) error {
+			return h.reloadActor(ctx, actor, h.service.TransferOwnership(ctx, actor, userID))
+		},
+	)
 }
 
 // StepDown makes the actor a member while another owner is left
@@ -251,8 +314,8 @@ func (h *DefaultHandler) DeleteHousehold(ctx *gin.Context) {
 			ctx.Header(g.HHK_HXRetarget.String(), "#household-delete-error")
 			ctx.Header(g.HHK_HXReswap.String(), "innerHTML")
 		}
-		RenderTemplStatus(ctx, http.StatusUnprocessableEntity,
-			pages.DeleteHouseholdError(utils.T(ctx.Request.Context(), locales.LK_OwnershipDeleteNameMismatch)))
+		mismatch := utils.T(ctx.Request.Context(), locales.LK_OwnershipDeleteNameMismatch)
+		RenderTemplStatus(ctx, http.StatusUnprocessableEntity, pages.DeleteHouseholdError(mismatch))
 	case errors.Is(err, g.ErrorForbidden):
 		swapMainOnError(ctx)
 		RenderTemplStatus(ctx, http.StatusForbidden, pages.Error())
@@ -278,7 +341,9 @@ func (h *DefaultHandler) RestoreHousehold(ctx *gin.Context) {
 	case err == nil:
 		// the household page the banner is on, or home
 		next := routes.Home
-		if u, err := url.Parse(ctx.GetHeader(g.HHK_HXCurrentURL.String())); err == nil && strings.HasPrefix(u.Path, routes.URL(routes.Household, householdID)) {
+		current := ctx.GetHeader(g.HHK_HXCurrentURL.String())
+		if u, err := url.Parse(current); err == nil &&
+			strings.HasPrefix(u.Path, routes.URL(routes.Household, householdID)) {
 			next = u.RequestURI()
 		}
 		stay(ctx, next)
@@ -345,13 +410,34 @@ func (h *DefaultHandler) UpdateHousehold(ctx *gin.Context) {
 	case errors.Is(err, g.ErrorForbidden):
 		RenderTemplStatus(ctx, http.StatusForbidden, pages.Error())
 	case errors.As(err, &field) && field.Field == services.FieldName:
-		show(http.StatusUnprocessableEntity, utils.T(ctx.Request.Context(), locales.LK_ValidationErrorsHouseholdNameLength, 1, models.MaxHouseholdNameLength), "")
+		show(
+			http.StatusUnprocessableEntity,
+			utils.T(
+				ctx.Request.Context(),
+				locales.LK_ValidationErrorsHouseholdNameLength,
+				1,
+				models.MaxHouseholdNameLength,
+			),
+			"",
+		)
 	case errors.As(err, &field) && field.Field == services.FieldTimeZone:
-		show(http.StatusUnprocessableEntity, utils.T(ctx.Request.Context(), locales.LK_HouseholdSettingsTimeZoneInvalid), "")
+		show(
+			http.StatusUnprocessableEntity,
+			utils.T(ctx.Request.Context(), locales.LK_HouseholdSettingsTimeZoneInvalid),
+			"",
+		)
 	case errors.As(err, &field) && field.Field == services.FieldReminderHour:
-		show(http.StatusUnprocessableEntity, utils.T(ctx.Request.Context(), locales.LK_HouseholdSettingsReminderHourInvalid), "")
+		show(
+			http.StatusUnprocessableEntity,
+			utils.T(ctx.Request.Context(), locales.LK_HouseholdSettingsReminderHourInvalid),
+			"",
+		)
 	case errors.As(err, &field):
-		show(http.StatusUnprocessableEntity, utils.T(ctx.Request.Context(), locales.LK_HouseholdSettingsCurrencyLocked), "")
+		show(
+			http.StatusUnprocessableEntity,
+			utils.T(ctx.Request.Context(), locales.LK_HouseholdSettingsCurrencyLocked),
+			"",
+		)
 	default:
 		InternalError(ctx, err)
 	}

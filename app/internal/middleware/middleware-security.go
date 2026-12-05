@@ -2,8 +2,9 @@ package middleware
 
 import (
 	"net/http"
-	g "roommates/internal/config"
 	"strings"
+
+	g "roommates/internal/config"
 
 	"github.com/gin-gonic/gin"
 )
@@ -42,7 +43,10 @@ func NewSecurityHeader() gin.HandlerFunc {
 		}
 		c.Header("Referrer-Policy", "strict-origin")
 		c.Header("X-Content-Type-Options", "nosniff")
-		c.Header("Permissions-Policy", "geolocation=(),midi=(),sync-xhr=(),microphone=(),camera=(),magnetometer=(),gyroscope=(),fullscreen=(self),payment=()")
+		c.Header(
+			"Permissions-Policy",
+			"geolocation=(),midi=(),sync-xhr=(),microphone=(),camera=(),magnetometer=(),gyroscope=(),fullscreen=(self),payment=()",
+		)
 		c.Next()
 	}
 }

@@ -15,7 +15,8 @@ func FormatMoney(ctx context.Context, cents int64, code string) string {
 		unit = currency.EUR
 	}
 	p := printer(ctx)
-	amount, symbol := p.Sprint(number.Decimal(float64(cents)/100, number.Scale(2))), p.Sprint(currency.Symbol(unit))
+	amount := p.Sprint(number.Decimal(float64(cents)/100, number.Scale(2)))
+	symbol := p.Sprint(currency.Symbol(unit))
 	if GetLocaleString(ctx) == "en" {
 		return symbol + amount
 	}

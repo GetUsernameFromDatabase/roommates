@@ -10,7 +10,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// %% is matched first so it is not read as a verb, then fmt verbs (with flags, width, index), then %{name}
+// %% is matched first so it is not read as a verb,
+// then fmt verbs (with flags, width, index), then %{name}
 var rgxPlaceholder = regexp.MustCompile(`%%|%[-+# 0]*(?:\[\d+\])?\d*(?:\.\d+)?[a-zA-Z]|%\{\w+\}`)
 
 // loadFlat reads <lang>/<lang>.yaml as dot keys, under its top-level language key
@@ -28,7 +29,8 @@ func loadFlat(t *testing.T, lang Language) map[string]string {
 	var flatten func(prefix string, node any)
 	flatten = func(prefix string, node any) {
 		if m, ok := node.(map[string]any); ok {
-			// a plural group is one key, compared by its "other" form, so an optional "zero" in one language is fine
+			// a plural group is one key, compared by its "other" form,
+			// so an optional "zero" in one language is fine
 			if isPlural(m) {
 				out[prefix[1:]] = fmt.Sprint(m["other"])
 				return
@@ -44,7 +46,8 @@ func loadFlat(t *testing.T, lang Language) map[string]string {
 	return out
 }
 
-// isPlural is the rule tools/generate-locales-keys uses: "other" plus only the forms ctxi18n picks from
+// isPlural is the rule tools/generate-locales-keys uses: "other" plus only the forms
+// ctxi18n picks from
 func isPlural(m map[string]any) bool {
 	if _, ok := m["other"]; !ok {
 		return false
@@ -58,7 +61,10 @@ func isPlural(m map[string]any) bool {
 }
 
 func placeholders(s string) []string {
-	found := slices.DeleteFunc(rgxPlaceholder.FindAllString(s, -1), func(p string) bool { return p == "%%" })
+	found := slices.DeleteFunc(
+		rgxPlaceholder.FindAllString(s, -1),
+		func(p string) bool { return p == "%%" },
+	)
 	slices.Sort(found)
 	return found
 }

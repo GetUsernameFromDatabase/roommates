@@ -2,6 +2,7 @@ package pages
 
 import (
 	"net/url"
+
 	g "roommates/internal/config"
 
 	"github.com/a-h/templ"

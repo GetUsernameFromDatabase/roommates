@@ -115,7 +115,14 @@ func calendarAgendaMonths(items []services.CalendarItem, last time.Time) []calen
 			months[n-1].Days = append(months[n-1].Days, d)
 			continue
 		}
-		months = append(months, calendarAgendaMonth{Month: m, Heading: len(months) > 0 || last.IsZero() || !monthOf(last).Equal(m), Days: []calendarDay{d}})
+		months = append(
+			months,
+			calendarAgendaMonth{
+				Month:   m,
+				Heading: len(months) > 0 || last.IsZero() || !monthOf(last).Equal(m),
+				Days:    []calendarDay{d},
+			},
+		)
 	}
 	return months
 }
@@ -133,9 +140,18 @@ func monthOf(day time.Time) time.Time {
 }
 
 var calendarMonthKeys = [...]locales.LK{
-	locales.LK_CalendarMonth1, locales.LK_CalendarMonth2, locales.LK_CalendarMonth3, locales.LK_CalendarMonth4,
-	locales.LK_CalendarMonth5, locales.LK_CalendarMonth6, locales.LK_CalendarMonth7, locales.LK_CalendarMonth8,
-	locales.LK_CalendarMonth9, locales.LK_CalendarMonth10, locales.LK_CalendarMonth11, locales.LK_CalendarMonth12,
+	locales.LK_CalendarMonth1,
+	locales.LK_CalendarMonth2,
+	locales.LK_CalendarMonth3,
+	locales.LK_CalendarMonth4,
+	locales.LK_CalendarMonth5,
+	locales.LK_CalendarMonth6,
+	locales.LK_CalendarMonth7,
+	locales.LK_CalendarMonth8,
+	locales.LK_CalendarMonth9,
+	locales.LK_CalendarMonth10,
+	locales.LK_CalendarMonth11,
+	locales.LK_CalendarMonth12,
 }
 
 // calendarMonthName is "November 2026"
@@ -144,13 +160,23 @@ func calendarMonthName(ctx context.Context, month time.Time) string {
 }
 
 // calendarWeekdays are the columns of the month grid
-var calendarWeekdays = []time.Weekday{time.Monday, time.Tuesday, time.Wednesday, time.Thursday, time.Friday, time.Saturday, time.Sunday}
+var calendarWeekdays = []time.Weekday{
+	time.Monday,
+	time.Tuesday,
+	time.Wednesday,
+	time.Thursday,
+	time.Friday,
+	time.Saturday,
+	time.Sunday,
+}
 
 // CalendarGrid is the first day of the month grid and the day after its last: whole weeks from
 // Monday around month
 func CalendarGrid(month time.Time) (from, to time.Time) {
 	next := month.AddDate(0, 1, 0)
-	return month.AddDate(0, 0, -(int(month.Weekday())+6)%7), next.AddDate(0, 0, (7-(int(next.Weekday())+6)%7)%7)
+	from = month.AddDate(0, 0, -(int(month.Weekday())+6)%7)
+	to = next.AddDate(0, 0, (7-(int(next.Weekday())+6)%7)%7)
+	return from, to
 }
 
 // calendarWeeks are the days of the month grid by week
@@ -219,8 +245,8 @@ func daysFrom(from, to time.Time) int {
 	return int(choreDay(to).Sub(choreDay(from)).Hours() / 24)
 }
 
-// calendarItemTime is when an event is on the item's day: "18:30–20:00", "All day" or for a day an
-// event goes on "until 20:00"
+// calendarItemTime is when an event is on the item's day: "18:30–20:00", "All day"
+// or for a day an event goes on "until 20:00"
 func calendarItemTime(ctx context.Context, it services.CalendarItem) string {
 	switch {
 	case it.AllDay:
@@ -275,7 +301,10 @@ func calendarWho(ctx context.Context, o services.Occurrence) string {
 	if len(o.Members) == 0 {
 		return utils.T(ctx, locales.LK_CalendarWholeHousehold)
 	}
-	names := utils.Map(o.Members, func(m services.EventMember) string { return utils.MemberName(ctx, m.Name) })
+	names := utils.Map(
+		o.Members,
+		func(m services.EventMember) string { return utils.MemberName(ctx, m.Name) },
+	)
 	return strings.Join(names, ", ")
 }
 
@@ -303,11 +332,15 @@ func calendarRemindValue(in services.EventInput, allDay bool) string {
 	if in.AllDay == allDay && in.Remind != nil && slices.Contains(choices, *in.Remind) {
 		return strconv.Itoa(*in.Remind)
 	}
-	return "none"
+	return optionNone
 }
 
 // calendarScopes are the scopes of an edit or a delete of a series in the order they are offered
-var calendarScopes = []string{services.EventScopeThis, services.EventScopeFollowing, services.EventScopeAll}
+var calendarScopes = []string{
+	services.EventScopeThis,
+	services.EventScopeFollowing,
+	services.EventScopeAll,
+}
 
 var calendarScopeKeys = map[string]locales.LK{
 	services.EventScopeThis:      locales.LK_CalendarScopeThis,

@@ -2,11 +2,12 @@ package services
 
 import (
 	"context"
-	g "roommates/internal/config"
-	"roommates/internal/db/dbqueries"
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	g "roommates/internal/config"
+	"roommates/internal/db/dbqueries"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -34,9 +35,14 @@ func rowsAffected(n int64, err error) error {
 	return err
 }
 
-// CreateShoppingList returns [g.ErrorInvalidInput] unless the name has 1..[MaxShoppingListNameLength] runes
+// CreateShoppingList returns [g.ErrorInvalidInput]
+// unless the name has 1..[MaxShoppingListNameLength] runes
 // and category is one of [g.ExpenseCategories]
-func (s *DefaultService) CreateShoppingList(ctx context.Context, actor Membership, name, category string) (pgtype.UUID, error) {
+func (s *DefaultService) CreateShoppingList(
+	ctx context.Context,
+	actor Membership,
+	name, category string,
+) (pgtype.UUID, error) {
 	name, ok := trimToLength(name, 1, MaxShoppingListNameLength)
 	if !ok || !slices.Contains(g.ExpenseCategories, category) {
 		return pgtype.UUID{}, g.ErrorInvalidInput
@@ -53,7 +59,19 @@ func (s *DefaultService) CreateShoppingList(ctx context.Context, actor Membershi
 		if err != nil {
 			return err
 		}
-		return logActivity(ctx, q, actor, ActivityEntry{Kind: g.ActListCreated, SubjectID: id, TargetUserID: pgtype.UUID{}, Title: name, AmountCents: nil, Currency: ""})
+		return logActivity(
+			ctx,
+			q,
+			actor,
+			ActivityEntry{
+				Kind:         g.ActListCreated,
+				SubjectID:    id,
+				TargetUserID: pgtype.UUID{},
+				Title:        name,
+				AmountCents:  nil,
+				Currency:     "",
+			},
+		)
 	})
 	return id, err
 }
@@ -67,7 +85,11 @@ type ShoppingList struct {
 }
 
 // GetShoppingList returns [g.ErrorNotFound] if the list is not in the actor's household
-func (s *DefaultService) GetShoppingList(ctx context.Context, actor Membership, listID pgtype.UUID) (ShoppingList, error) {
+func (s *DefaultService) GetShoppingList(
+	ctx context.Context,
+	actor Membership,
+	listID pgtype.UUID,
+) (ShoppingList, error) {
 	var l ShoppingList
 	var err error
 	l.List, err = s.db.GetShoppingList(ctx, dbqueries.GetShoppingListParams{
@@ -98,8 +120,14 @@ func (s *DefaultService) GetShoppingList(ctx context.Context, actor Membership, 
 	return l, err
 }
 
-// RenameShoppingList returns [g.ErrorInvalidInput] unless the name has 1..[MaxShoppingListNameLength] runes
-func (s *DefaultService) RenameShoppingList(ctx context.Context, actor Membership, listID pgtype.UUID, name string) error {
+// RenameShoppingList returns [g.ErrorInvalidInput]
+// unless the name has 1..[MaxShoppingListNameLength] runes
+func (s *DefaultService) RenameShoppingList(
+	ctx context.Context,
+	actor Membership,
+	listID pgtype.UUID,
+	name string,
+) error {
 	name, ok := trimToLength(name, 1, MaxShoppingListNameLength)
 	if !ok {
 		return g.ErrorInvalidInput
@@ -112,12 +140,30 @@ func (s *DefaultService) RenameShoppingList(ctx context.Context, actor Membershi
 		})); err != nil {
 			return err
 		}
-		return logActivity(ctx, q, actor, ActivityEntry{Kind: g.ActListRenamed, SubjectID: listID, TargetUserID: pgtype.UUID{}, Title: name, AmountCents: nil, Currency: ""})
+		return logActivity(
+			ctx,
+			q,
+			actor,
+			ActivityEntry{
+				Kind:         g.ActListRenamed,
+				SubjectID:    listID,
+				TargetUserID: pgtype.UUID{},
+				Title:        name,
+				AmountCents:  nil,
+				Currency:     "",
+			},
+		)
 	})
 }
 
-// SetShoppingListCategory returns [g.ErrorInvalidInput] unless category is one of [g.ExpenseCategories]
-func (s *DefaultService) SetShoppingListCategory(ctx context.Context, actor Membership, listID pgtype.UUID, category string) error {
+// SetShoppingListCategory returns [g.ErrorInvalidInput]
+// unless category is one of [g.ExpenseCategories]
+func (s *DefaultService) SetShoppingListCategory(
+	ctx context.Context,
+	actor Membership,
+	listID pgtype.UUID,
+	category string,
+) error {
 	if !slices.Contains(g.ExpenseCategories, category) {
 		return g.ErrorInvalidInput
 	}
@@ -130,7 +176,11 @@ func (s *DefaultService) SetShoppingListCategory(ctx context.Context, actor Memb
 
 // ShoppingExpenseDraft is the title and category of a new expense for a list's bought items,
 // the item's text for one item or the list's name for the whole bag (no itemID)
-func (s *DefaultService) ShoppingExpenseDraft(ctx context.Context, actor Membership, listID, itemID pgtype.UUID) (title, category string, err error) {
+func (s *DefaultService) ShoppingExpenseDraft(
+	ctx context.Context,
+	actor Membership,
+	listID, itemID pgtype.UUID,
+) (title, category string, err error) {
 	l, err := s.db.GetShoppingList(ctx, dbqueries.GetShoppingListParams{
 		ID:          listID,
 		HouseholdID: actor.HouseholdID,
@@ -148,7 +198,11 @@ func (s *DefaultService) ShoppingExpenseDraft(ctx context.Context, actor Members
 }
 
 // DeleteShoppingList returns [g.ErrorNotFound] unless the actor created the list or is an owner
-func (s *DefaultService) DeleteShoppingList(ctx context.Context, actor Membership, listID pgtype.UUID) error {
+func (s *DefaultService) DeleteShoppingList(
+	ctx context.Context,
+	actor Membership,
+	listID pgtype.UUID,
+) error {
 	return s.inTx(ctx, func(q *dbqueries.Queries) error {
 		name, err := listName(ctx, q, actor.HouseholdID, listID)
 		if err != nil {
@@ -162,7 +216,19 @@ func (s *DefaultService) DeleteShoppingList(ctx context.Context, actor Membershi
 		})); err != nil {
 			return err
 		}
-		return logActivity(ctx, q, actor, ActivityEntry{Kind: g.ActListDeleted, SubjectID: listID, TargetUserID: pgtype.UUID{}, Title: name, AmountCents: nil, Currency: ""})
+		return logActivity(
+			ctx,
+			q,
+			actor,
+			ActivityEntry{
+				Kind:         g.ActListDeleted,
+				SubjectID:    listID,
+				TargetUserID: pgtype.UUID{},
+				Title:        name,
+				AmountCents:  nil,
+				Currency:     "",
+			},
+		)
 	})
 }
 
@@ -170,7 +236,12 @@ func (s *DefaultService) DeleteShoppingList(ctx context.Context, actor Membershi
 
 // AddShoppingItem puts an item on the list, a hidden item of the same name comes back with its
 // description and files, returns [g.ErrorInvalidInput] for an empty or too long text or qty
-func (s *DefaultService) AddShoppingItem(ctx context.Context, actor Membership, listID pgtype.UUID, text, qty string) error {
+func (s *DefaultService) AddShoppingItem(
+	ctx context.Context,
+	actor Membership,
+	listID pgtype.UUID,
+	text, qty string,
+) error {
 	text, okText := trimToLength(text, 1, MaxShoppingItemTextLength)
 	qty, okQty := trimToLength(qty, 0, MaxShoppingItemQtyLength)
 	if !okText || !okQty {
@@ -203,7 +274,11 @@ func (s *DefaultService) AddShoppingItem(ctx context.Context, actor Membership, 
 type ShoppingItem = dbqueries.GetShoppingItemRow
 
 // GetShoppingItem returns [g.ErrorNotFound] unless the item is on the actor's household list listID
-func (s *DefaultService) GetShoppingItem(ctx context.Context, actor Membership, listID, itemID pgtype.UUID) (ShoppingItem, error) {
+func (s *DefaultService) GetShoppingItem(
+	ctx context.Context,
+	actor Membership,
+	listID, itemID pgtype.UUID,
+) (ShoppingItem, error) {
 	it, err := s.db.GetShoppingItem(ctx, dbqueries.GetShoppingItemParams{
 		ID:          itemID,
 		ListID:      listID,
@@ -212,8 +287,14 @@ func (s *DefaultService) GetShoppingItem(ctx context.Context, actor Membership, 
 	return it, noRowsAs(err, g.ErrorNotFound)
 }
 
-// SetShoppingItemText returns [g.ErrorInvalidInput] for an empty or too long text or qty, like [DefaultService.AddShoppingItem]
-func (s *DefaultService) SetShoppingItemText(ctx context.Context, actor Membership, listID, itemID pgtype.UUID, text, qty string) error {
+// SetShoppingItemText returns [g.ErrorInvalidInput] for an empty or too long text or qty,
+// like [DefaultService.AddShoppingItem]
+func (s *DefaultService) SetShoppingItemText(
+	ctx context.Context,
+	actor Membership,
+	listID, itemID pgtype.UUID,
+	text, qty string,
+) error {
 	text, okText := trimToLength(text, 1, MaxShoppingItemTextLength)
 	qty, okQty := trimToLength(qty, 0, MaxShoppingItemQtyLength)
 	if !okText || !okQty {
@@ -228,24 +309,37 @@ func (s *DefaultService) SetShoppingItemText(ctx context.Context, actor Membersh
 	}))
 }
 
-// SetShoppingItemDescription returns [g.ErrorInvalidInput] over [MaxShoppingItemDescriptionLength] runes
-func (s *DefaultService) SetShoppingItemDescription(ctx context.Context, actor Membership, listID, itemID pgtype.UUID, description string) error {
+// SetShoppingItemDescription returns [g.ErrorInvalidInput]
+// over [MaxShoppingItemDescriptionLength] runes
+func (s *DefaultService) SetShoppingItemDescription(
+	ctx context.Context,
+	actor Membership,
+	listID, itemID pgtype.UUID,
+	description string,
+) error {
 	// a form sends line breaks as two characters, its maxlength counts them as one
 	description = strings.ReplaceAll(description, "\r\n", "\n")
 	description, ok := trimToLength(description, 0, MaxShoppingItemDescriptionLength)
 	if !ok {
 		return g.ErrorInvalidInput
 	}
-	return rowsAffected(s.db.SetShoppingItemDescription(ctx, dbqueries.SetShoppingItemDescriptionParams{
-		Description: description,
-		ID:          itemID,
-		ListID:      listID,
-		HouseholdID: actor.HouseholdID,
-	}))
+	return rowsAffected(
+		s.db.SetShoppingItemDescription(ctx, dbqueries.SetShoppingItemDescriptionParams{
+			Description: description,
+			ID:          itemID,
+			ListID:      listID,
+			HouseholdID: actor.HouseholdID,
+		}),
+	)
 }
 
 // SetShoppingItemClaim is "I'm buying", claim false drops only the actor's own claim
-func (s *DefaultService) SetShoppingItemClaim(ctx context.Context, actor Membership, listID, itemID pgtype.UUID, claim bool) error {
+func (s *DefaultService) SetShoppingItemClaim(
+	ctx context.Context,
+	actor Membership,
+	listID, itemID pgtype.UUID,
+	claim bool,
+) error {
 	return rowsAffected(s.db.SetShoppingItemClaim(ctx, dbqueries.SetShoppingItemClaimParams{
 		Claim:       claim,
 		UserID:      actor.UserID,
@@ -257,7 +351,12 @@ func (s *DefaultService) SetShoppingItemClaim(ctx context.Context, actor Members
 
 // SetShoppingItemChecked takes the wanted state, an item already in it is left as is and
 // logs nothing; [g.ErrorNotFound] for a deleted or cleared item
-func (s *DefaultService) SetShoppingItemChecked(ctx context.Context, actor Membership, listID, itemID pgtype.UUID, checked bool) error {
+func (s *DefaultService) SetShoppingItemChecked(
+	ctx context.Context,
+	actor Membership,
+	listID, itemID pgtype.UUID,
+	checked bool,
+) error {
 	return s.inTx(ctx, func(q *dbqueries.Queries) error {
 		n, err := q.SetShoppingItemChecked(ctx, dbqueries.SetShoppingItemCheckedParams{
 			Checked:     checked,
@@ -270,7 +369,14 @@ func (s *DefaultService) SetShoppingItemChecked(ctx context.Context, actor Membe
 			return err
 		}
 		if n == 0 {
-			open, err := q.ShoppingItemOpen(ctx, dbqueries.ShoppingItemOpenParams{ID: itemID, ListID: listID, HouseholdID: actor.HouseholdID})
+			open, err := q.ShoppingItemOpen(
+				ctx,
+				dbqueries.ShoppingItemOpenParams{
+					ID:          itemID,
+					ListID:      listID,
+					HouseholdID: actor.HouseholdID,
+				},
+			)
 			if err != nil || open {
 				return err
 			}
@@ -279,16 +385,39 @@ func (s *DefaultService) SetShoppingItemChecked(ctx context.Context, actor Membe
 		if !checked {
 			return nil
 		}
-		it, err := q.GetShoppingItem(ctx, dbqueries.GetShoppingItemParams{ID: itemID, ListID: listID, HouseholdID: actor.HouseholdID})
+		it, err := q.GetShoppingItem(
+			ctx,
+			dbqueries.GetShoppingItemParams{
+				ID:          itemID,
+				ListID:      listID,
+				HouseholdID: actor.HouseholdID,
+			},
+		)
 		if err != nil {
 			return noRowsAs(err, g.ErrorNotFound)
 		}
-		return logActivity(ctx, q, actor, ActivityEntry{Kind: g.ActItemBought, SubjectID: listID, TargetUserID: pgtype.UUID{}, Title: it.Text, AmountCents: nil, Currency: ""})
+		return logActivity(
+			ctx,
+			q,
+			actor,
+			ActivityEntry{
+				Kind:         g.ActItemBought,
+				SubjectID:    listID,
+				TargetUserID: pgtype.UUID{},
+				Title:        it.Text,
+				AmountCents:  nil,
+				Currency:     "",
+			},
+		)
 	})
 }
 
 // DeleteShoppingItem returns [g.ErrorNotFound] unless the actor created the item
-func (s *DefaultService) DeleteShoppingItem(ctx context.Context, actor Membership, listID, itemID pgtype.UUID) error {
+func (s *DefaultService) DeleteShoppingItem(
+	ctx context.Context,
+	actor Membership,
+	listID, itemID pgtype.UUID,
+) error {
 	return rowsAffected(s.db.DeleteShoppingItem(ctx, dbqueries.DeleteShoppingItemParams{
 		ID:          itemID,
 		ListID:      listID,
@@ -298,7 +427,11 @@ func (s *DefaultService) DeleteShoppingItem(ctx context.Context, actor Membershi
 }
 
 // ClearCheckedShoppingItems lets any member remove the bought items, they stay to be bought again
-func (s *DefaultService) ClearCheckedShoppingItems(ctx context.Context, actor Membership, listID pgtype.UUID) error {
+func (s *DefaultService) ClearCheckedShoppingItems(
+	ctx context.Context,
+	actor Membership,
+	listID pgtype.UUID,
+) error {
 	return s.inTx(ctx, func(q *dbqueries.Queries) error {
 		name, err := listName(ctx, q, actor.HouseholdID, listID)
 		if err != nil {
@@ -310,6 +443,18 @@ func (s *DefaultService) ClearCheckedShoppingItems(ctx context.Context, actor Me
 		}); err != nil {
 			return err
 		}
-		return logActivity(ctx, q, actor, ActivityEntry{Kind: g.ActItemsCleared, SubjectID: listID, TargetUserID: pgtype.UUID{}, Title: name, AmountCents: nil, Currency: ""})
+		return logActivity(
+			ctx,
+			q,
+			actor,
+			ActivityEntry{
+				Kind:         g.ActItemsCleared,
+				SubjectID:    listID,
+				TargetUserID: pgtype.UUID{},
+				Title:        name,
+				AmountCents:  nil,
+				Currency:     "",
+			},
+		)
 	})
 }

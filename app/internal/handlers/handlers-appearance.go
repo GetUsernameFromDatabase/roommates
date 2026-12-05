@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+
 	g "roommates/internal/config"
 	"roommates/internal/utils"
 

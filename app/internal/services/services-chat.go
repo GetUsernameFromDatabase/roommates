@@ -4,14 +4,15 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strings"
+	"unicode/utf8"
+
 	g "roommates/internal/config"
 	"roommates/internal/db/dbqueries"
 	"roommates/internal/locales"
 	"roommates/internal/push"
 	"roommates/internal/routes"
 	"roommates/internal/utils"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -54,8 +55,15 @@ type Chat struct {
 type ReplyPreview = dbqueries.GetReplyPreviewRow
 
 // GetReplyPreview returns [g.ErrorNotFound] if the message is not in the actor's household
-func (s *DefaultService) GetReplyPreview(ctx context.Context, actor Membership, messageID pgtype.UUID) (ReplyPreview, error) {
-	p, err := s.db.GetReplyPreview(ctx, dbqueries.GetReplyPreviewParams{ID: messageID, HouseholdID: actor.HouseholdID})
+func (s *DefaultService) GetReplyPreview(
+	ctx context.Context,
+	actor Membership,
+	messageID pgtype.UUID,
+) (ReplyPreview, error) {
+	p, err := s.db.GetReplyPreview(
+		ctx,
+		dbqueries.GetReplyPreviewParams{ID: messageID, HouseholdID: actor.HouseholdID},
+	)
 	return p, noRowsAs(err, g.ErrorNotFound)
 }
 
@@ -65,10 +73,18 @@ func (s *DefaultService) GetReplyPreview(ctx context.Context, actor Membership, 
 // body is longer than [MaxMessageLength] or a reference is to a file the household cannot see,
 // [g.ErrorNotFound] when replyTo is not (or no longer) in the actor's household,
 // file errors are those of [DefaultService.UploadFile]
-func (s *DefaultService) PostMessage(ctx context.Context, actor Membership, body string, replyTo pgtype.UUID, files []Upload, refs []pgtype.UUID) error {
+func (s *DefaultService) PostMessage(
+	ctx context.Context,
+	actor Membership,
+	body string,
+	replyTo pgtype.UUID,
+	files []Upload,
+	refs []pgtype.UUID,
+) error {
 	// forms send CRLF but maxlength counts a line break once
 	body = strings.TrimSpace(strings.ReplaceAll(body, "\r\n", "\n"))
-	if (body == "" && len(files)+len(refs) == 0) || len(files)+len(refs) > MaxMessageFiles || utf8.RuneCountInString(body) > MaxMessageLength {
+	if (body == "" && len(files)+len(refs) == 0) || len(files)+len(refs) > MaxMessageFiles ||
+		utf8.RuneCountInString(body) > MaxMessageLength {
 		return g.ErrorInvalidInput
 	}
 	// the contents first, so the message and its files appear together or not at all
@@ -91,7 +107,14 @@ func (s *DefaultService) PostMessage(ctx context.Context, actor Membership, body
 		if err != nil {
 			return err
 		}
-		t := FileTarget{NoteID: pgtype.UUID{}, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: messageID, EventID: pgtype.UUID{}}
+		t := FileTarget{
+			NoteID:         pgtype.UUID{},
+			ListID:         pgtype.UUID{},
+			ShoppingItemID: pgtype.UUID{},
+			ExpenseID:      pgtype.UUID{},
+			MessageID:      messageID,
+			EventID:        pgtype.UUID{},
+		}
 		for _, f := range stored {
 			if _, err := insertStoredFile(ctx, q, actor, t, f); err != nil {
 				return err
@@ -113,7 +136,8 @@ func (s *DefaultService) PostMessage(ctx context.Context, actor Membership, body
 	if err != nil {
 		s.discardStored(ctx, stored...)
 		var pgErr *pgconn.PgError
-		// the foreign key keeps replies in the household, the answered message may also just be deleted
+		// the foreign key keeps replies in the household,
+		// the answered message may also just be deleted
 		if replyTo.Valid && errors.As(err, &pgErr) && pgErr.Code == pgForeignKeyViolation {
 			return g.ErrorNotFound
 		}
@@ -137,30 +161,45 @@ func (s *DefaultService) notifyChat(ctx context.Context, actor Membership, body 
 			ids = append(ids, m.UserID)
 		}
 	}
-	s.notifyAsync(ctx, actor, g.NotifyChat, ids, func(ctx context.Context, _ pgtype.UUID, author, household string) push.Message {
-		text := pushPreview(body)
-		if text == "" {
-			text = utils.T(ctx, locales.LK_PushChatFile)
-		}
-		return push.Message{
-			Title: utils.T(ctx, locales.LK_PushChatTitle, author, household),
-			Body:  text,
-			URL:   routes.URL(routes.Chat, actor.HouseholdID),
-			// a new message replaces the notification of the previous one
-			Tag: "chat-" + actor.HouseholdID.String(),
-		}
-	})
+	s.notifyAsync(
+		ctx,
+		actor,
+		g.NotifyChat,
+		ids,
+		func(ctx context.Context, _ pgtype.UUID, author, household string) push.Message {
+			text := pushPreview(body)
+			if text == "" {
+				text = utils.T(ctx, locales.LK_PushChatFile)
+			}
+			return push.Message{
+				Title: utils.T(ctx, locales.LK_PushChatTitle, author, household),
+				Body:  text,
+				URL:   routes.URL(routes.Chat, actor.HouseholdID),
+				// a new message replaces the notification of the previous one
+				Tag: "chat-" + actor.HouseholdID.String(),
+			}
+		},
+	)
 }
 
 // ListChat returns [ChatPageSize] messages older than before, or the newest for a zero
 // Cursor, and then also marks the chat read
-func (s *DefaultService) ListChat(ctx context.Context, actor Membership, before Cursor) (Chat, error) {
+func (s *DefaultService) ListChat(
+	ctx context.Context,
+	actor Membership,
+	before Cursor,
+) (Chat, error) {
 	return s.SearchChat(ctx, actor, before, "")
 }
 
 // SearchChat is [DefaultService.ListChat] of the messages with q in their text (in any case),
 // a search does not mark the chat read
-func (s *DefaultService) SearchChat(ctx context.Context, actor Membership, before Cursor, q string) (Chat, error) {
+func (s *DefaultService) SearchChat(
+	ctx context.Context,
+	actor Membership,
+	before Cursor,
+	q string,
+) (Chat, error) {
 	q = strings.TrimSpace(q)
 	rows, err := s.db.ListMessages(ctx, dbqueries.ListMessagesParams{
 		HouseholdID: actor.HouseholdID,
@@ -175,7 +214,10 @@ func (s *DefaultService) SearchChat(ctx context.Context, actor Membership, befor
 	c := Chat{Messages: make([]Message, 0, len(rows)), HasOlder: len(rows) > ChatPageSize}
 	ids := make([]pgtype.UUID, 0, len(rows))
 	for _, r := range rows[:min(len(rows), ChatPageSize)] {
-		c.Messages = append(c.Messages, Message{ListMessagesRow: r, Files: nil, Reactions: nil, LastFiles: 0})
+		c.Messages = append(
+			c.Messages,
+			Message{ListMessagesRow: r, Files: nil, Reactions: nil, LastFiles: 0},
+		)
 		ids = append(ids, r.ID)
 	}
 	files, err := s.db.ListMessageFiles(ctx, dbqueries.ListMessageFilesParams{
@@ -207,7 +249,10 @@ func (s *DefaultService) SearchChat(ctx context.Context, actor Membership, befor
 	}
 	groupReactions(c.Messages, reactions, actor.UserID)
 	if !before.At.Valid && q == "" {
-		if err := s.db.MarkChatRead(ctx, dbqueries.MarkChatReadParams{HouseholdID: actor.HouseholdID, UserID: actor.UserID}); err != nil {
+		if err := s.db.MarkChatRead(
+			ctx,
+			dbqueries.MarkChatReadParams{HouseholdID: actor.HouseholdID, UserID: actor.UserID},
+		); err != nil {
 			return Chat{}, err
 		}
 		err = s.db.NotifyChatRead(ctx, actor.HouseholdID)
@@ -216,7 +261,11 @@ func (s *DefaultService) SearchChat(ctx context.Context, actor Membership, befor
 }
 
 // DeleteMessage returns [g.ErrorNotFound] unless the actor wrote the message
-func (s *DefaultService) DeleteMessage(ctx context.Context, actor Membership, messageID pgtype.UUID) error {
+func (s *DefaultService) DeleteMessage(
+	ctx context.Context,
+	actor Membership,
+	messageID pgtype.UUID,
+) error {
 	return rowsAffected(s.db.DeleteMessage(ctx, dbqueries.DeleteMessageParams{
 		ID:          messageID,
 		HouseholdID: actor.HouseholdID,

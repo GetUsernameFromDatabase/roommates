@@ -4,8 +4,9 @@ import (
 	"bytes"
 	"image"
 	"io"
-	g "roommates/internal/config"
 	"testing"
+
+	g "roommates/internal/config"
 )
 
 func TestAvatars(t *testing.T) {
@@ -18,7 +19,12 @@ func TestAvatars(t *testing.T) {
 	}
 
 	wantErr(t, "not an image", set([]byte("hello")), g.ErrorInvalidInput)
-	wantErr(t, "image that does not decode", set([]byte("\x89PNG\r\n\x1a\n rest")), g.ErrorInvalidInput)
+	wantErr(
+		t,
+		"image that does not decode",
+		set([]byte("\x89PNG\r\n\x1a\n rest")),
+		g.ErrorInvalidInput,
+	)
 	_, err := s.OpenAvatar(ctx, memberM.UserID, memberM.UserID)
 	wantErr(t, "no picture yet", err, g.ErrorNotFound)
 
@@ -35,7 +41,8 @@ func TestAvatars(t *testing.T) {
 			t.Fatal(err)
 		}
 		b, _ := io.ReadAll(body)
-		if _, format, err := image.DecodeConfig(bytes.NewReader(b)); err != nil || format != "jpeg" {
+		_, format, err := image.DecodeConfig(bytes.NewReader(b))
+		if err != nil || format != "jpeg" {
 			t.Fatalf("picture is %q, %v", format, err)
 		}
 	}

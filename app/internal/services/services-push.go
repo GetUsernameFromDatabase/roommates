@@ -4,12 +4,13 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"slices"
+	"strings"
+
 	g "roommates/internal/config"
 	"roommates/internal/db/dbqueries"
 	"roommates/internal/locales"
 	"roommates/internal/push"
-	"slices"
-	"strings"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -18,7 +19,11 @@ import (
 // so it cannot be pointed at the internal network
 var (
 	pushHosts        = []string{"fcm.googleapis.com", "android.googleapis.com"}
-	pushHostSuffixes = []string{".push.services.mozilla.com", ".push.apple.com", ".notify.windows.com"}
+	pushHostSuffixes = []string{
+		".push.services.mozilla.com",
+		".push.apple.com",
+		".notify.windows.com",
+	}
 )
 
 // pushPreviewLength is how much of a chat message a notification shows, the rest is in the chat
@@ -32,14 +37,20 @@ const (
 
 func validPushSubscription(sub push.Subscription) bool {
 	u, err := url.Parse(sub.Endpoint)
-	if err != nil || len(sub.Endpoint) > maxPushEndpoint || u.Scheme != "https" || u.User != nil || u.Port() != "" {
+	if err != nil || len(sub.Endpoint) > maxPushEndpoint || u.Scheme != "https" || u.User != nil ||
+		u.Port() != "" {
 		return false
 	}
 	host := u.Hostname()
-	if !slices.Contains(pushHosts, host) && !slices.ContainsFunc(pushHostSuffixes, func(s string) bool { return strings.HasSuffix(host, s) }) {
+	if !slices.Contains(pushHosts, host) &&
+		!slices.ContainsFunc(
+			pushHostSuffixes,
+			func(s string) bool { return strings.HasSuffix(host, s) },
+		) {
 		return false
 	}
-	return sub.Keys.P256dh != "" && sub.Keys.Auth != "" && len(sub.Keys.P256dh) <= maxPushKey && len(sub.Keys.Auth) <= maxPushKey
+	return sub.Keys.P256dh != "" && sub.Keys.Auth != "" && len(sub.Keys.P256dh) <= maxPushKey &&
+		len(sub.Keys.Auth) <= maxPushKey
 }
 
 // PushPublicKey is the VAPID key browsers subscribe with, empty when pushes are not sent
@@ -48,7 +59,12 @@ func (s *DefaultService) PushPublicKey() string {
 }
 
 // SubscribePush stores the browser's subscription for userID, notifications come in lang
-func (s *DefaultService) SubscribePush(ctx context.Context, userID pgtype.UUID, sub push.Subscription, lang string) error {
+func (s *DefaultService) SubscribePush(
+	ctx context.Context,
+	userID pgtype.UUID,
+	sub push.Subscription,
+	lang string,
+) error {
 	if !validPushSubscription(sub) {
 		return g.ErrorInvalidInput
 	}
@@ -61,8 +77,15 @@ func (s *DefaultService) SubscribePush(ctx context.Context, userID pgtype.UUID, 
 	})
 }
 
-func (s *DefaultService) UnsubscribePush(ctx context.Context, userID pgtype.UUID, endpoint string) error {
-	return s.db.DeletePushSubscription(ctx, dbqueries.DeletePushSubscriptionParams{Endpoint: endpoint, UserID: userID})
+func (s *DefaultService) UnsubscribePush(
+	ctx context.Context,
+	userID pgtype.UUID,
+	endpoint string,
+) error {
+	return s.db.DeletePushSubscription(
+		ctx,
+		dbqueries.DeletePushSubscriptionParams{Endpoint: endpoint, UserID: userID},
+	)
 }
 
 // WaitPushes waits for the push notifications still being sent, call it after the server stopped
@@ -76,17 +99,26 @@ func (s *DefaultService) WaitPushes() {
 //
 // it runs after the response so push services cannot slow it down, failures are only logged;
 // users who turned kind (a g.Notify* value) off in the actor's household get nothing
-func (s *DefaultService) notifyAsync(ctx context.Context, actor Membership, kind string, userIDs []pgtype.UUID, build func(ctx context.Context, userID pgtype.UUID, actorName, householdName string) push.Message) {
+func (s *DefaultService) notifyAsync(
+	ctx context.Context,
+	actor Membership,
+	kind string,
+	userIDs []pgtype.UUID,
+	build func(ctx context.Context, userID pgtype.UUID, actorName, householdName string) push.Message,
+) {
 	if len(userIDs) == 0 {
 		return
 	}
 	ctx = context.WithoutCancel(ctx)
 	s.pushing.Go(func() {
-		subs, err := s.db.ListPushSubscriptionsOfUsers(ctx, dbqueries.ListPushSubscriptionsOfUsersParams{
-			UserIds:     userIDs,
-			HouseholdID: actor.HouseholdID,
-			Kind:        kind,
-		})
+		subs, err := s.db.ListPushSubscriptionsOfUsers(
+			ctx,
+			dbqueries.ListPushSubscriptionsOfUsersParams{
+				UserIds:     userIDs,
+				HouseholdID: actor.HouseholdID,
+				Kind:        kind,
+			},
+		)
 		if err != nil || len(subs) == 0 {
 			if err != nil {
 				log.Error().Err(err).Msg("could not list push subscriptions")
@@ -104,13 +136,28 @@ func (s *DefaultService) notifyAsync(ctx context.Context, actor Membership, kind
 			return
 		}
 		for _, sub := range subs {
-			msg := build(locales.WithLocale(ctx, sub.Lang), sub.UserID, user.Username, household.Name)
-			err := s.pusher.Send(ctx, push.Subscription{Endpoint: sub.Endpoint, Keys: push.Keys{P256dh: sub.P256dh, Auth: sub.Auth}}, msg)
+			msg := build(
+				locales.WithLocale(ctx, sub.Lang),
+				sub.UserID,
+				user.Username,
+				household.Name,
+			)
+			err := s.pusher.Send(
+				ctx,
+				push.Subscription{
+					Endpoint: sub.Endpoint,
+					Keys:     push.Keys{P256dh: sub.P256dh, Auth: sub.Auth},
+				},
+				msg,
+			)
 			if errors.Is(err, push.ErrGone) {
 				err = s.db.DeleteGonePushSubscription(ctx, sub.Endpoint)
 			}
 			if err != nil {
-				log.Error().Err(err).Str("endpoint", sub.Endpoint).Msg("could not send push notification")
+				log.Error().
+					Err(err).
+					Str("endpoint", sub.Endpoint).
+					Msg("could not send push notification")
 			}
 		}
 	})

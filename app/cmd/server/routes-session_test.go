@@ -2,10 +2,11 @@ package main
 
 import (
 	"net/http"
-	"roommates/internal/routes"
-	"roommates/internal/sessions"
 	"strconv"
 	"testing"
+
+	"roommates/internal/routes"
+	"roommates/internal/sessions"
 
 	"github.com/gin-gonic/gin"
 )
@@ -43,7 +44,19 @@ func TestSignOutEverywhereEndsRealSession(t *testing.T) {
 	if got := stored(cookies); got != "false" {
 		t.Fatalf("Stored after sign-out everywhere got %q, want false", got)
 	}
-	if w := send(r, http.MethodGet, routes.Home, nil, cookies); w.Code != http.StatusSeeOther || w.Header().Get("Location") != routes.Login {
-		t.Fatalf("after sign-out everywhere got %d to %q, want a redirect to %s", w.Code, w.Header().Get("Location"), routes.Login)
+	if w := send(
+		r,
+		http.MethodGet,
+		routes.Home,
+		nil,
+		cookies,
+	); w.Code != http.StatusSeeOther ||
+		w.Header().Get("Location") != routes.Login {
+		t.Fatalf(
+			"after sign-out everywhere got %d to %q, want a redirect to %s",
+			w.Code,
+			w.Header().Get("Location"),
+			routes.Login,
+		)
 	}
 }

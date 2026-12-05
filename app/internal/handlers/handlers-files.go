@@ -6,6 +6,7 @@ import (
 	"errors"
 	"mime"
 	"net/http"
+
 	g "roommates/internal/config"
 	"roommates/internal/locales"
 	"roommates/internal/routes"
@@ -19,7 +20,11 @@ import (
 
 // uploadFile passes the "file" form field to the service, the body is cut off a little
 // above [services.MaxFileSize] so a huge upload is not read to the end
-func (h *DefaultHandler) uploadFile(ctx *gin.Context, actor services.Membership, t services.FileTarget) error {
+func (h *DefaultHandler) uploadFile(
+	ctx *gin.Context,
+	actor services.Membership,
+	t services.FileTarget,
+) error {
 	ctx.Request.Body = http.MaxBytesReader(ctx.Writer, ctx.Request.Body, services.MaxUploadBody)
 	header, err := ctx.FormFile("file")
 	var tooLarge *http.MaxBytesError
@@ -34,7 +39,8 @@ func (h *DefaultHandler) uploadFile(ctx *gin.Context, actor services.Membership,
 	if err != nil {
 		return err
 	}
-	defer f.Close() //nolint:errcheck // read only
+	//nolint:errcheck // read only
+	defer f.Close()
 	_, err = h.service.UploadFile(ctx, actor, t, header.Filename, f, header.Size)
 	return err
 }
@@ -49,9 +55,15 @@ func (h *DefaultHandler) handleUpload(ctx *gin.Context, t services.FileTarget, d
 	case err == nil:
 		backTo(ctx, done)
 	case errors.Is(err, g.ErrorFileTooLarge):
-		rerender(http.StatusRequestEntityTooLarge, utils.T(c, locales.LK_FilesTooLarge, services.MaxFileSize>>20))
+		rerender(
+			http.StatusRequestEntityTooLarge,
+			utils.T(c, locales.LK_FilesTooLarge, services.MaxFileSize>>20),
+		)
 	case errors.Is(err, g.ErrorInvalidInput):
-		rerender(http.StatusUnprocessableEntity, utils.T(c, locales.LK_FilesInvalid, services.MaxFileNameLength))
+		rerender(
+			http.StatusUnprocessableEntity,
+			utils.T(c, locales.LK_FilesInvalid, services.MaxFileNameLength),
+		)
 	case errors.Is(err, g.ErrorNotFound):
 		RenderTemplStatus(ctx, http.StatusNotFound, pages.NotFound())
 	default:
@@ -67,7 +79,11 @@ func (h *DefaultHandler) PageFiles(ctx *gin.Context) {
 
 func (h *DefaultHandler) renderFiles(ctx *gin.Context, status int, errorMessage string) {
 	actor := membershipFromContext(ctx)
-	filter := services.FileFilter{Query: ctx.Query("q"), Kind: ctx.Query("type"), Place: ctx.Query("place")}
+	filter := services.FileFilter{
+		Query: ctx.Query("q"),
+		Kind:  ctx.Query("type"),
+		Place: ctx.Query("place"),
+	}
 	files, err := h.service.ListFiles(ctx, actor, filter)
 	if err != nil {
 		InternalError(ctx, err)
@@ -79,10 +95,21 @@ func (h *DefaultHandler) renderFiles(ctx *gin.Context, status int, errorMessage 
 // UploadFile adds a file that is not attached to anything
 func (h *DefaultHandler) UploadFile(ctx *gin.Context) {
 	actor := membershipFromContext(ctx)
-	h.handleUpload(ctx, services.FileTarget{NoteID: pgtype.UUID{}, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}},
-		routes.URL(routes.Files, actor.HouseholdID), func(status int, errorMessage string) {
+	h.handleUpload(
+		ctx,
+		services.FileTarget{
+			NoteID:         pgtype.UUID{},
+			ListID:         pgtype.UUID{},
+			ShoppingItemID: pgtype.UUID{},
+			ExpenseID:      pgtype.UUID{},
+			MessageID:      pgtype.UUID{},
+			EventID:        pgtype.UUID{},
+		},
+		routes.URL(routes.Files, actor.HouseholdID),
+		func(status int, errorMessage string) {
 			h.renderFiles(ctx, status, errorMessage)
-		})
+		},
+	)
 }
 
 func (h *DefaultHandler) UploadNoteFile(ctx *gin.Context) {
@@ -91,14 +118,28 @@ func (h *DefaultHandler) UploadNoteFile(ctx *gin.Context) {
 		return
 	}
 	actor := membershipFromContext(ctx)
-	h.handleUpload(ctx, services.FileTarget{NoteID: n.ID, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}},
-		routes.URL(routes.Note, actor.HouseholdID, n.ID), func(status int, errorMessage string) {
+	h.handleUpload(
+		ctx,
+		services.FileTarget{
+			NoteID:         n.ID,
+			ListID:         pgtype.UUID{},
+			ShoppingItemID: pgtype.UUID{},
+			ExpenseID:      pgtype.UUID{},
+			MessageID:      pgtype.UUID{},
+			EventID:        pgtype.UUID{},
+		},
+		routes.URL(routes.Note, actor.HouseholdID, n.ID),
+		func(status int, errorMessage string) {
 			h.renderNote(ctx, status, n, errorMessage)
-		})
+		},
+	)
 }
 
-// loadShoppingItem gets the :itemID item of the :listID list, or shows the error page and returns false
-func (h *DefaultHandler) loadShoppingItem(ctx *gin.Context) (pgtype.UUID, services.ShoppingItem, bool) {
+// loadShoppingItem gets the :itemID item of the :listID list,
+// or shows the error page and returns false
+func (h *DefaultHandler) loadShoppingItem(
+	ctx *gin.Context,
+) (pgtype.UUID, services.ShoppingItem, bool) {
 	listID, errList := utils.ParseUUID(ctx.Param(routes.ParamListID))
 	itemID, errItem := utils.ParseUUID(ctx.Param(routes.ParamItemID))
 	if errList != nil || errItem != nil {
@@ -119,10 +160,26 @@ func (h *DefaultHandler) PageShoppingItem(ctx *gin.Context) {
 	}
 }
 
-func (h *DefaultHandler) renderShoppingItem(ctx *gin.Context, status int, listID pgtype.UUID, it services.ShoppingItem, errorMessage string) {
+func (h *DefaultHandler) renderShoppingItem(
+	ctx *gin.Context,
+	status int,
+	listID pgtype.UUID,
+	it services.ShoppingItem,
+	errorMessage string,
+) {
 	actor := membershipFromContext(ctx)
-	files, err := h.service.AttachedFiles(ctx, actor,
-		services.FileTarget{NoteID: pgtype.UUID{}, ListID: listID, ShoppingItemID: it.ID, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}})
+	files, err := h.service.AttachedFiles(
+		ctx,
+		actor,
+		services.FileTarget{
+			NoteID:         pgtype.UUID{},
+			ListID:         listID,
+			ShoppingItemID: it.ID,
+			ExpenseID:      pgtype.UUID{},
+			MessageID:      pgtype.UUID{},
+			EventID:        pgtype.UUID{},
+		},
+	)
 	if err != nil {
 		InternalError(ctx, err)
 		return
@@ -137,7 +194,11 @@ func (h *DefaultHandler) renderShoppingItem(ctx *gin.Context, status int, listID
 		}
 		expense = &e
 	}
-	RenderTemplStatus(ctx, status, pages.ShoppingItemPage(actor, listID, it, expense, files, errorMessage))
+	RenderTemplStatus(
+		ctx,
+		status,
+		pages.ShoppingItemPage(actor, listID, it, expense, files, errorMessage),
+	)
 }
 
 func (h *DefaultHandler) SetShoppingItemDescription(ctx *gin.Context) {
@@ -146,13 +207,28 @@ func (h *DefaultHandler) SetShoppingItemDescription(ctx *gin.Context) {
 		return
 	}
 	actor := membershipFromContext(ctx)
-	err := h.service.SetShoppingItemDescription(ctx, actor, listID, it.ID, ctx.PostForm("description"))
+	err := h.service.SetShoppingItemDescription(
+		ctx,
+		actor,
+		listID,
+		it.ID,
+		ctx.PostForm("description"),
+	)
 	switch {
 	case err == nil:
 		stay(ctx, routes.URL(routes.ShoppingItem, actor.HouseholdID, listID, it.ID))
 	case errors.Is(err, g.ErrorInvalidInput):
-		h.renderShoppingItem(ctx, http.StatusUnprocessableEntity, listID, it,
-			utils.T(ctx.Request.Context(), locales.LK_ShoppingDescriptionLength, services.MaxShoppingItemDescriptionLength))
+		h.renderShoppingItem(
+			ctx,
+			http.StatusUnprocessableEntity,
+			listID,
+			it,
+			utils.T(
+				ctx.Request.Context(),
+				locales.LK_ShoppingDescriptionLength,
+				services.MaxShoppingItemDescriptionLength,
+			),
+		)
 	default:
 		pageError(ctx, err)
 	}
@@ -166,13 +242,30 @@ func (h *DefaultHandler) SetShoppingItemText(ctx *gin.Context) {
 		return
 	}
 	actor := membershipFromContext(ctx)
-	err := h.service.SetShoppingItemText(ctx, actor, listID, it.ID, ctx.PostForm("name"), ctx.PostForm("qty"))
+	err := h.service.SetShoppingItemText(
+		ctx,
+		actor,
+		listID,
+		it.ID,
+		ctx.PostForm("name"),
+		ctx.PostForm("qty"),
+	)
 	switch {
 	case err == nil:
 		stay(ctx, routes.URL(routes.ShoppingItem, actor.HouseholdID, listID, it.ID))
 	case errors.Is(err, g.ErrorInvalidInput):
-		h.renderShoppingItem(ctx, http.StatusUnprocessableEntity, listID, it,
-			utils.T(ctx.Request.Context(), locales.LK_ShoppingItemLength, services.MaxShoppingItemTextLength, services.MaxShoppingItemQtyLength))
+		h.renderShoppingItem(
+			ctx,
+			http.StatusUnprocessableEntity,
+			listID,
+			it,
+			utils.T(
+				ctx.Request.Context(),
+				locales.LK_ShoppingItemLength,
+				services.MaxShoppingItemTextLength,
+				services.MaxShoppingItemQtyLength,
+			),
+		)
 	default:
 		pageError(ctx, err)
 	}
@@ -184,10 +277,26 @@ func (h *DefaultHandler) UploadShoppingItemFile(ctx *gin.Context) {
 		return
 	}
 	actor := membershipFromContext(ctx)
-	h.handleUpload(ctx, services.FileTarget{NoteID: pgtype.UUID{}, ListID: listID, ShoppingItemID: it.ID, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}},
-		routes.URL(routes.ShoppingItem, actor.HouseholdID, listID, it.ID), func(status int, errorMessage string) {
+	h.handleUpload(
+		ctx,
+		services.FileTarget{
+			NoteID:         pgtype.UUID{},
+			ListID:         listID,
+			ShoppingItemID: it.ID,
+			ExpenseID:      pgtype.UUID{},
+			MessageID:      pgtype.UUID{},
+			EventID:        pgtype.UUID{},
+		},
+		routes.URL(
+			routes.ShoppingItem,
+			actor.HouseholdID,
+			listID,
+			it.ID,
+		),
+		func(status int, errorMessage string) {
 			h.renderShoppingItem(ctx, status, listID, it, errorMessage)
-		})
+		},
+	)
 }
 
 // -----------------------------------------------------------------------------
@@ -196,29 +305,56 @@ func (h *DefaultHandler) UploadShoppingItemFile(ctx *gin.Context) {
 // or shows the error page and returns false
 type FileTargetLoader func(ctx *gin.Context) (services.FileTarget, string, bool)
 
-func (h *DefaultHandler) ShoppingItemFileTarget(ctx *gin.Context) (services.FileTarget, string, bool) {
+func (h *DefaultHandler) ShoppingItemFileTarget(
+	ctx *gin.Context,
+) (services.FileTarget, string, bool) {
 	listID, it, ok := h.loadShoppingItem(ctx)
-	return services.FileTarget{NoteID: pgtype.UUID{}, ListID: listID, ShoppingItemID: it.ID, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}},
-		routes.URL(routes.ShoppingItem, membershipFromContext(ctx).HouseholdID, listID, it.ID), ok
+	target := services.FileTarget{
+		NoteID:         pgtype.UUID{},
+		ListID:         listID,
+		ShoppingItemID: it.ID,
+		ExpenseID:      pgtype.UUID{},
+		MessageID:      pgtype.UUID{},
+		EventID:        pgtype.UUID{},
+	}
+	path := routes.URL(routes.ShoppingItem, membershipFromContext(ctx).HouseholdID, listID, it.ID)
+	return target, path, ok
 }
 
 func (h *DefaultHandler) NoteFileTarget(ctx *gin.Context) (services.FileTarget, string, bool) {
 	n, ok := h.loadNote(ctx)
-	return services.FileTarget{NoteID: n.ID, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}},
-		routes.URL(routes.Note, membershipFromContext(ctx).HouseholdID, n.ID), ok
+	target := services.FileTarget{
+		NoteID:         n.ID,
+		ListID:         pgtype.UUID{},
+		ShoppingItemID: pgtype.UUID{},
+		ExpenseID:      pgtype.UUID{},
+		MessageID:      pgtype.UUID{},
+		EventID:        pgtype.UUID{},
+	}
+	path := routes.URL(routes.Note, membershipFromContext(ctx).HouseholdID, n.ID)
+	return target, path, ok
 }
 
 func (h *DefaultHandler) ExpenseFileTarget(ctx *gin.Context) (services.FileTarget, string, bool) {
 	e, ok := h.loadExpense(ctx)
-	return services.FileTarget{NoteID: pgtype.UUID{}, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: e.Expense.ID, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}},
-		routes.URL(routes.Expense, membershipFromContext(ctx).HouseholdID, e.Expense.ID), ok
+	target := services.FileTarget{
+		NoteID:         pgtype.UUID{},
+		ListID:         pgtype.UUID{},
+		ShoppingItemID: pgtype.UUID{},
+		ExpenseID:      e.Expense.ID,
+		MessageID:      pgtype.UUID{},
+		EventID:        pgtype.UUID{},
+	}
+	path := routes.URL(routes.Expense, membershipFromContext(ctx).HouseholdID, e.Expense.ID)
+	return target, path, ok
 }
 
 // FileRefRoutes adds the routes that attach existing files to what load gets
 func (h *DefaultHandler) FileRefRoutes(group gin.IRoutes, load FileTargetLoader) {
 	group.GET(routes.FileRefPicks, h.attachFilePicks(load))
 	group.POST(routes.FileRefAttach, h.changeFileRef(load, h.service.AttachFile))
-	detach, keepAndDetach := h.changeFileRef(load, h.service.DetachFile), h.changeFileRef(load, h.service.KeepAndDetachFile)
+	detach := h.changeFileRef(load, h.service.DetachFile)
+	keepAndDetach := h.changeFileRef(load, h.service.KeepAndDetachFile)
 	group.POST(routes.FileRefDetach, func(ctx *gin.Context) {
 		if ctx.PostForm("keep") != "" {
 			keepAndDetach(ctx)
@@ -247,8 +383,10 @@ func (h *DefaultHandler) attachFilePicks(load FileTargetLoader) gin.HandlerFunc 
 
 // changeFileRef applies change to the "file_id" form field and goes back to the page,
 // or to the one in the form: a receipt is also listed on the items bought under its expense
-func (h *DefaultHandler) changeFileRef(load FileTargetLoader,
-	change func(context.Context, services.Membership, services.FileTarget, pgtype.UUID) error) gin.HandlerFunc {
+func (h *DefaultHandler) changeFileRef(
+	load FileTargetLoader,
+	change func(context.Context, services.Membership, services.FileTarget, pgtype.UUID) error,
+) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		t, back, ok := load(ctx)
 		if !ok {
@@ -282,7 +420,12 @@ func (h *DefaultHandler) PageFile(ctx *gin.Context) {
 	h.renderFile(ctx, http.StatusOK, fileID, "")
 }
 
-func (h *DefaultHandler) renderFile(ctx *gin.Context, status int, fileID pgtype.UUID, errorMessage string) {
+func (h *DefaultHandler) renderFile(
+	ctx *gin.Context,
+	status int,
+	fileID pgtype.UUID,
+	errorMessage string,
+) {
 	actor := membershipFromContext(ctx)
 	f, err := h.service.GetFile(ctx, actor, fileID)
 	if err != nil {
@@ -334,7 +477,8 @@ func (h *DefaultHandler) serveFile(ctx *gin.Context, thumb bool) {
 		pageError(ctx, err)
 		return
 	}
-	defer body.Close() //nolint:errcheck // read only
+	//nolint:errcheck // read only
+	defer body.Close()
 	disposition, mimeType, size := "attachment", f.Mime, f.SizeBytes
 	if thumb {
 		// the size is not stored, -1 sends it chunked
@@ -345,9 +489,13 @@ func (h *DefaultHandler) serveFile(ctx *gin.Context, thumb bool) {
 	}
 	ctx.DataFromReader(http.StatusOK, size, mimeType, body, map[string]string{
 		// encodes names that are not ASCII as RFC 2231
-		"Content-Disposition": cmp.Or(mime.FormatMediaType(disposition, map[string]string{"filename": f.Name}), disposition),
-		// the contents never change, its id would, the name can: the Download link has it in the address
-		"Cache-Control": g.CachePrivateDay,
+		"Content-Disposition": cmp.Or(
+			mime.FormatMediaType(disposition, map[string]string{"filename": f.Name}),
+			disposition,
+		),
+		// the contents never change, its id would, the name can:
+		// the Download link has it in the address
+		g.HHK_CacheControl.String(): g.CachePrivateDay,
 	})
 }
 
@@ -365,7 +513,8 @@ func (h *DefaultHandler) KeepFile(ctx *gin.Context) {
 	backTo(ctx, safeNextPath(ctx.PostForm(g.QueryNext)))
 }
 
-// DeleteFile goes back to the page in the form, the Referer holds only the origin (Referrer-Policy strict-origin)
+// DeleteFile goes back to the page in the form, the Referer holds only the origin
+// (Referrer-Policy strict-origin)
 func (h *DefaultHandler) DeleteFile(ctx *gin.Context) {
 	fileID, err := utils.ParseUUID(ctx.Param(routes.ParamFileID))
 	if err != nil {

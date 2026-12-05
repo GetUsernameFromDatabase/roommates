@@ -5,15 +5,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
+	"time"
+
 	g "roommates/internal/config"
 	"roommates/internal/db/dbqueries"
 	"roommates/internal/locales"
 	"roommates/internal/push"
 	"roommates/internal/routes"
 	"roommates/internal/utils"
-	"slices"
-	"strings"
-	"time"
+
 	// the release image has no zoneinfo, household time zones need it
 	_ "time/tzdata"
 
@@ -46,7 +48,8 @@ type EventInput struct {
 	Weekdays []time.Weekday
 	// [time.DateOnly], empty to repeat forever
 	RepeatUntil string
-	// minutes before the start, one of [g.RemindTimed] or for all-day [g.RemindAllDay], nil for none
+	// minutes before the start, one of [g.RemindTimed] or for all-day
+	// [g.RemindAllDay], nil for none
 	Remind *int
 	// empty for the whole household
 	Members []pgtype.UUID
@@ -57,7 +60,8 @@ type EventMember struct {
 	Name   string
 }
 
-// Occurrence is one occurrence of an event, dates are household local dates as [time.DateOnly] parses them
+// Occurrence is one occurrence of an event, dates are household local dates
+// as [time.DateOnly] parses them
 type Occurrence struct {
 	EventID pgtype.UUID
 	// the day it starts and the day it ends
@@ -128,8 +132,8 @@ type choreRepeat struct {
 	Assignee string
 }
 
-// choreRepeats are c's turns after the current one that fall on [from, to), the next one counts from
-// today when the current is overdue, like a Done does
+// choreRepeats are c's turns after the current one that fall on [from, to),
+// the next one counts from today when the current is overdue, like a Done does
 func choreRepeats(c Chore, from, to time.Time) []choreRepeat {
 	var mask *int16
 	var every *int16
@@ -138,12 +142,17 @@ func choreRepeats(c Chore, from, to time.Time) []choreRepeat {
 		m := weekdaysMask(c.Weekdays)
 		mask = &m
 	} else {
+		//nolint:gosec // c.Every was read from an int16 column
 		e := int16(c.Every)
 		every, unit = &e, &c.Unit
 	}
-	first := slices.IndexFunc(c.Members, func(m ChoreMember) bool { return m.UserID == c.AssigneeID })
+	first := slices.IndexFunc(
+		c.Members,
+		func(m ChoreMember) bool { return m.UserID == c.AssigneeID },
+	)
 	var repeats []choreRepeat
-	// shortcut: walks every turn from today up to the window's end, jump straight to the window if far-future months get slow
+	// shortcut: walks every turn from today up to the window's end,
+	// jump straight to the window if far-future months get slow
 	for d, k := c.NextDue, 1; ; k++ {
 		counted := d
 		if c.Today.After(d) {
@@ -274,6 +283,7 @@ func (in EventInput) clean(active []dbqueries.ListActiveMembersRow) (eventFields
 		if in.Every < 1 || in.Every > choreMaxEvery[in.Unit] {
 			return f, FieldError{Field: FieldEventSchedule}
 		}
+		//nolint:gosec // in.Every is checked against choreMaxEvery above
 		every, unit := int16(in.Every), in.Unit
 		f.every, f.unit = &every, &unit
 	default:
@@ -294,11 +304,16 @@ func (in EventInput) clean(active []dbqueries.ListActiveMembersRow) (eventFields
 		if !slices.Contains(choices, *in.Remind) {
 			return f, FieldError{Field: FieldEventRemind}
 		}
+		//nolint:gosec // *in.Remind is checked against the remind choices above
 		r := int16(*in.Remind)
 		f.remind = &r
 	}
 	for i, m := range in.Members {
-		if slices.Contains(in.Members[:i], m) || !slices.ContainsFunc(active, func(a dbqueries.ListActiveMembersRow) bool { return a.UserID == m }) {
+		if slices.Contains(in.Members[:i], m) ||
+			!slices.ContainsFunc(
+				active,
+				func(a dbqueries.ListActiveMembersRow) bool { return a.UserID == m },
+			) {
 			return f, FieldError{Field: FieldEventMembers}
 		}
 	}
@@ -330,7 +345,8 @@ func (f eventFields) minutes() int {
 		return m + minutesPerDay
 	}
 	if f.endTime.Valid {
-		m += int((f.endTime.Microseconds - f.startTime.Microseconds) / int64(time.Minute/time.Microsecond))
+		span := f.endTime.Microseconds - f.startTime.Microseconds
+		m += int(span / int64(time.Minute/time.Microsecond))
 	}
 	return m
 }
@@ -370,7 +386,10 @@ func parseDate(s string) (time.Time, error) {
 
 func parseClock(s string) (pgtype.Time, error) {
 	t, err := time.Parse(clockLayout, strings.TrimSpace(s))
-	return pgtype.Time{Microseconds: int64(t.Hour()*60+t.Minute()) * int64(time.Minute/time.Microsecond), Valid: err == nil}, err
+	return pgtype.Time{
+		Microseconds: int64(t.Hour()*60+t.Minute()) * int64(time.Minute/time.Microsecond),
+		Valid:        err == nil,
+	}, err
 }
 
 // clockOf is t as "15:04", empty when it is not valid
@@ -382,7 +401,8 @@ func clockOf(t pgtype.Time) string {
 	return fmt.Sprintf("%02d:%02d", m/60, m%60)
 }
 
-// wallClock is the instant of day at t in loc, a time skipped by DST takes [time.Date]'s normalisation
+// wallClock is the instant of day at t in loc, a time skipped by DST takes
+// [time.Date]'s normalisation
 func wallClock(day time.Time, t pgtype.Time, loc *time.Location) time.Time {
 	m := int(t.Microseconds / int64(time.Minute/time.Microsecond))
 	return time.Date(day.Year(), day.Month(), day.Day(), m/60, m%60, 0, 0, loc)
@@ -474,7 +494,13 @@ func remindAt(e dbqueries.Event, on time.Time, loc *time.Location, reminderHour 
 	return wallClock(on, e.StartTime, loc).Add(-time.Duration(minutes) * time.Minute)
 }
 
-func occurrenceOf(e dbqueries.Event, on time.Time, loc *time.Location, actor Membership, members []EventMember) Occurrence {
+func occurrenceOf(
+	e dbqueries.Event,
+	on time.Time,
+	loc *time.Location,
+	actor Membership,
+	members []EventMember,
+) Occurrence {
 	o := Occurrence{
 		EventID:    e.ID,
 		On:         on,
@@ -546,7 +572,12 @@ func canChangeEvent(actor Membership, e dbqueries.Event) error {
 
 // lockEventToChange locks event id for the actor to edit or delete, [g.ErrorNotFound] for
 // another household's, see [canChangeEvent]
-func lockEventToChange(ctx context.Context, q *dbqueries.Queries, actor Membership, id pgtype.UUID) (dbqueries.Event, error) {
+func lockEventToChange(
+	ctx context.Context,
+	q *dbqueries.Queries,
+	actor Membership,
+	id pgtype.UUID,
+) (dbqueries.Event, error) {
 	e, err := q.LockEvent(ctx, dbqueries.LockEventParams{ID: id, HouseholdID: actor.HouseholdID})
 	if err != nil {
 		return e, noRowsAs(err, g.ErrorNotFound)
@@ -555,8 +586,15 @@ func lockEventToChange(ctx context.Context, q *dbqueries.Queries, actor Membersh
 }
 
 // eventSkips are the days each series of ids skips, by event
-func eventSkips(ctx context.Context, q *dbqueries.Queries, householdIDs, ids []pgtype.UUID) (map[pgtype.UUID]map[time.Time]bool, error) {
-	rows, err := q.ListEventSkips(ctx, dbqueries.ListEventSkipsParams{HouseholdIds: householdIDs, EventIds: ids})
+func eventSkips(
+	ctx context.Context,
+	q *dbqueries.Queries,
+	householdIDs, ids []pgtype.UUID,
+) (map[pgtype.UUID]map[time.Time]bool, error) {
+	rows, err := q.ListEventSkips(
+		ctx,
+		dbqueries.ListEventSkipsParams{HouseholdIds: householdIDs, EventIds: ids},
+	)
 	skips := map[pgtype.UUID]map[time.Time]bool{}
 	for _, r := range rows {
 		if skips[r.EventID] == nil {
@@ -568,7 +606,12 @@ func eventSkips(ctx context.Context, q *dbqueries.Queries, householdIDs, ids []p
 }
 
 // checkOccurrence is [g.ErrorNotFound] unless e has an occurrence starting on on
-func checkOccurrence(ctx context.Context, q *dbqueries.Queries, e dbqueries.Event, on time.Time) error {
+func checkOccurrence(
+	ctx context.Context,
+	q *dbqueries.Queries,
+	e dbqueries.Event,
+	on time.Time,
+) error {
 	skips, err := eventSkips(ctx, q, []pgtype.UUID{e.HouseholdID}, []pgtype.UUID{e.ID})
 	if err != nil {
 		return err
@@ -580,8 +623,15 @@ func checkOccurrence(ctx context.Context, q *dbqueries.Queries, e dbqueries.Even
 }
 
 // insertEvent adds f with its members, detached from a series when detachedFrom is valid
-func insertEvent(ctx context.Context, q *dbqueries.Queries, householdID, createdBy pgtype.UUID, f eventFields,
-	detachedFrom pgtype.UUID, detachedOn pgtype.Date, members []pgtype.UUID) (pgtype.UUID, error) {
+func insertEvent(
+	ctx context.Context,
+	q *dbqueries.Queries,
+	householdID, createdBy pgtype.UUID,
+	f eventFields,
+	detachedFrom pgtype.UUID,
+	detachedOn pgtype.Date,
+	members []pgtype.UUID,
+) (pgtype.UUID, error) {
 	id, err := q.InsertEvent(ctx, dbqueries.InsertEventParams{
 		HouseholdID:   householdID,
 		Title:         f.title,
@@ -607,20 +657,42 @@ func insertEvent(ctx context.Context, q *dbqueries.Queries, householdID, created
 }
 
 // copyEvent adds f as a copy of e, made by e's creator and with e's files
-func copyEvent(ctx context.Context, q *dbqueries.Queries, e dbqueries.Event, f eventFields, detachedFrom pgtype.UUID, detachedOn pgtype.Date, members []pgtype.UUID) (pgtype.UUID, error) {
+func copyEvent(
+	ctx context.Context,
+	q *dbqueries.Queries,
+	e dbqueries.Event,
+	f eventFields,
+	detachedFrom pgtype.UUID,
+	detachedOn pgtype.Date,
+	members []pgtype.UUID,
+) (pgtype.UUID, error) {
 	id, err := insertEvent(ctx, q, e.HouseholdID, e.CreatedBy, f, detachedFrom, detachedOn, members)
 	if err != nil {
 		return id, err
 	}
-	return id, q.CopyEventFileRefs(ctx, dbqueries.CopyEventFileRefsParams{ToID: id, EventID: e.ID, HouseholdID: e.HouseholdID})
+	return id, q.CopyEventFileRefs(
+		ctx,
+		dbqueries.CopyEventFileRefsParams{ToID: id, EventID: e.ID, HouseholdID: e.HouseholdID},
+	)
 }
 
-func setEventMembers(ctx context.Context, q *dbqueries.Queries, householdID, id pgtype.UUID, members []pgtype.UUID) error {
-	if err := q.DeleteEventMembers(ctx, dbqueries.DeleteEventMembersParams{EventID: id, HouseholdID: householdID}); err != nil {
+func setEventMembers(
+	ctx context.Context,
+	q *dbqueries.Queries,
+	householdID, id pgtype.UUID,
+	members []pgtype.UUID,
+) error {
+	if err := q.DeleteEventMembers(
+		ctx,
+		dbqueries.DeleteEventMembersParams{EventID: id, HouseholdID: householdID},
+	); err != nil {
 		return err
 	}
 	for _, m := range members {
-		if err := q.InsertEventMember(ctx, dbqueries.InsertEventMemberParams{EventID: id, HouseholdID: householdID, UserID: m}); err != nil {
+		if err := q.InsertEventMember(
+			ctx,
+			dbqueries.InsertEventMemberParams{EventID: id, HouseholdID: householdID, UserID: m},
+		); err != nil {
 			return err
 		}
 	}
@@ -629,11 +701,30 @@ func setEventMembers(ctx context.Context, q *dbqueries.Queries, householdID, id 
 
 // dropEdits deletes the cancelled and the alone-edited occurrences of series e, from from on
 // when it is valid: their dates are gone with a new rule
-func dropEdits(ctx context.Context, q *dbqueries.Queries, e dbqueries.Event, from pgtype.Date) error {
-	if err := q.DeleteEventExceptions(ctx, dbqueries.DeleteEventExceptionsParams{EventID: e.ID, HouseholdID: e.HouseholdID, FromDate: from}); err != nil {
+func dropEdits(
+	ctx context.Context,
+	q *dbqueries.Queries,
+	e dbqueries.Event,
+	from pgtype.Date,
+) error {
+	if err := q.DeleteEventExceptions(
+		ctx,
+		dbqueries.DeleteEventExceptionsParams{
+			EventID:     e.ID,
+			HouseholdID: e.HouseholdID,
+			FromDate:    from,
+		},
+	); err != nil {
 		return err
 	}
-	return q.DeleteDetachedEvents(ctx, dbqueries.DeleteDetachedEventsParams{EventID: e.ID, HouseholdID: e.HouseholdID, FromDate: from})
+	return q.DeleteDetachedEvents(
+		ctx,
+		dbqueries.DeleteDetachedEventsParams{
+			EventID:     e.ID,
+			HouseholdID: e.HouseholdID,
+			FromDate:    from,
+		},
+	)
 }
 
 func samePtr[T comparable](a, b *T) bool {
@@ -642,10 +733,14 @@ func samePtr[T comparable](a, b *T) bool {
 
 // sameRule says whether f repeats like e, the end date aside
 func sameRule(e dbqueries.Event, f eventFields) bool {
-	return samePtr(e.Every, f.every) && samePtr(e.EveryUnit, f.unit) && samePtr(e.Weekdays, f.weekdays)
+	return samePtr(e.Every, f.every) && samePtr(e.EveryUnit, f.unit) &&
+		samePtr(e.Weekdays, f.weekdays)
 }
 
-func (s *DefaultService) householdLocation(ctx context.Context, householdID pgtype.UUID) (dbqueries.GetHouseholdRow, *time.Location, error) {
+func (s *DefaultService) householdLocation(
+	ctx context.Context,
+	householdID pgtype.UUID,
+) (dbqueries.GetHouseholdRow, *time.Location, error) {
 	h, err := s.db.GetHousehold(ctx, householdID)
 	if err != nil {
 		return h, nil, noRowsAs(err, g.ErrorNotFound)
@@ -656,23 +751,54 @@ func (s *DefaultService) householdLocation(ctx context.Context, householdID pgty
 
 // ListCalendar lists the household's events, chores and recurring expenses on the household local
 // days [from, to), at most [MaxCalendarDays], by day, all-day first and then by time: an event on
-// each day it covers, a chore or recurring expense on its (next) due day or today when it is overdue
-func (s *DefaultService) ListCalendar(ctx context.Context, actor Membership, from, to time.Time) ([]CalendarItem, error) {
+// each day it covers, a chore or recurring expense on its (next) due day
+// or today when it is overdue
+func (s *DefaultService) ListCalendar(
+	ctx context.Context,
+	actor Membership,
+	from, to time.Time,
+) ([]CalendarItem, error) {
 	from, to = DateOnly(from), DateOnly(to)
 	if !from.Before(to) || daysBetween(from, to) > MaxCalendarDays {
 		return nil, g.ErrorInvalidInput
 	}
-	events, err := s.db.ListEventsInWindow(ctx, dbqueries.ListEventsInWindowParams{HouseholdID: actor.HouseholdID, ToDate: dateOf(to), FromDate: dateOf(from)})
+	events, err := s.db.ListEventsInWindow(
+		ctx,
+		dbqueries.ListEventsInWindowParams{
+			HouseholdID: actor.HouseholdID,
+			ToDate:      dateOf(to),
+			FromDate:    dateOf(from),
+		},
+	)
 	if err != nil {
 		return nil, err
 	}
-	skips, err := eventSkips(ctx, s.db, []pgtype.UUID{actor.HouseholdID}, utils.Map(events, func(e dbqueries.Event) pgtype.UUID { return e.ID }))
+	skips, err := eventSkips(
+		ctx,
+		s.db,
+		[]pgtype.UUID{actor.HouseholdID},
+		utils.Map(events, func(e dbqueries.Event) pgtype.UUID { return e.ID }),
+	)
 	if err != nil {
 		return nil, err
 	}
 	var items []CalendarItem
 	item := func(kind string, d time.Time, title string, id pgtype.UUID) CalendarItem {
-		return CalendarItem{Kind: kind, Date: d, Title: title, Location: "", AllDay: false, Clock: "", EndClock: "", ID: id, On: time.Time{}, AssigneeName: "", AmountCents: 0, Overdue: false, Done: false}
+		return CalendarItem{
+			Kind:         kind,
+			Date:         d,
+			Title:        title,
+			Location:     "",
+			AllDay:       false,
+			Clock:        "",
+			EndClock:     "",
+			ID:           id,
+			On:           time.Time{},
+			AssigneeName: "",
+			AmountCents:  0,
+			Overdue:      false,
+			Done:         false,
+		}
 	}
 	for _, e := range events {
 		for _, on := range occurrences(e, skips[e.ID], from, to) {
@@ -715,7 +841,14 @@ func (s *DefaultService) ListCalendar(ctx context.Context, actor Membership, fro
 			items = append(items, it)
 		}
 	}
-	done, err := s.db.ListChoresDoneInWindow(ctx, dbqueries.ListChoresDoneInWindowParams{HouseholdID: actor.HouseholdID, FromDate: dateOf(from), ToDate: dateOf(to)})
+	done, err := s.db.ListChoresDoneInWindow(
+		ctx,
+		dbqueries.ListChoresDoneInWindowParams{
+			HouseholdID: actor.HouseholdID,
+			FromDate:    dateOf(from),
+			ToDate:      dateOf(to),
+		},
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -748,14 +881,23 @@ func (s *DefaultService) ListCalendar(ctx context.Context, actor Membership, fro
 	}
 	// no clock sorts first, "15:04" sorts by time
 	slices.SortStableFunc(items, func(a, b CalendarItem) int {
-		return cmp.Or(a.Date.Compare(b.Date), cmp.Compare(a.Clock, b.Clock), cmp.Compare(a.Title, b.Title))
+		return cmp.Or(
+			a.Date.Compare(b.Date),
+			cmp.Compare(a.Clock, b.Clock),
+			cmp.Compare(a.Title, b.Title),
+		)
 	})
 	return items, nil
 }
 
 // GetOccurrence returns event id's occurrence starting on on, the first one left when on is zero,
 // [g.ErrorNotFound] when there is none
-func (s *DefaultService) GetOccurrence(ctx context.Context, actor Membership, id pgtype.UUID, on time.Time) (EventDetail, error) {
+func (s *DefaultService) GetOccurrence(
+	ctx context.Context,
+	actor Membership,
+	id pgtype.UUID,
+	on time.Time,
+) (EventDetail, error) {
 	if !id.Valid {
 		return EventDetail{}, g.ErrorNotFound
 	}
@@ -769,7 +911,12 @@ func (s *DefaultService) GetOccurrence(ctx context.Context, actor Membership, id
 		if err != nil {
 			return EventDetail{}, err
 		}
-		days := occurrences(e, skips[e.ID], e.StartDate.Time, e.StartDate.Time.AddDate(0, 0, firstOccurrenceHorizon))
+		days := occurrences(
+			e,
+			skips[e.ID],
+			e.StartDate.Time,
+			e.StartDate.Time.AddDate(0, 0, firstOccurrenceHorizon),
+		)
 		if len(days) == 0 {
 			return EventDetail{}, g.ErrorNotFound
 		}
@@ -784,14 +931,31 @@ func (s *DefaultService) GetOccurrence(ctx context.Context, actor Membership, id
 	if err != nil {
 		return EventDetail{}, err
 	}
-	rows, err := s.db.ListEventMembers(ctx, dbqueries.ListEventMembersParams{HouseholdID: actor.HouseholdID, EventIds: []pgtype.UUID{id}})
+	rows, err := s.db.ListEventMembers(
+		ctx,
+		dbqueries.ListEventMembersParams{
+			HouseholdID: actor.HouseholdID,
+			EventIds:    []pgtype.UUID{id},
+		},
+	)
 	if err != nil {
 		return EventDetail{}, err
 	}
 	members := utils.Map(rows, func(r dbqueries.ListEventMembersRow) EventMember {
 		return EventMember{UserID: r.UserID, Name: r.Username}
 	})
-	files, err := s.AttachedFiles(ctx, actor, FileTarget{NoteID: pgtype.UUID{}, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: id})
+	files, err := s.AttachedFiles(
+		ctx,
+		actor,
+		FileTarget{
+			NoteID:         pgtype.UUID{},
+			ListID:         pgtype.UUID{},
+			ShoppingItemID: pgtype.UUID{},
+			ExpenseID:      pgtype.UUID{},
+			MessageID:      pgtype.UUID{},
+			EventID:        id,
+		},
+	)
 	return EventDetail{
 		Occurrence: occurrenceOf(e, on, loc, actor, members),
 		Notes:      e.Notes,
@@ -802,7 +966,11 @@ func (s *DefaultService) GetOccurrence(ctx context.Context, actor Membership, id
 }
 
 // CreateEvent returns a [FieldError] for a bad field, [ErrorTooManyEvents] at the cap
-func (s *DefaultService) CreateEvent(ctx context.Context, actor Membership, in EventInput) (pgtype.UUID, error) {
+func (s *DefaultService) CreateEvent(
+	ctx context.Context,
+	actor Membership,
+	in EventInput,
+) (pgtype.UUID, error) {
 	var id pgtype.UUID
 	err := s.inTx(ctx, func(q *dbqueries.Queries) error {
 		// members are read and the cap counted under the lock a leaver and other creates take
@@ -824,17 +992,41 @@ func (s *DefaultService) CreateEvent(ctx context.Context, actor Membership, in E
 		if err != nil {
 			return err
 		}
-		n, err := q.CountUpcomingEvents(ctx, dbqueries.CountUpcomingEventsParams{HouseholdID: actor.HouseholdID, Today: today})
+		n, err := q.CountUpcomingEvents(
+			ctx,
+			dbqueries.CountUpcomingEventsParams{HouseholdID: actor.HouseholdID, Today: today},
+		)
 		if err != nil {
 			return err
 		}
 		if n >= g.MaxUpcomingEvents {
 			return ErrorTooManyEvents
 		}
-		if id, err = insertEvent(ctx, q, actor.HouseholdID, actor.UserID, f, pgtype.UUID{}, pgtype.Date{}, in.Members); err != nil {
+		if id, err = insertEvent(
+			ctx,
+			q,
+			actor.HouseholdID,
+			actor.UserID,
+			f,
+			pgtype.UUID{},
+			pgtype.Date{},
+			in.Members,
+		); err != nil {
 			return err
 		}
-		return logActivity(ctx, q, actor, ActivityEntry{Kind: g.ActEventAdded, SubjectID: id, TargetUserID: pgtype.UUID{}, Title: f.title, AmountCents: nil, Currency: ""})
+		return logActivity(
+			ctx,
+			q,
+			actor,
+			ActivityEntry{
+				Kind:         g.ActEventAdded,
+				SubjectID:    id,
+				TargetUserID: pgtype.UUID{},
+				Title:        f.title,
+				AmountCents:  nil,
+				Currency:     "",
+			},
+		)
 	})
 	return id, err
 }
@@ -848,7 +1040,14 @@ func (s *DefaultService) CreateEvent(ctx context.Context, actor Membership, in E
 //
 // returns [g.ErrorNotFound] when on is not an occurrence, [g.ErrorForbidden] unless the actor
 // created the event or owns the household, a [FieldError] for a bad field
-func (s *DefaultService) UpdateEvent(ctx context.Context, actor Membership, id pgtype.UUID, on time.Time, scope string, in EventInput) error {
+func (s *DefaultService) UpdateEvent(
+	ctx context.Context,
+	actor Membership,
+	id pgtype.UUID,
+	on time.Time,
+	scope string,
+	in EventInput,
+) error {
 	if !slices.Contains(eventScopes, scope) {
 		return g.ErrorInvalidInput
 	}
@@ -892,13 +1091,27 @@ func (s *DefaultService) UpdateEvent(ctx context.Context, actor Membership, id p
 		}
 		switch scope {
 		case EventScopeThis:
-			if err := q.InsertEventException(ctx, dbqueries.InsertEventExceptionParams{EventID: e.ID, HouseholdID: e.HouseholdID, OccursOn: dateOf(on)}); err != nil {
+			if err := q.InsertEventException(
+				ctx,
+				dbqueries.InsertEventExceptionParams{
+					EventID:     e.ID,
+					HouseholdID: e.HouseholdID,
+					OccursOn:    dateOf(on),
+				},
+			); err != nil {
 				return err
 			}
 			_, err := copyEvent(ctx, q, e, f, e.ID, dateOf(on), in.Members)
 			return err
 		case EventScopeFollowing:
-			if err := q.SetEventRepeatUntil(ctx, dbqueries.SetEventRepeatUntilParams{RepeatUntil: dateOf(on.AddDate(0, 0, -1)), ID: e.ID, HouseholdID: e.HouseholdID}); err != nil {
+			if err := q.SetEventRepeatUntil(
+				ctx,
+				dbqueries.SetEventRepeatUntilParams{
+					RepeatUntil: dateOf(on.AddDate(0, 0, -1)),
+					ID:          e.ID,
+					HouseholdID: e.HouseholdID,
+				},
+			); err != nil {
 				return err
 			}
 			next, err := copyEvent(ctx, q, e, f, pgtype.UUID{}, pgtype.Date{}, in.Members)
@@ -908,10 +1121,26 @@ func (s *DefaultService) UpdateEvent(ctx context.Context, actor Membership, id p
 			if !f.start.Equal(on) || !sameRule(e, f) {
 				return dropEdits(ctx, q, e, dateOf(on))
 			}
-			if err := q.MoveEventExceptions(ctx, dbqueries.MoveEventExceptionsParams{ToID: next, EventID: e.ID, HouseholdID: e.HouseholdID, FromDate: dateOf(on)}); err != nil {
+			if err := q.MoveEventExceptions(
+				ctx,
+				dbqueries.MoveEventExceptionsParams{
+					ToID:        next,
+					EventID:     e.ID,
+					HouseholdID: e.HouseholdID,
+					FromDate:    dateOf(on),
+				},
+			); err != nil {
 				return err
 			}
-			return q.MoveDetachedEvents(ctx, dbqueries.MoveDetachedEventsParams{ToID: next, EventID: e.ID, HouseholdID: e.HouseholdID, FromDate: dateOf(on)})
+			return q.MoveDetachedEvents(
+				ctx,
+				dbqueries.MoveDetachedEventsParams{
+					ToID:        next,
+					EventID:     e.ID,
+					HouseholdID: e.HouseholdID,
+					FromDate:    dateOf(on),
+				},
+			)
 		}
 		// the old dates are gone with a new start or rule
 		changed := eventRepeats(e) && (!f.start.Equal(e.StartDate.Time) || !sameRule(e, f))
@@ -937,8 +1166,12 @@ func (s *DefaultService) UpdateEvent(ctx context.Context, actor Membership, id p
 			return err
 		}
 		// a claim is per day, so a moved start or a new reminder would not remind again
-		if f.startTime != e.StartTime || !f.start.Equal(e.StartDate.Time) || !samePtr(f.remind, e.RemindMinutes) {
-			if err := q.DeleteEventReminders(ctx, dbqueries.DeleteEventRemindersParams{EventID: e.ID, HouseholdID: e.HouseholdID}); err != nil {
+		if f.startTime != e.StartTime || !f.start.Equal(e.StartDate.Time) ||
+			!samePtr(f.remind, e.RemindMinutes) {
+			if err := q.DeleteEventReminders(
+				ctx,
+				dbqueries.DeleteEventRemindersParams{EventID: e.ID, HouseholdID: e.HouseholdID},
+			); err != nil {
 				return err
 			}
 		}
@@ -952,7 +1185,13 @@ func (s *DefaultService) UpdateEvent(ctx context.Context, actor Membership, id p
 // DeleteEvent deletes event id's occurrence on on: scope this cancels it, following ends the
 // series the day before with the occurrences edited alone after it, all deletes the series;
 // a one-off goes whatever scope says, errors as [DefaultService.UpdateEvent]
-func (s *DefaultService) DeleteEvent(ctx context.Context, actor Membership, id pgtype.UUID, on time.Time, scope string) error {
+func (s *DefaultService) DeleteEvent(
+	ctx context.Context,
+	actor Membership,
+	id pgtype.UUID,
+	on time.Time,
+	scope string,
+) error {
 	if !slices.Contains(eventScopes, scope) {
 		return g.ErrorInvalidInput
 	}
@@ -971,15 +1210,49 @@ func (s *DefaultService) DeleteEvent(ctx context.Context, actor Membership, id p
 		}
 		switch {
 		case scope == EventScopeThis && eventRepeats(e):
-			err = q.InsertEventException(ctx, dbqueries.InsertEventExceptionParams{EventID: e.ID, HouseholdID: e.HouseholdID, OccursOn: dateOf(on)})
+			err = q.InsertEventException(
+				ctx,
+				dbqueries.InsertEventExceptionParams{
+					EventID:     e.ID,
+					HouseholdID: e.HouseholdID,
+					OccursOn:    dateOf(on),
+				},
+			)
 		case scope == EventScopeFollowing && eventRepeats(e) && on.After(e.StartDate.Time):
-			if err = q.SetEventRepeatUntil(ctx, dbqueries.SetEventRepeatUntilParams{RepeatUntil: dateOf(on.AddDate(0, 0, -1)), ID: e.ID, HouseholdID: e.HouseholdID}); err == nil {
-				err = q.DeleteDetachedEvents(ctx, dbqueries.DeleteDetachedEventsParams{EventID: e.ID, HouseholdID: e.HouseholdID, FromDate: dateOf(on)})
+			if err = q.SetEventRepeatUntil(
+				ctx,
+				dbqueries.SetEventRepeatUntilParams{
+					RepeatUntil: dateOf(on.AddDate(0, 0, -1)),
+					ID:          e.ID,
+					HouseholdID: e.HouseholdID,
+				},
+			); err == nil {
+				err = q.DeleteDetachedEvents(
+					ctx,
+					dbqueries.DeleteDetachedEventsParams{
+						EventID:     e.ID,
+						HouseholdID: e.HouseholdID,
+						FromDate:    dateOf(on),
+					},
+				)
 			}
 		default:
 			// only a deleted event is logged, a series that loses some days is still there
-			if err = rowsAffected(q.DeleteEvent(ctx, dbqueries.DeleteEventParams{ID: e.ID, HouseholdID: e.HouseholdID})); err == nil {
-				err = logActivity(ctx, q, actor, ActivityEntry{Kind: g.ActEventDeleted, SubjectID: e.ID, TargetUserID: pgtype.UUID{}, Title: e.Title, AmountCents: nil, Currency: ""})
+			params := dbqueries.DeleteEventParams{ID: e.ID, HouseholdID: e.HouseholdID}
+			if err = rowsAffected(q.DeleteEvent(ctx, params)); err == nil {
+				err = logActivity(
+					ctx,
+					q,
+					actor,
+					ActivityEntry{
+						Kind:         g.ActEventDeleted,
+						SubjectID:    e.ID,
+						TargetUserID: pgtype.UUID{},
+						Title:        e.Title,
+						AmountCents:  nil,
+						Currency:     "",
+					},
+				)
 			}
 		}
 		return err
@@ -996,7 +1269,13 @@ func (s *DefaultService) NotifyCalendarDue(ctx context.Context) error {
 func (s *DefaultService) notifyCalendarDue(ctx context.Context, now time.Time) error {
 	// any household's yesterday to tomorrow, no time zone is more than a day off UTC
 	today := DateOnly(now.UTC())
-	events, err := s.db.ListEventsToRemind(ctx, dbqueries.ListEventsToRemindParams{ToDate: dateOf(today.AddDate(0, 0, 2)), FromDate: dateOf(today.AddDate(0, 0, -2))})
+	events, err := s.db.ListEventsToRemind(
+		ctx,
+		dbqueries.ListEventsToRemindParams{
+			ToDate:   dateOf(today.AddDate(0, 0, 2)),
+			FromDate: dateOf(today.AddDate(0, 0, -2)),
+		},
+	)
 	if err != nil || len(events) == 0 {
 		return err
 	}
@@ -1006,7 +1285,12 @@ func (s *DefaultService) notifyCalendarDue(ctx context.Context, now time.Time) e
 			households = append(households, e.HouseholdID)
 		}
 	}
-	skips, err := eventSkips(ctx, s.db, households, utils.Map(events, func(e dbqueries.Event) pgtype.UUID { return e.ID }))
+	skips, err := eventSkips(
+		ctx,
+		s.db,
+		households,
+		utils.Map(events, func(e dbqueries.Event) pgtype.UUID { return e.ID }),
+	)
 	if err != nil {
 		return err
 	}
@@ -1021,7 +1305,10 @@ func (s *DefaultService) notifyCalendarDue(ctx context.Context, now time.Time) e
 			h, loc, err := s.householdLocation(ctx, e.HouseholdID)
 			if err != nil {
 				// one household's zone must not stop the others' reminders
-				log.Error().Err(err).Str("household", e.HouseholdID.String()).Msg("could not load the time zone for calendar reminders")
+				log.Error().
+					Err(err).
+					Str("household", e.HouseholdID.String()).
+					Msg("could not load the time zone for calendar reminders")
 			}
 			z = zone{loc: loc, hour: int(h.ReminderHour)}
 			zones[e.HouseholdID] = z
@@ -1031,11 +1318,24 @@ func (s *DefaultService) notifyCalendarDue(ctx context.Context, now time.Time) e
 		}
 		local := DateOnly(now.In(z.loc))
 		for _, on := range occurrences(e, skips[e.ID], local.AddDate(0, 0, -1), local.AddDate(0, 0, 2)) {
-			if at := remindAt(e, on, z.loc, z.hour); at.After(now) || !at.After(now.Add(-remindLate)) {
+			if at := remindAt(
+				e,
+				on,
+				z.loc,
+				z.hour,
+			); at.After(now) ||
+				!at.After(now.Add(-remindLate)) {
 				continue
 			}
 			// claimed first, so two runs at once cannot both push
-			n, err := s.db.ClaimEventReminder(ctx, dbqueries.ClaimEventReminderParams{EventID: e.ID, HouseholdID: e.HouseholdID, OccursOn: dateOf(on)})
+			n, err := s.db.ClaimEventReminder(
+				ctx,
+				dbqueries.ClaimEventReminderParams{
+					EventID:     e.ID,
+					HouseholdID: e.HouseholdID,
+					OccursOn:    dateOf(on),
+				},
+			)
 			if err != nil {
 				return err
 			}
@@ -1051,8 +1351,15 @@ func (s *DefaultService) notifyCalendarDue(ctx context.Context, now time.Time) e
 }
 
 // pushEventReminder pushes the reminder of e's occurrence on on to its members, or everyone
-func (s *DefaultService) pushEventReminder(ctx context.Context, e dbqueries.Event, on time.Time) error {
-	members, err := s.db.ListEventMembers(ctx, dbqueries.ListEventMembersParams{HouseholdID: e.HouseholdID, EventIds: []pgtype.UUID{e.ID}})
+func (s *DefaultService) pushEventReminder(
+	ctx context.Context,
+	e dbqueries.Event,
+	on time.Time,
+) error {
+	members, err := s.db.ListEventMembers(
+		ctx,
+		dbqueries.ListEventMembersParams{HouseholdID: e.HouseholdID, EventIds: []pgtype.UUID{e.ID}},
+	)
 	if err != nil {
 		return err
 	}
@@ -1062,21 +1369,39 @@ func (s *DefaultService) pushEventReminder(ctx context.Context, e dbqueries.Even
 		if err != nil {
 			return err
 		}
-		to = utils.Map(active, func(m dbqueries.ListActiveMembersRow) pgtype.UUID { return m.UserID })
+		to = utils.Map(
+			active,
+			func(m dbqueries.ListActiveMembersRow) pgtype.UUID { return m.UserID },
+		)
 	}
 	// the household's reminder, the creator only stands in for notifyAsync's actor
-	from := Membership{HouseholdID: e.HouseholdID, UserID: e.CreatedBy, Role: "", Currency: "", DeletedAt: pgtype.Timestamptz{}, UnreadMessages: 0, PendingSettlements: 0}
-	s.notifyAsync(ctx, from, g.NotifyCalendar, to, func(ctx context.Context, _ pgtype.UUID, _, household string) push.Message {
-		when := utils.FormatDate(ctx, on)
-		if e.StartTime.Valid {
-			when += " " + clockOf(e.StartTime)
-		}
-		return push.Message{
-			Title: utils.T(ctx, locales.LK_CalendarPushTitle, household),
-			Body:  utils.T(ctx, locales.LK_CalendarPushBody, e.Title, when),
-			URL:   routes.URL(routes.CalendarEvent, e.HouseholdID, e.ID) + "?on=" + on.Format(time.DateOnly),
-			Tag:   "event-" + e.ID.String() + "-" + on.Format(time.DateOnly),
-		}
-	})
+	from := Membership{
+		HouseholdID:        e.HouseholdID,
+		UserID:             e.CreatedBy,
+		Role:               "",
+		Currency:           "",
+		DeletedAt:          pgtype.Timestamptz{},
+		UnreadMessages:     0,
+		PendingSettlements: 0,
+	}
+	s.notifyAsync(
+		ctx,
+		from,
+		g.NotifyCalendar,
+		to,
+		func(ctx context.Context, _ pgtype.UUID, _, household string) push.Message {
+			when := utils.FormatDate(ctx, on)
+			if e.StartTime.Valid {
+				when += " " + clockOf(e.StartTime)
+			}
+			eventURL := routes.URL(routes.CalendarEvent, e.HouseholdID, e.ID)
+			return push.Message{
+				Title: utils.T(ctx, locales.LK_CalendarPushTitle, household),
+				Body:  utils.T(ctx, locales.LK_CalendarPushBody, e.Title, when),
+				URL:   eventURL + "?on=" + on.Format(time.DateOnly),
+				Tag:   "event-" + e.ID.String() + "-" + on.Format(time.DateOnly),
+			}
+		},
+	)
 	return nil
 }

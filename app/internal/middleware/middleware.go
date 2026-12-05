@@ -2,9 +2,10 @@
 package middleware
 
 import (
+	"time"
+
 	"roommates/internal/logger"
 	"roommates/internal/routes"
-	"time"
 
 	"github.com/gin-gonic/gin"
 )

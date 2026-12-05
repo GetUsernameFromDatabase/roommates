@@ -1,6 +1,7 @@
 package services
 
 import (
+	"errors"
 	"testing"
 
 	g "roommates/internal/config"
@@ -11,7 +12,12 @@ func TestPaymentDetails(t *testing.T) {
 	ctx := t.Context()
 	ownerM, memberM, _ := newTestHousehold(t, s)
 
-	if err := s.SetPaymentDetails(ctx, memberM.UserID, "Mari Maasikas", "ee38 2200 2210 2014 5685"); err != nil {
+	if err := s.SetPaymentDetails(
+		ctx,
+		memberM.UserID,
+		"Mari Maasikas",
+		"ee38 2200 2210 2014 5685",
+	); err != nil {
 		t.Fatal(err)
 	}
 	d, err := s.GetPaymentDetails(ctx, memberM.UserID)
@@ -25,7 +31,8 @@ func TestPaymentDetails(t *testing.T) {
 	} {
 		err := s.SetPaymentDetails(ctx, memberM.UserID, tc.name, tc.iban)
 		wantErr(t, tc.iban, err, g.ErrorInvalidInput)
-		if fe, ok := err.(FieldError); !ok || fe.Field != tc.field {
+		var fe FieldError
+		if !errors.As(err, &fe) || fe.Field != tc.field {
 			t.Errorf("%q %q: error %v, want field %s", tc.name, tc.iban, err, tc.field)
 		}
 	}
@@ -40,7 +47,11 @@ func TestPaymentDetails(t *testing.T) {
 	if show, err := s.GetShowPaymentDetails(ctx, memberM); err != nil || !show {
 		t.Fatalf("show %v, %v", show, err)
 	}
-	if m, err := s.ListPayeeDetails(ctx, ownerM); err != nil || m[memberM.UserID].IBAN == "" || len(m) != 1 {
+	if m, err := s.ListPayeeDetails(
+		ctx,
+		ownerM,
+	); err != nil || m[memberM.UserID].IBAN == "" ||
+		len(m) != 1 {
 		t.Fatalf("after: %v, %v", m, err)
 	}
 

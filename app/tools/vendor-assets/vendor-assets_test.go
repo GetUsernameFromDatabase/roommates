@@ -96,7 +96,8 @@ func TestSync(t *testing.T) {
 	if err := runSync(dir); err != nil {
 		t.Fatal(err)
 	}
-	if readFile(t, asset) != "v2" || !strings.Contains(readFile(t, lockPath), sha256Hex([]byte("v2"))) {
+	if readFile(t, asset) != "v2" ||
+		!strings.Contains(readFile(t, lockPath), sha256Hex([]byte("v2"))) {
 		t.Fatal("a new version should be downloaded and locked")
 	}
 }

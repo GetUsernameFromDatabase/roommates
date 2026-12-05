@@ -1,9 +1,10 @@
 package utils
 
 import (
-	"roommates/internal/locales"
 	"testing"
 	"time"
+
+	"roommates/internal/locales"
 
 	"github.com/invopop/ctxi18n"
 )
@@ -19,8 +20,14 @@ func TestFormatPerLanguage(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := []string{FormatDate(ctx, day), FormatMoney(ctx, 1250, "EUR"), FormatMoney(ctx, 123450, "EUR"),
-			FormatSize(ctx, 512), FormatSize(ctx, 2<<10), FormatSize(ctx, 3<<19)}
+		got := []string{
+			FormatDate(ctx, day),
+			FormatMoney(ctx, 1250, "EUR"),
+			FormatMoney(ctx, 123450, "EUR"),
+			FormatSize(ctx, 512),
+			FormatSize(ctx, 2<<10),
+			FormatSize(ctx, 3<<19),
+		}
 		for i := range want {
 			if got[i] != want[i] {
 				t.Errorf("%s: got %q, want %q", lang, got[i], want[i])

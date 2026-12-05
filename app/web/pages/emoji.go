@@ -3,6 +3,7 @@ package pages
 import (
 	"context"
 	"encoding/json"
+
 	"roommates/internal/locales"
 	"roommates/internal/utils"
 
@@ -38,8 +39,12 @@ func emojiI18n(ctx context.Context) string {
 		"skinToneLabel":           t(locales.LK_EmojiSkinToneLabel),
 		"skinTonesLabel":          t(locales.LK_EmojiSkinTonesLabel),
 		"skinTones": []string{
-			t(locales.LK_EmojiToneDefault), t(locales.LK_EmojiToneLight), t(locales.LK_EmojiToneMediumLight),
-			t(locales.LK_EmojiToneMedium), t(locales.LK_EmojiToneMediumDark), t(locales.LK_EmojiToneDark),
+			t(locales.LK_EmojiToneDefault),
+			t(locales.LK_EmojiToneLight),
+			t(locales.LK_EmojiToneMediumLight),
+			t(locales.LK_EmojiToneMedium),
+			t(locales.LK_EmojiToneMediumDark),
+			t(locales.LK_EmojiToneDark),
 		},
 		"categories": map[string]string{
 			"custom":          t(locales.LK_EmojiCategoryCustom),

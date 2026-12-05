@@ -3,15 +3,16 @@ package pages
 import (
 	"context"
 	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+
 	g "roommates/internal/config"
 	"roommates/internal/db/dbqueries"
 	"roommates/internal/locales"
 	"roommates/internal/routes"
 	"roommates/internal/services"
 	"roommates/internal/utils"
-	"slices"
-	"strconv"
-	"strings"
 
 	"github.com/a-h/templ"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -35,7 +36,7 @@ func unreadLabel(n int64) string {
 }
 
 func inviteURL(code string) string {
-	return routes.Invite + "?" + url.Values{"code": {code}}.Encode()
+	return routes.Invite + "?" + url.Values{routes.ParamInviteCode: {code}}.Encode()
 }
 
 // where on the people page the error of an action shows, next to that action
@@ -54,7 +55,8 @@ func WithMembership(ctx context.Context, m services.Membership) context.Context 
 	return context.WithValue(ctx, membershipKey{}, m)
 }
 
-// MembershipFrom is the membership middleware.NewHouseholdMember stored, ok is false outside a household
+// MembershipFrom is the membership middleware.NewHouseholdMember stored,
+// ok is false outside a household
 func MembershipFrom(ctx context.Context) (services.Membership, bool) {
 	m, ok := ctx.Value(membershipKey{}).(services.Membership)
 	return m, ok
@@ -107,12 +109,20 @@ func itemTransitionName(itemID string) templ.SafeCSS {
 
 // hasUnlinked says whether a bought item has no expense yet
 func hasUnlinked(bought []dbqueries.ListShoppingItemsRow) bool {
-	return slices.ContainsFunc(bought, func(it dbqueries.ListShoppingItemsRow) bool { return !it.ExpenseID.Valid })
+	return slices.ContainsFunc(
+		bought,
+		func(it dbqueries.ListShoppingItemsRow) bool { return !it.ExpenseID.Valid },
+	)
 }
 
 // splitBought parts the items of a list, the query sorts the bought ones last
-func splitBought(items []dbqueries.ListShoppingItemsRow) (open, bought []dbqueries.ListShoppingItemsRow) {
-	i := slices.IndexFunc(items, func(it dbqueries.ListShoppingItemsRow) bool { return it.CheckedAt.Valid })
+func splitBought(
+	items []dbqueries.ListShoppingItemsRow,
+) (open, bought []dbqueries.ListShoppingItemsRow) {
+	i := slices.IndexFunc(
+		items,
+		func(it dbqueries.ListShoppingItemsRow) bool { return it.CheckedAt.Valid },
+	)
 	if i < 0 {
 		return items, nil
 	}

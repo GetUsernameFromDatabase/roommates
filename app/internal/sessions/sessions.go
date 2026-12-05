@@ -9,9 +9,10 @@ import (
 	"database/sql"
 	"fmt"
 	"net/http"
+	"time"
+
 	g "roommates/internal/config"
 	"roommates/internal/logger"
-	"time"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/postgres"
@@ -88,7 +89,12 @@ func (s *Session) Login(sessionInfo SessionInfo) {
 	s.Save()
 	// the row is found by user when a password reset signs the user out everywhere
 	gs := s.Session.(gorillaSessionGetter).Session()
-	res, err := sessionDB.Exec("UPDATE http_sessions SET user_id = $1 WHERE key = $2", sessionInfo.UserID, gs.ID)
+	res, err := sessionDB.ExecContext(
+		context.Background(),
+		"UPDATE http_sessions SET user_id = $1 WHERE key = $2",
+		sessionInfo.UserID,
+		gs.ID,
+	)
 	if err != nil {
 		panic(err)
 	}
@@ -103,7 +109,8 @@ func (s *Session) Login(sessionInfo SessionInfo) {
 func (s *Session) Stored(ctx context.Context) (bool, error) {
 	gs := s.Session.(gorillaSessionGetter).Session()
 	var ok bool
-	err := sessionDB.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM http_sessions WHERE key = $1 AND expires_on > now())", gs.ID).Scan(&ok)
+	err := sessionDB.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM http_sessions WHERE key = $1 AND expires_on > now())", gs.ID).
+		Scan(&ok)
 	return ok, err
 }
 
@@ -149,7 +156,12 @@ func (s *Session) regenerateID() {
 	gs := getter.Session()
 	if gs.ID != "" {
 		// same query as pgstore destroy
-		if _, err := sessionDB.Exec("DELETE FROM http_sessions WHERE key = $1", gs.ID); err != nil {
+		_, err := sessionDB.ExecContext(
+			context.Background(),
+			"DELETE FROM http_sessions WHERE key = $1",
+			gs.ID,
+		)
+		if err != nil {
 			panic(err)
 		}
 	}

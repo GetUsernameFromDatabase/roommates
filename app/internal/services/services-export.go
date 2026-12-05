@@ -25,7 +25,11 @@ const (
 
 // ExportExpenses is the expenses as CSV in the request language, an owner gets all of them,
 // a member those they paid or have a share of, format is [ExportWide] or [ExportLong]
-func (s *DefaultService) ExportExpenses(ctx context.Context, actor Membership, format string) ([]byte, error) {
+func (s *DefaultService) ExportExpenses(
+	ctx context.Context,
+	actor Membership,
+	format string,
+) ([]byte, error) {
 	if format != ExportWide && format != ExportLong {
 		return nil, g.ErrorInvalidInput
 	}
@@ -33,26 +37,36 @@ func (s *DefaultService) ExportExpenses(ctx context.Context, actor Membership, f
 	if actor.Role != g.RoleOwner {
 		scope = actor.UserID
 	}
-	expenses, err := s.db.ListExportExpenses(ctx, dbqueries.ListExportExpensesParams{HouseholdID: actor.HouseholdID, UserID: scope})
+	expenses, err := s.db.ListExportExpenses(
+		ctx,
+		dbqueries.ListExportExpensesParams{HouseholdID: actor.HouseholdID, UserID: scope},
+	)
 	if err != nil {
 		return nil, err
 	}
-	shares, err := s.db.ListExportShares(ctx, dbqueries.ListExportSharesParams{HouseholdID: actor.HouseholdID, UserID: scope})
+	shares, err := s.db.ListExportShares(
+		ctx,
+		dbqueries.ListExportSharesParams{HouseholdID: actor.HouseholdID, UserID: scope},
+	)
 	if err != nil {
 		return nil, err
 	}
 	return writeCSV(ctx, expenseRows(ctx, format, expenses, shares))
 }
 
-// ExportBalances is who is owed what as CSV in the request language: an owner gets every active member's
-// net balance, a member what each person they have open debts with owes them
+// ExportBalances is who is owed what as CSV in the request language:
+// an owner gets every active member's net balance,
+// a member what each person they have open debts with owes them
 func (s *DefaultService) ExportBalances(ctx context.Context, actor Membership) ([]byte, error) {
 	owner := actor.Role == g.RoleOwner
 	scope := actor.UserID
 	if owner {
 		scope = pgtype.UUID{}
 	}
-	items, err := s.db.ListDebtItems(ctx, dbqueries.ListDebtItemsParams{HouseholdID: actor.HouseholdID, UserID: scope})
+	items, err := s.db.ListDebtItems(
+		ctx,
+		dbqueries.ListDebtItemsParams{HouseholdID: actor.HouseholdID, UserID: scope},
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -108,16 +122,29 @@ func csvText(s string) string {
 	return s
 }
 
-func expenseRows(ctx context.Context, format string, expenses []dbqueries.ListExportExpensesRow, shares []dbqueries.ListExportSharesRow) [][]string {
+func expenseRows(
+	ctx context.Context,
+	format string,
+	expenses []dbqueries.ListExportExpensesRow,
+	shares []dbqueries.ListExportSharesRow,
+) [][]string {
 	t := func(k locales.LK) string { return utils.T(ctx, k) }
-	head := []string{t(locales.LK_ExportDate), t(locales.LK_ExportTitle), t(locales.LK_ExportCategory), t(locales.LK_ExportPayer)}
+	head := []string{
+		t(locales.LK_ExportDate),
+		t(locales.LK_ExportTitle),
+		t(locales.LK_ExportCategory),
+		t(locales.LK_ExportPayer),
+	}
 	byExpense := map[pgtype.UUID][]dbqueries.ListExportSharesRow{}
 	for _, sh := range shares {
 		byExpense[sh.ExpenseID] = append(byExpense[sh.ExpenseID], sh)
 	}
 	first := func(e dbqueries.ListExportExpensesRow) []string {
 		return []string{
-			e.IncurredOn.Time.Format(time.DateOnly), csvText(e.Title), csvText(CategoryName(ctx, e.Category)), csvText(utils.MemberName(ctx, e.PayerName)),
+			e.IncurredOn.Time.Format(time.DateOnly),
+			csvText(e.Title),
+			csvText(CategoryName(ctx, e.Category)),
+			csvText(utils.MemberName(ctx, e.PayerName)),
 		}
 	}
 
@@ -130,8 +157,14 @@ func expenseRows(ctx context.Context, format string, expenses []dbqueries.ListEx
 				if sh.Paid {
 					paid = t(locales.LK_ExportYes)
 				}
-				rows = append(rows, append(first(e), csvAmount(ctx, e.AmountCents), e.Currency,
-					csvText(utils.MemberName(ctx, sh.Username)), csvAmount(ctx, sh.AmountCents), paid))
+				rows = append(rows, append(
+					first(e),
+					csvAmount(ctx, e.AmountCents),
+					e.Currency,
+					csvText(utils.MemberName(ctx, sh.Username)),
+					csvAmount(ctx, sh.AmountCents),
+					paid,
+				))
 			}
 		}
 		return rows
@@ -163,7 +196,12 @@ func expenseRows(ctx context.Context, format string, expenses []dbqueries.ListEx
 	return rows
 }
 
-func balanceRows(ctx context.Context, actor Membership, items []dbqueries.ListDebtItemsRow, members []dbqueries.ListActiveMembersRow) [][]string {
+func balanceRows(
+	ctx context.Context,
+	actor Membership,
+	items []dbqueries.ListDebtItemsRow,
+	members []dbqueries.ListActiveMembersRow,
+) [][]string {
 	owner := actor.Role == g.RoleOwner
 	net := map[pgtype.UUID]int64{}
 	names := map[pgtype.UUID]string{}
@@ -207,9 +245,18 @@ func balanceRows(ctx context.Context, actor Membership, items []dbqueries.ListDe
 	if owner {
 		who, amount = locales.LK_ExportMember, locales.LK_ExportBalance
 	}
-	rows := [][]string{{utils.T(ctx, who), utils.T(ctx, amount), utils.T(ctx, locales.LK_ExportCurrency)}}
+	rows := [][]string{
+		{utils.T(ctx, who), utils.T(ctx, amount), utils.T(ctx, locales.LK_ExportCurrency)},
+	}
 	for _, id := range ids {
-		rows = append(rows, []string{csvText(utils.MemberName(ctx, names[id])), csvAmount(ctx, net[id]), actor.Currency})
+		rows = append(
+			rows,
+			[]string{
+				csvText(utils.MemberName(ctx, names[id])),
+				csvAmount(ctx, net[id]),
+				actor.Currency,
+			},
+		)
 	}
 	return rows
 }

@@ -157,7 +157,7 @@ templ choreAction(actor services.Membership, c services.Chore, route, due string
 templ ChorePage(actor services.Membership, d services.ChoreDetail, members []dbqueries.ListActiveMembersRow, f ChoreForm, notice string) {
 	{{ c := d.Chore }}
 	@appShell(c.Title, &HouseholdNav{HouseholdID: actor.HouseholdID, Section: SectionChores}) {
-		@doorplateHeader(routes.URL(routes.Chores, actor.HouseholdID),utils.T(ctx, locales.LK_ChoresTitle), c.Title)
+		@doorplateHeader(routes.URL(routes.Chores, actor.HouseholdID), utils.T(ctx, locales.LK_ChoresTitle), c.Title)
 		@choreEdit(actor, c, members, f)
 		@choreRota(actor, d)
 		<form
@@ -404,9 +404,9 @@ templ choreFields(members []dbqueries.ListActiveMembersRow, f ChoreForm, id stri
 			})
 			// a manual chore may be nobody's, for the others the rota decides
 			if in.Rotation == g.RotationManual {
-				items = append(items, selectcomp.ItemData{Value: "none", Label: utils.T(ctx, locales.LK_ChoresTurnNone)})
+				items = append(items, selectcomp.ItemData{Value: optionNone, Label: utils.T(ctx, locales.LK_ChoresTurnNone)})
 			}
-			assignee := utils.IfElse(in.Assignee.Valid, in.Assignee.String(), "none")
+			assignee := utils.IfElse(in.Assignee.Valid, in.Assignee.String(), optionNone)
 			if !in.Assignee.Valid && in.Rotation != g.RotationManual && len(members) > 0 {
 				assignee = members[0].UserID.String()
 			}
@@ -415,7 +415,6 @@ templ choreFields(members []dbqueries.ListActiveMembersRow, f ChoreForm, id stri
 		@choreFieldError(id, services.FieldChoreAssignee, f)
 	}
 }
-
 
 // choreFirstDue is the field of the first date, shown for an "every" schedule
 //

@@ -3,11 +3,12 @@ package services
 import (
 	"bytes"
 	"context"
-	g "roommates/internal/config"
-	"roommates/internal/events"
 	"strings"
 	"testing"
 	"time"
+
+	g "roommates/internal/config"
+	"roommates/internal/events"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -17,13 +18,25 @@ func TestChatFileRefs(t *testing.T) {
 	ctx := context.Background()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
 	none := pgtype.UUID{}
-	loose := FileTarget{NoteID: none, ListID: none, ShoppingItemID: none, ExpenseID: none, MessageID: none, EventID: none}
+	loose := FileTarget{
+		NoteID:         none,
+		ListID:         none,
+		ShoppingItemID: none,
+		ExpenseID:      none,
+		MessageID:      none,
+		EventID:        none,
+	}
 
 	lease, err := s.UploadFile(ctx, ownerM, loose, "lease.txt", strings.NewReader("lease"), 5)
 	if err != nil {
 		t.Fatal(err)
 	}
-	noteID, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Mine", BodyMD: "", Private: true}, nil)
+	noteID, err := s.CreateNote(
+		ctx,
+		ownerM,
+		NoteInput{Title: "Mine", BodyMD: "", Private: true},
+		nil,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,9 +47,24 @@ func TestChatFileRefs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantErr(t, "reference to a private note's file", s.PostMessage(ctx, ownerM, "see", none, nil, []pgtype.UUID{secret}), g.ErrorInvalidInput)
-	wantErr(t, "reference across households", s.PostMessage(ctx, strangerM, "see", none, nil, []pgtype.UUID{lease}), g.ErrorInvalidInput)
-	wantErr(t, "too many references", s.PostMessage(ctx, ownerM, "", none, nil, make([]pgtype.UUID, MaxMessageFiles+1)), g.ErrorInvalidInput)
+	wantErr(
+		t,
+		"reference to a private note's file",
+		s.PostMessage(ctx, ownerM, "see", none, nil, []pgtype.UUID{secret}),
+		g.ErrorInvalidInput,
+	)
+	wantErr(
+		t,
+		"reference across households",
+		s.PostMessage(ctx, strangerM, "see", none, nil, []pgtype.UUID{lease}),
+		g.ErrorInvalidInput,
+	)
+	wantErr(
+		t,
+		"too many references",
+		s.PostMessage(ctx, ownerM, "", none, nil, make([]pgtype.UUID, MaxMessageFiles+1)),
+		g.ErrorInvalidInput,
+	)
 	if c, _ := s.ListChat(ctx, ownerM, Cursor{}); len(c.Messages) != 0 {
 		t.Fatalf("refused references left messages: %+v", c.Messages)
 	}
@@ -50,7 +78,8 @@ func TestChatFileRefs(t *testing.T) {
 		t.Fatal(err)
 	}
 	c, err := s.ListChat(ctx, memberM, Cursor{})
-	if err != nil || len(c.Messages) != 1 || len(c.Messages[0].Files) != 1 || c.Messages[0].Files[0].ID != lease {
+	if err != nil || len(c.Messages) != 1 || len(c.Messages[0].Files) != 1 ||
+		c.Messages[0].Files[0].ID != lease {
 		t.Fatalf("chat = %+v, %v", c, err)
 	}
 
@@ -75,7 +104,12 @@ func TestChatFileRefs(t *testing.T) {
 	}
 
 	// a note made private later hides a file only on it, one also in the chat stays visible
-	shared, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Ours", BodyMD: "", Private: false}, nil)
+	shared, err := s.CreateNote(
+		ctx,
+		ownerM,
+		NoteInput{Title: "Ours", BodyMD: "", Private: false},
+		nil,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +121,13 @@ func TestChatFileRefs(t *testing.T) {
 	if err := s.PostMessage(ctx, ownerM, "the bill", none, nil, []pgtype.UUID{bill}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.UpdateNote(ctx, ownerM, shared, NoteInput{Title: "Ours", BodyMD: "", Private: true}, nil); err != nil {
+	if err := s.UpdateNote(
+		ctx,
+		ownerM,
+		shared,
+		NoteInput{Title: "Ours", BodyMD: "", Private: true},
+		nil,
+	); err != nil {
 		t.Fatal(err)
 	}
 	seen := func(m Membership) int {
@@ -116,10 +156,27 @@ func TestChat(t *testing.T) {
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
 	none := pgtype.UUID{}
 
-	wantErr(t, "empty message", s.PostMessage(ctx, memberM, " \r\n ", none, nil, nil), g.ErrorInvalidInput)
-	wantErr(t, "too long", s.PostMessage(ctx, memberM, strings.Repeat("a", MaxMessageLength+1), none, nil, nil), g.ErrorInvalidInput)
+	wantErr(
+		t,
+		"empty message",
+		s.PostMessage(ctx, memberM, " \r\n ", none, nil, nil),
+		g.ErrorInvalidInput,
+	)
+	wantErr(
+		t,
+		"too long",
+		s.PostMessage(ctx, memberM, strings.Repeat("a", MaxMessageLength+1), none, nil, nil),
+		g.ErrorInvalidInput,
+	)
 	// a line break counts once, as in the textarea's maxlength
-	if err := s.PostMessage(ctx, memberM, strings.Repeat("a\r\n", MaxMessageLength/2-1)+"a", none, nil, nil); err != nil {
+	if err := s.PostMessage(
+		ctx,
+		memberM,
+		strings.Repeat("a\r\n", MaxMessageLength/2-1)+"a",
+		none,
+		nil,
+		nil,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -148,11 +205,21 @@ func TestChat(t *testing.T) {
 	}
 	store := s.store.(*fakeStore)
 	objects := len(store.objects)
-	wantErr(t, "too large file", s.PostMessage(ctx, ownerM, "big one", none, tooLarge, nil), g.ErrorFileTooLarge)
+	wantErr(
+		t,
+		"too large file",
+		s.PostMessage(ctx, ownerM, "big one", none, tooLarge, nil),
+		g.ErrorFileTooLarge,
+	)
 	if len(store.objects) != objects {
 		t.Fatalf("a failed message left %d objects", len(store.objects)-objects)
 	}
-	wantErr(t, "too many files", s.PostMessage(ctx, ownerM, "", none, make([]Upload, MaxMessageFiles+1), nil), g.ErrorInvalidInput)
+	wantErr(
+		t,
+		"too many files",
+		s.PostMessage(ctx, ownerM, "", none, make([]Upload, MaxMessageFiles+1), nil),
+		g.ErrorInvalidInput,
+	)
 
 	c, err := s.ListChat(ctx, ownerM, Cursor{})
 	if err != nil {
@@ -171,7 +238,14 @@ func TestChat(t *testing.T) {
 
 	// only the author attaches to or deletes a message
 	photoMessage := c.Messages[0].ID
-	onMessage := FileTarget{NoteID: none, ListID: none, ShoppingItemID: none, ExpenseID: none, MessageID: photoMessage, EventID: none}
+	onMessage := FileTarget{
+		NoteID:         none,
+		ListID:         none,
+		ShoppingItemID: none,
+		ExpenseID:      none,
+		MessageID:      photoMessage,
+		EventID:        none,
+	}
 	_, err = s.UploadFile(ctx, memberM, onMessage, "x.txt", strings.NewReader("x"), 1)
 	wantErr(t, "member attaches to owner's message", err, g.ErrorNotFound)
 	wantErr(t, "member deletes", s.DeleteMessage(ctx, memberM, photoMessage), g.ErrorNotFound)
@@ -205,7 +279,8 @@ func TestChat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(older.Messages) != 1 || older.HasOlder || older.Messages[0].Body[0] != 'a' || len(older.Messages[0].Body) < 100 {
+	if len(older.Messages) != 1 || older.HasOlder || older.Messages[0].Body[0] != 'a' ||
+		len(older.Messages[0].Body) < 100 {
 		t.Fatalf("older page %+v", older)
 	}
 }
@@ -225,7 +300,12 @@ func TestChatReply(t *testing.T) {
 		t.Fatal(err)
 	}
 	question := c.Messages[0].ID
-	wantErr(t, "stranger replies", s.PostMessage(ctx, strangerM, "not me", question, nil, nil), g.ErrorNotFound)
+	wantErr(
+		t,
+		"stranger replies",
+		s.PostMessage(ctx, strangerM, "not me", question, nil, nil),
+		g.ErrorNotFound,
+	)
 	_, err = s.GetReplyPreview(ctx, strangerM, question)
 	wantErr(t, "stranger previews", err, g.ErrorNotFound)
 	if err := s.PostMessage(ctx, memberM, "Sorry", question, nil, nil); err != nil {
@@ -236,7 +316,8 @@ func TestChatReply(t *testing.T) {
 		t.Fatal(err)
 	}
 	reply := c.Messages[0]
-	if reply.ReplyToID != question || reply.ReplyAuthorName == nil || reply.ReplyBody != "Who took my milk?" {
+	if reply.ReplyToID != question || reply.ReplyAuthorName == nil ||
+		reply.ReplyBody != "Who took my milk?" {
 		t.Fatalf("reply %+v", reply)
 	}
 
@@ -247,7 +328,8 @@ func TestChatReply(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Messages) != 1 || c.Messages[0].ReplyToID.Valid || c.Messages[0].ReplyAuthorName != nil {
+	if len(c.Messages) != 1 || c.Messages[0].ReplyToID.Valid ||
+		c.Messages[0].ReplyAuthorName != nil {
 		t.Fatalf("reply of a deleted message %+v", c.Messages)
 	}
 }
@@ -269,7 +351,13 @@ func TestSearchChat(t *testing.T) {
 			t.Fatalf("search %q: %d messages, %v, want %d", q, len(c.Messages), err, want)
 		}
 	}
-	if c, err := s.SearchChat(ctx, strangerM, Cursor{}, "milk"); err != nil || len(c.Messages) != 0 {
+	if c, err := s.SearchChat(
+		ctx,
+		strangerM,
+		Cursor{},
+		"milk",
+	); err != nil ||
+		len(c.Messages) != 0 {
 		t.Fatalf("stranger searches: %+v, %v", c.Messages, err)
 	}
 }
@@ -287,7 +375,8 @@ func TestHouseholdEvents(t *testing.T) {
 	if _, err := conn.Exec(ctx, "LISTEN "+events.Channel); err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Exec(context.WithoutCancel(ctx), "UNLISTEN *") //nolint:errcheck // test cleanup
+	//nolint:errcheck // test cleanup
+	defer conn.Exec(context.WithoutCancel(ctx), "UNLISTEN *")
 	next := func(step, want string) {
 		t.Helper()
 		waitCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -374,14 +463,21 @@ func TestChatReactions(t *testing.T) {
 	}
 
 	wantErr(t, "stranger", s.ToggleReaction(ctx, strangerM, id, "👍"), g.ErrorNotFound)
-	wantErr(t, "unknown message", s.ToggleReaction(ctx, ownerM, pgtype.UUID{Bytes: [16]byte{1}, Valid: true}, "👍"), g.ErrorNotFound)
+	wantErr(
+		t,
+		"unknown message",
+		s.ToggleReaction(ctx, ownerM, pgtype.UUID{Bytes: [16]byte{1}, Valid: true}, "👍"),
+		g.ErrorNotFound,
+	)
 	wantErr(t, "text", s.ToggleReaction(ctx, ownerM, id, "ok"), g.ErrorInvalidInput)
 
 	if err := s.DeleteMessage(ctx, ownerM, id); err != nil {
 		t.Fatal(err)
 	}
 	var left int
-	if err := s.pool.QueryRow(ctx, "SELECT count(*) FROM message_reactions").Scan(&left); err != nil || left != 0 {
+	if err := s.pool.QueryRow(ctx, "SELECT count(*) FROM message_reactions").
+		Scan(&left); err != nil ||
+		left != 0 {
 		t.Fatalf("reactions of a deleted message are left: %d, %v", left, err)
 	}
 }

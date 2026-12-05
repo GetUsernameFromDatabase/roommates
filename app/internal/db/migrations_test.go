@@ -2,9 +2,10 @@ package db
 
 import (
 	"os"
-	g "roommates/internal/config"
 	"sync"
 	"testing"
+
+	g "roommates/internal/config"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )

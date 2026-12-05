@@ -3,11 +3,12 @@ package services
 import (
 	"context"
 	"regexp"
+	"strings"
+	"testing"
+
 	g "roommates/internal/config"
 	"roommates/internal/locales"
 	"roommates/internal/routes"
-	"strings"
-	"testing"
 
 	"github.com/invopop/ctxi18n"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -101,7 +102,12 @@ func TestResetPassword(t *testing.T) {
 		t.Fatal(err)
 	}
 	verifyToken := tokenOf(t, nextEmail(t, s).Body)
-	wantErr(t, "verify token used for reset", s.ResetPassword(ctx, verifyToken, "New-pass1!"), g.ErrorTokenInvalid)
+	wantErr(
+		t,
+		"verify token used for reset",
+		s.ResetPassword(ctx, verifyToken, "New-pass1!"),
+		g.ErrorTokenInvalid,
+	)
 
 	// what a thief with the old password may have left: an email change on its way to them
 	setTestPassword(t, s, userID, "Old-pass1!")
@@ -113,7 +119,12 @@ func TestResetPassword(t *testing.T) {
 	// a session and a push device of the user on another device, and of someone else
 	otherID := newTestUser(t, s)
 	for _, id := range []pgtype.UUID{userID, otherID} {
-		if _, err := s.pool.Exec(ctx, "INSERT INTO http_sessions (key, data, user_id) VALUES ($1, '', $2)", "key-"+id.String(), id); err != nil {
+		if _, err := s.pool.Exec(
+			ctx,
+			"INSERT INTO http_sessions (key, data, user_id) VALUES ($1, '', $2)",
+			"key-"+id.String(),
+			id,
+		); err != nil {
 			t.Fatal(err)
 		}
 		subscribeTestDevice(t, s, id, "en")
@@ -140,7 +151,12 @@ func TestResetPassword(t *testing.T) {
 	if n := pushDevicesOf(t, s, otherID); n != 1 {
 		t.Fatalf("a reset should keep other users' devices, %d subscriptions left", n)
 	}
-	wantErr(t, "email change after the reset", s.ConfirmEmailChange(ctx, changeToken), g.ErrorTokenInvalid)
+	wantErr(
+		t,
+		"email change after the reset",
+		s.ConfirmEmailChange(ctx, changeToken),
+		g.ErrorTokenInvalid,
+	)
 	if user, _ := s.GetUser(ctx, userID); !user.EmailValidated {
 		t.Fatal("a reset proves the email, it should be confirmed")
 	}
@@ -188,7 +204,8 @@ func TestDeleteExpiredEmailTokens(t *testing.T) {
 	}
 	for id, want := range map[pgtype.UUID]int{expiredID: 0, validID: 1} {
 		var n int
-		if err := s.pool.QueryRow(ctx, "SELECT count(*) FROM email_tokens WHERE user_id = $1", id).Scan(&n); err != nil {
+		if err := s.pool.QueryRow(ctx, "SELECT count(*) FROM email_tokens WHERE user_id = $1", id).
+			Scan(&n); err != nil {
 			t.Fatal(err)
 		}
 		if n != want {
@@ -208,7 +225,12 @@ func TestInviteNeedsConfirmedEmail(t *testing.T) {
 	}
 	m := mustMembership(t, s, householdID, owner)
 	wantErr(t, "unconfirmed creates invite", s.CreateInvite(ctx, m), g.ErrorEmailNotVerified)
-	wantErr(t, "unconfirmed sends invite", s.SendInviteEmail(ctx, m, "friend@example.com"), g.ErrorEmailNotVerified)
+	wantErr(
+		t,
+		"unconfirmed sends invite",
+		s.SendInviteEmail(ctx, m, "friend@example.com"),
+		g.ErrorEmailNotVerified,
+	)
 	noEmail(t, s)
 
 	if err := s.db.SetEmailValidated(ctx, owner); err != nil {
@@ -230,7 +252,8 @@ func TestInviteNeedsConfirmedEmail(t *testing.T) {
 func sessionsOf(t *testing.T, s *DefaultService, userID pgtype.UUID) int {
 	t.Helper()
 	var n int
-	if err := s.pool.QueryRow(t.Context(), "SELECT count(*) FROM http_sessions WHERE user_id = $1", userID).Scan(&n); err != nil {
+	if err := s.pool.QueryRow(t.Context(), "SELECT count(*) FROM http_sessions WHERE user_id = $1", userID).
+		Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	return n
@@ -239,7 +262,8 @@ func sessionsOf(t *testing.T, s *DefaultService, userID pgtype.UUID) int {
 func pushDevicesOf(t *testing.T, s *DefaultService, userID pgtype.UUID) int {
 	t.Helper()
 	var n int
-	if err := s.pool.QueryRow(t.Context(), "SELECT count(*) FROM push_subscriptions WHERE user_id = $1", userID).Scan(&n); err != nil {
+	if err := s.pool.QueryRow(t.Context(), "SELECT count(*) FROM push_subscriptions WHERE user_id = $1", userID).
+		Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	return n

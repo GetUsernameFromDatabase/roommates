@@ -3,13 +3,14 @@ package services
 import (
 	"context"
 	"crypto/rand"
+	"strings"
+	"sync"
+	"testing"
+
 	g "roommates/internal/config"
 	"roommates/internal/db/dbqueries"
 	"roommates/internal/locales"
 	"roommates/internal/push"
-	"strings"
-	"sync"
-	"testing"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -42,11 +43,17 @@ func TestValidPushSubscription(t *testing.T) {
 		"https://evilpush.services.mozilla.com.example/x":    false,
 		"https://notify.windows.com.example.com/x":           false,
 	} {
-		if got := validPushSubscription(push.Subscription{Endpoint: endpoint, Keys: keys}); got != want {
+		got := validPushSubscription(push.Subscription{Endpoint: endpoint, Keys: keys})
+		if got != want {
 			t.Errorf("%s: got %v, want %v", endpoint, got, want)
 		}
 	}
-	if validPushSubscription(push.Subscription{Endpoint: "https://fcm.googleapis.com/x", Keys: push.Keys{P256dh: "", Auth: "a"}}) {
+	if validPushSubscription(
+		push.Subscription{
+			Endpoint: "https://fcm.googleapis.com/x",
+			Keys:     push.Keys{P256dh: "", Auth: "a"},
+		},
+	) {
 		t.Error("missing key was accepted")
 	}
 }
@@ -121,7 +128,14 @@ func TestPushNotifications(t *testing.T) {
 	memberDevice := subscribeTestDevice(t, s, memberM.UserID, "et")
 	subscribeTestDevice(t, s, strangerM.UserID, "en")
 
-	if err := s.PostMessage(ctx, memberM, "Who took my milk?", pgtype.UUID{}, nil, nil); err != nil {
+	if err := s.PostMessage(
+		ctx,
+		memberM,
+		"Who took my milk?",
+		pgtype.UUID{},
+		nil,
+		nil,
+	); err != nil {
 		t.Fatal(err)
 	}
 	got := takePushes(s)
@@ -160,11 +174,14 @@ func TestPushNotifications(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantPushes(t, "gone", takePushes(s))
-	subs, err := s.db.ListPushSubscriptionsOfUsers(ctx, dbqueries.ListPushSubscriptionsOfUsersParams{
-		UserIds:     []pgtype.UUID{ownerM.UserID},
-		HouseholdID: ownerM.HouseholdID,
-		Kind:        g.NotifyChat,
-	})
+	subs, err := s.db.ListPushSubscriptionsOfUsers(
+		ctx,
+		dbqueries.ListPushSubscriptionsOfUsersParams{
+			UserIds:     []pgtype.UUID{ownerM.UserID},
+			HouseholdID: ownerM.HouseholdID,
+			Kind:        g.NotifyChat,
+		},
+	)
 	if err != nil || len(subs) != 0 {
 		t.Fatalf("gone subscription was kept: %v %v", subs, err)
 	}

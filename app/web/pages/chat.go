@@ -2,9 +2,10 @@ package pages
 
 import (
 	"context"
+	"strings"
+
 	"roommates/internal/services"
 	"roommates/internal/utils"
-	"strings"
 
 	"github.com/a-h/templ"
 )

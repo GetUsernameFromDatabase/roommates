@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+
 	g "roommates/internal/config"
 	"roommates/internal/locales"
 	"roommates/internal/sessions"
@@ -12,7 +13,15 @@ import (
 // setLanguageCookie is what [middleware.NewInternationalization] reads first
 func setLanguageCookie(ctx *gin.Context, lang locales.Language) {
 	ctx.SetSameSite(http.SameSiteLaxMode)
-	ctx.SetCookie(g.CookieLanguage.String(), lang.String(), appearanceCookieMaxAge, "/", "", true, true)
+	ctx.SetCookie(
+		g.CookieLanguage.String(),
+		lang.String(),
+		appearanceCookieMaxAge,
+		"/",
+		"",
+		true,
+		true,
+	)
 }
 
 // SetLanguage stores the posted language in a cookie and, when signed in, on the account,

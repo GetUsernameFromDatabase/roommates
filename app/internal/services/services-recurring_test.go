@@ -2,10 +2,11 @@ package services
 
 import (
 	"errors"
-	g "roommates/internal/config"
-	"roommates/internal/locales"
 	"testing"
 	"time"
+
+	g "roommates/internal/config"
+	"roommates/internal/locales"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -34,7 +35,14 @@ func TestNextDue(t *testing.T) {
 	} {
 		got := nextDue(day(tc.anchor), tc.interval, day(tc.after))
 		if got.Format(time.DateOnly) != tc.want {
-			t.Errorf("%s %s after %s: got %s, want %s", tc.anchor, tc.interval, tc.after, got.Format(time.DateOnly), tc.want)
+			t.Errorf(
+				"%s %s after %s: got %s, want %s",
+				tc.anchor,
+				tc.interval,
+				tc.after,
+				got.Format(time.DateOnly),
+				tc.want,
+			)
 		}
 	}
 }
@@ -92,11 +100,17 @@ func TestRecurringDrafts(t *testing.T) {
 	ctx := t.Context()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
 
-	if _, err := s.CreateRecurring(ctx, ownerM, recurringInput("Rent", daysAgo(14), ownerM.UserID, memberM.UserID)); err != nil {
+	if _, err := s.CreateRecurring(
+		ctx,
+		ownerM,
+		recurringInput("Rent", daysAgo(14), ownerM.UserID, memberM.UserID),
+	); err != nil {
 		t.Fatal(err)
 	}
 	r := mustRecurring(t, s, ownerM, "Rent")
-	if r.Anchor.Time.Format(time.DateOnly) != daysAgo(14) || r.NextDue.Time.Format(time.DateOnly) != daysAgo(7) || len(r.Shares) != 2 {
+	if r.Anchor.Time.Format(time.DateOnly) != daysAgo(14) ||
+		r.NextDue.Time.Format(time.DateOnly) != daysAgo(7) ||
+		len(r.Shares) != 2 {
 		t.Fatalf("schedule: got %+v", r)
 	}
 	if _, err := s.GetRecurring(ctx, strangerM, r.ID); !errors.Is(err, g.ErrorNotFound) {
@@ -124,7 +138,12 @@ func TestRecurringDrafts(t *testing.T) {
 		t.Fatalf("after add: next due %v", r.NextDue)
 	}
 
-	wantField(t, "stale skip", s.SkipRecurring(ctx, ownerM, r.ID, draft.RecurringDue), FieldRecurring)
+	wantField(
+		t,
+		"stale skip",
+		s.SkipRecurring(ctx, ownerM, r.ID, draft.RecurringDue),
+		FieldRecurring,
+	)
 	if err := s.SkipRecurring(ctx, memberM, r.ID, r.NextDue); !errors.Is(err, g.ErrorNotFound) {
 		t.Fatalf("member skipped the owner's draft: %v", err)
 	}
@@ -142,15 +161,31 @@ func TestRecurringChanges(t *testing.T) {
 	ownerM, memberM, _ := newTestHousehold(t, s)
 
 	// each pays only their own share, so nobody owes anything and the member can leave
-	if _, err := s.CreateRecurring(ctx, ownerM, recurringInput("Internet", daysAgo(1), ownerM.UserID)); err != nil {
+	if _, err := s.CreateRecurring(
+		ctx,
+		ownerM,
+		recurringInput("Internet", daysAgo(1), ownerM.UserID),
+	); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CreateRecurring(ctx, memberM, recurringInput("Gym", daysAgo(1), memberM.UserID)); err != nil {
+	if _, err := s.CreateRecurring(
+		ctx,
+		memberM,
+		recurringInput("Gym", daysAgo(1), memberM.UserID),
+	); err != nil {
 		t.Fatal(err)
 	}
 	internet, gym := mustRecurring(t, s, ownerM, "Internet"), mustRecurring(t, s, ownerM, "Gym")
 
-	if err := s.UpdateRecurring(ctx, memberM, internet.ID, recurringInput("Internet", daysAgo(1), ownerM.UserID)); !errors.Is(err, g.ErrorNotFound) {
+	if err := s.UpdateRecurring(
+		ctx,
+		memberM,
+		internet.ID,
+		recurringInput("Internet", daysAgo(1), ownerM.UserID),
+	); !errors.Is(
+		err,
+		g.ErrorNotFound,
+	) {
 		t.Fatalf("member edited the owner's schedule: %v", err)
 	}
 	if err := s.DeleteRecurring(ctx, memberM, internet.ID); !errors.Is(err, g.ErrorNotFound) {
@@ -162,7 +197,13 @@ func TestRecurringChanges(t *testing.T) {
 	if err := s.UpdateRecurring(ctx, ownerM, gym.ID, in); err != nil {
 		t.Fatal(err)
 	}
-	if gym = mustRecurring(t, s, ownerM, "Gym"); gym.Interval != g.IntervalMonth || gym.PayerID != memberM.UserID {
+	if gym = mustRecurring(
+		t,
+		s,
+		ownerM,
+		"Gym",
+	); gym.Interval != g.IntervalMonth ||
+		gym.PayerID != memberM.UserID {
 		t.Fatalf("owner's edit: got %+v", gym)
 	}
 	// a new interval alone counts from the next due day, the old anchor is on the old step
@@ -176,15 +217,28 @@ func TestRecurringChanges(t *testing.T) {
 	if err := s.UpdateRecurring(ctx, memberM, gym.ID, in); err != nil {
 		t.Fatal(err)
 	}
-	if gym = mustRecurring(t, s, ownerM, "Gym"); !gym.Anchor.Time.Equal(next) || !gym.NextDue.Time.Equal(next) {
+	if gym = mustRecurring(
+		t,
+		s,
+		ownerM,
+		"Gym",
+	); !gym.Anchor.Time.Equal(next) ||
+		!gym.NextDue.Time.Equal(next) {
 		t.Fatalf("new interval: got anchor %v next %v, want both %v", gym.Anchor, gym.NextDue, next)
 	}
 	// a new date starts it again from that day
-	if err := s.UpdateRecurring(ctx, ownerM, internet.ID, recurringInput("Internet", daysAgo(3), ownerM.UserID, memberM.UserID)); err != nil {
+	if err := s.UpdateRecurring(
+		ctx,
+		ownerM,
+		internet.ID,
+		recurringInput("Internet", daysAgo(3), ownerM.UserID, memberM.UserID),
+	); err != nil {
 		t.Fatal(err)
 	}
 	internet = mustRecurring(t, s, ownerM, "Internet")
-	if internet.Anchor.Time.Format(time.DateOnly) != daysAgo(3) || internet.NextDue.Time.Format(time.DateOnly) != daysAgo(3) || len(internet.Shares) != 2 {
+	if internet.Anchor.Time.Format(time.DateOnly) != daysAgo(3) ||
+		internet.NextDue.Time.Format(time.DateOnly) != daysAgo(3) ||
+		len(internet.Shares) != 2 {
 		t.Fatalf("new date: got %+v", internet)
 	}
 
@@ -208,7 +262,11 @@ func TestRecurringStaleEdit(t *testing.T) {
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, _, _ := newTestHousehold(t, s)
-	if _, err := s.CreateRecurring(ctx, ownerM, recurringInput("Rent", daysAgo(1), ownerM.UserID)); err != nil {
+	if _, err := s.CreateRecurring(
+		ctx,
+		ownerM,
+		recurringInput("Rent", daysAgo(1), ownerM.UserID),
+	); err != nil {
 		t.Fatal(err)
 	}
 	r := mustRecurring(t, s, ownerM, "Rent")
@@ -221,8 +279,20 @@ func TestRecurringStaleEdit(t *testing.T) {
 	if err := s.UpdateRecurring(ctx, ownerM, r.ID, form); err != nil {
 		t.Fatal(err)
 	}
-	if got := mustRecurring(t, s, ownerM, "Flat rent"); !got.NextDue.Time.Equal(next.Time) || !got.Anchor.Time.Equal(r.Anchor.Time) {
-		t.Fatalf("stale edit: got next %v anchor %v, want %v and %v", got.NextDue, got.Anchor, next, r.Anchor)
+	if got := mustRecurring(
+		t,
+		s,
+		ownerM,
+		"Flat rent",
+	); !got.NextDue.Time.Equal(next.Time) ||
+		!got.Anchor.Time.Equal(r.Anchor.Time) {
+		t.Fatalf(
+			"stale edit: got next %v anchor %v, want %v and %v",
+			got.NextDue,
+			got.Anchor,
+			next,
+			r.Anchor,
+		)
 	}
 }
 
@@ -232,7 +302,11 @@ func TestNotifyRecurringDue(t *testing.T) {
 	ctx := t.Context()
 	ownerM, _, _ := newTestHousehold(t, s)
 	device := subscribeTestDevice(t, s, ownerM.UserID, "en")
-	if _, err := s.CreateRecurring(ctx, ownerM, recurringInput("Rent", daysAgo(21), ownerM.UserID)); err != nil {
+	if _, err := s.CreateRecurring(
+		ctx,
+		ownerM,
+		recurringInput("Rent", daysAgo(21), ownerM.UserID),
+	); err != nil {
 		t.Fatal(err)
 	}
 	// other households' schedules can be due too, count only this device
@@ -263,7 +337,12 @@ func TestNotifyRecurringDue(t *testing.T) {
 	if err := s.SkipRecurring(ctx, ownerM, r.ID, r.NextDue); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.UpdateRecurring(ctx, ownerM, r.ID, recurringInput("Rent", r.NextDue.Time.Format(time.DateOnly), ownerM.UserID)); err != nil {
+	if err := s.UpdateRecurring(
+		ctx,
+		ownerM,
+		r.ID,
+		recurringInput("Rent", r.NextDue.Time.Format(time.DateOnly), ownerM.UserID),
+	); err != nil {
 		t.Fatal(err)
 	}
 	notify("moved back", 1)

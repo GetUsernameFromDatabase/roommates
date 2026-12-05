@@ -22,12 +22,42 @@ func TestActivityTextTakenFromNobody(t *testing.T) {
 		t.Fatal(err)
 	}
 	mari, jaan := "Mari", "Jaan"
-	row := services.ActivityRow{ID: pgtype.UUID{}, ActorID: pgtype.UUID{}, ActorName: &mari, Kind: g.ActChoreTaken, SubjectID: pgtype.UUID{},
-		TargetUserID: pgtype.UUID{}, TargetName: nil, Title: "Trash", AmountCents: nil, Currency: nil, CreatedAt: pgtype.Timestamptz{},
-		ExpenseExists: false, ListExists: false, NoteExists: false, FileExists: false, RecurringExists: false, ChoreExists: true, EventExists: false}
-	viewer := services.Membership{UserID: pgtype.UUID{Bytes: [16]byte{9}, Valid: true}, HouseholdID: pgtype.UUID{}, Role: "", Currency: "", DeletedAt: pgtype.Timestamptz{}, UnreadMessages: 0, PendingSettlements: 0}
+	row := services.ActivityRow{
+		ID:              pgtype.UUID{},
+		ActorID:         pgtype.UUID{},
+		ActorName:       &mari,
+		Kind:            g.ActChoreTaken,
+		SubjectID:       pgtype.UUID{},
+		TargetUserID:    pgtype.UUID{},
+		TargetName:      nil,
+		Title:           "Trash",
+		AmountCents:     nil,
+		Currency:        nil,
+		CreatedAt:       pgtype.Timestamptz{},
+		ExpenseExists:   false,
+		ListExists:      false,
+		NoteExists:      false,
+		FileExists:      false,
+		RecurringExists: false,
+		ChoreExists:     true,
+		EventExists:     false,
+	}
+	viewer := services.Membership{
+		UserID:             pgtype.UUID{Bytes: [16]byte{9}, Valid: true},
+		HouseholdID:        pgtype.UUID{},
+		Role:               "",
+		Currency:           "",
+		DeletedAt:          pgtype.Timestamptz{},
+		UnreadMessages:     0,
+		PendingSettlements: 0,
+	}
 	someone := utils.T(ctx, locales.LK_ActivitySomeone)
-	if got := activityText(ctx, viewer, row); strings.Contains(got, someone) || !strings.Contains(got, "Trash") {
+	if got := activityText(
+		ctx,
+		viewer,
+		row,
+	); strings.Contains(got, someone) ||
+		!strings.Contains(got, "Trash") {
 		t.Errorf("from nobody: %q", got)
 	}
 	row.TargetUserID, row.TargetName = pgtype.UUID{Bytes: [16]byte{2}, Valid: true}, &jaan

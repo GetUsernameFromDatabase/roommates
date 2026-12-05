@@ -5,6 +5,10 @@ import (
 	"errors"
 	"maps"
 	"net/http"
+	"slices"
+	"strings"
+	"time"
+
 	g "roommates/internal/config"
 	"roommates/internal/db/dbqueries"
 	"roommates/internal/locales"
@@ -12,9 +16,6 @@ import (
 	"roommates/internal/services"
 	"roommates/internal/utils"
 	"roommates/web/pages"
-	"slices"
-	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -24,8 +25,8 @@ func (h *DefaultHandler) PageExpenses(ctx *gin.Context) {
 	h.renderExpenses(ctx, http.StatusOK, "")
 }
 
-// renderExpenses shows balances, pending settlements and expenses, errorMessage is the outcome of a settlement,
-// shown in the slip of the posted "to" member with what was typed kept
+// renderExpenses shows balances, pending settlements and expenses, errorMessage is the outcome of a
+// settlement, shown in the slip of the posted "to" member with what was typed kept
 func (h *DefaultHandler) renderExpenses(ctx *gin.Context, status int, errorMessage string) {
 	actor := membershipFromContext(ctx)
 	filter := services.ExpenseFilter{Query: ctx.Query("q"), Show: ctx.Query("show")}
@@ -41,14 +42,21 @@ func (h *DefaultHandler) renderExpenses(ctx *gin.Context, status int, errorMessa
 	}
 	slip := pages.SettleSlip{To: "", Amount: "", Method: "", Note: "", Error: errorMessage}
 	if errorMessage != "" {
-		slip.To, slip.Amount, slip.Method, slip.Note = ctx.PostForm("to"), ctx.PostForm("amount"), ctx.PostForm("method"), ctx.PostForm("note")
+		slip.To = ctx.PostForm("to")
+		slip.Amount = ctx.PostForm("amount")
+		slip.Method = ctx.PostForm("method")
+		slip.Note = ctx.PostForm("note")
 		stayInPlace(ctx)
 	}
 	RenderTemplStatus(ctx, status, pages.HouseholdExpenses(actor, o, filter, slip, payees))
 }
 
-// PageNewExpense starts empty, as a copy of ?from=<expenseID>, or for the bought items of ?list=<listID>,
-// only ?item=<itemID> when given, their title and category come from the list
+// memberUserID is the user of a member row, for [utils.Map]
+func memberUserID(m dbqueries.ListActiveMembersRow) pgtype.UUID { return m.UserID }
+
+// PageNewExpense starts empty, as a copy of ?from=<expenseID>,
+// or for the bought items of ?list=<listID>, only ?item=<itemID> when given,
+// their title and category come from the list
 func (h *DefaultHandler) PageNewExpense(ctx *gin.Context) {
 	actor := membershipFromContext(ctx)
 	// no day: date-picker.js fills in the browser's today, the server's can be another day
@@ -63,7 +71,7 @@ func (h *DefaultHandler) PageNewExpense(ctx *gin.Context) {
 		ListID:     pgtype.UUID{},
 		ItemID:     pgtype.UUID{},
 	}
-	if list := ctx.Query("list"); list != "" {
+	if list := ctx.Query(routes.ParamList); list != "" {
 		var errList, errItem error
 		in.ListID, errList = utils.ParseUUID(list)
 		if item := ctx.Query("item"); item != "" {
@@ -74,7 +82,12 @@ func (h *DefaultHandler) PageNewExpense(ctx *gin.Context) {
 			return
 		}
 		var err error
-		if in.Title, in.Category, err = h.service.ShoppingExpenseDraft(ctx, actor, in.ListID, in.ItemID); err != nil {
+		if in.Title, in.Category, err = h.service.ShoppingExpenseDraft(
+			ctx,
+			actor,
+			in.ListID,
+			in.ItemID,
+		); err != nil {
 			pageError(ctx, err)
 			return
 		}
@@ -95,7 +108,7 @@ func (h *DefaultHandler) PageNewExpense(ctx *gin.Context) {
 			InternalError(ctx, err)
 			return
 		}
-		in = e.CopyInput(utils.Map(members, func(m dbqueries.ListActiveMembersRow) pgtype.UUID { return m.UserID }))
+		in = e.CopyInput(utils.Map(members, memberUserID))
 	}
 	// the draft of a schedule the actor pays
 	if recurring := ctx.Query("recurring"); recurring != "" {
@@ -113,10 +126,17 @@ func (h *DefaultHandler) PageNewExpense(ctx *gin.Context) {
 	h.renderExpenseEditor(ctx, http.StatusOK, nil, in, "", "", "")
 }
 
-// renderExpenseEditor shows the expense form, editing edit when it is not nil, an equal split with no
-// one ticked ticks everyone, errorField is the [services.FieldError] field the errorMessage shows at,
+// renderExpenseEditor shows the expense form, editing edit when it is not nil,
+// an equal split with no one ticked ticks everyone,
+// errorField is the [services.FieldError] field the errorMessage shows at,
 // repeat the chosen repeat of a new expense
-func (h *DefaultHandler) renderExpenseEditor(ctx *gin.Context, status int, edit *services.Expense, in services.ExpenseInput, repeat, errorMessage, errorField string) {
+func (h *DefaultHandler) renderExpenseEditor(
+	ctx *gin.Context,
+	status int,
+	edit *services.Expense,
+	in services.ExpenseInput,
+	repeat, errorMessage, errorField string,
+) {
 	actor := membershipFromContext(ctx)
 	members, err := h.service.ListMembers(ctx, actor)
 	if err != nil {
@@ -125,7 +145,7 @@ func (h *DefaultHandler) renderExpenseEditor(ctx *gin.Context, status int, edit 
 	}
 	// a locked amount and split are disabled, so a failed save does not send them back
 	if edit != nil && edit.AmountLock(actor.Currency) != "" {
-		kept := edit.EditInput(utils.Map(members, func(m dbqueries.ListActiveMembersRow) pgtype.UUID { return m.UserID }))
+		kept := edit.EditInput(utils.Map(members, memberUserID))
 		in.Amount, in.Custom, in.Members, in.Shares = kept.Amount, kept.Custom, kept.Members, kept.Shares
 	}
 	// a copy can name people who have left since, the form has no box to untick them
@@ -140,7 +160,11 @@ func (h *DefaultHandler) renderExpenseEditor(ctx *gin.Context, status int, edit 
 			in.Members = append(in.Members, m.UserID)
 		}
 	}
-	RenderTemplStatus(ctx, status, pages.ExpenseEditorWithRepeat(actor, members, edit, in, repeat, errorMessage, errorField))
+	RenderTemplStatus(
+		ctx,
+		status,
+		pages.ExpenseEditorWithRepeat(actor, members, edit, in, repeat, errorMessage, errorField),
+	)
 }
 
 // expenseInputError is the message for an invalid expense form and the field it shows at
@@ -158,7 +182,8 @@ func expenseInputError(ctx *gin.Context, err error) (message, field string) {
 	if fe.Field == services.FieldRecurring {
 		return utils.T(c, locales.LK_RecurringStale), ""
 	}
-	return cmp.Or(message, utils.T(c, locales.LK_ExpensesInvalid, services.MaxExpenseTitleLength)), fe.Field
+	invalid := utils.T(c, locales.LK_ExpensesInvalid, services.MaxExpenseTitleLength)
+	return cmp.Or(message, invalid), fe.Field
 }
 
 // expenseFromForm reads the ticked "member" values and the typed shares named "share-<userID>"
@@ -182,7 +207,7 @@ func (h *DefaultHandler) expenseFromForm(ctx *gin.Context) services.ExpenseInput
 		}
 	}
 	// a bad id only links nothing, the expense itself is what was asked for
-	if id, err := utils.ParseUUID(ctx.PostForm("list")); err == nil {
+	if id, err := utils.ParseUUID(ctx.PostForm(routes.ParamList)); err == nil {
 		in.ListID = id
 	}
 	if id, err := utils.ParseUUID(ctx.PostForm("item")); err == nil {
@@ -218,7 +243,11 @@ func (h *DefaultHandler) CreateExpense(ctx *gin.Context) {
 	var expenseID pgtype.UUID
 	var err error
 	if slices.Contains(g.Intervals, repeat) && !in.RecurringID.Valid {
-		expenseID, err = h.service.CreateRecurring(ctx, actor, services.RecurringInput{ExpenseInput: in, Interval: repeat, ShownDue: ""})
+		expenseID, err = h.service.CreateRecurring(
+			ctx,
+			actor,
+			services.RecurringInput{ExpenseInput: in, Interval: repeat, ShownDue: ""},
+		)
 	} else {
 		expenseID, err = h.service.CreateExpense(ctx, actor, in)
 	}
@@ -249,7 +278,7 @@ func (h *DefaultHandler) PageEditExpense(ctx *gin.Context) {
 		InternalError(ctx, err)
 		return
 	}
-	in := e.EditInput(utils.Map(members, func(m dbqueries.ListActiveMembersRow) pgtype.UUID { return m.UserID }))
+	in := e.EditInput(utils.Map(members, memberUserID))
 	h.renderExpenseEditor(ctx, http.StatusOK, &e, in, "", "", "")
 }
 
@@ -300,10 +329,25 @@ func (h *DefaultHandler) UploadExpenseFile(ctx *gin.Context) {
 		return
 	}
 	actor := membershipFromContext(ctx)
-	h.handleUpload(ctx, services.FileTarget{NoteID: pgtype.UUID{}, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: e.Expense.ID, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}},
-		routes.URL(routes.Expense, actor.HouseholdID, e.Expense.ID), func(status int, errorMessage string) {
+	h.handleUpload(
+		ctx,
+		services.FileTarget{
+			NoteID:         pgtype.UUID{},
+			ListID:         pgtype.UUID{},
+			ShoppingItemID: pgtype.UUID{},
+			ExpenseID:      e.Expense.ID,
+			MessageID:      pgtype.UUID{},
+			EventID:        pgtype.UUID{},
+		},
+		routes.URL(
+			routes.Expense,
+			actor.HouseholdID,
+			e.Expense.ID,
+		),
+		func(status int, errorMessage string) {
 			RenderTemplStatus(ctx, status, pages.ExpensePage(actor, e, errorMessage))
-		})
+		},
+	)
 }
 
 func (h *DefaultHandler) DeleteExpense(ctx *gin.Context) {
@@ -334,11 +378,21 @@ func (h *DefaultHandler) SetExpenseSharePaid(ctx *gin.Context) {
 		return
 	}
 	actor := membershipFromContext(ctx)
-	if err := h.service.SetExpenseSharePaid(ctx, actor, expenseID, userID, ctx.PostForm("paid") == "1"); err != nil {
+	if err := h.service.SetExpenseSharePaid(
+		ctx,
+		actor,
+		expenseID,
+		userID,
+		ctx.PostForm("paid") == "1",
+	); err != nil {
 		pageError(ctx, err)
 		return
 	}
-	stay(ctx, safeNextPath(cmp.Or(ctx.PostForm(g.QueryNext), routes.URL(routes.Expense, actor.HouseholdID, expenseID))))
+	next := cmp.Or(
+		ctx.PostForm(g.QueryNext),
+		routes.URL(routes.Expense, actor.HouseholdID, expenseID),
+	)
+	stay(ctx, safeNextPath(next))
 }
 
 // -----------------------------------------------------------------------------
@@ -350,7 +404,14 @@ func (h *DefaultHandler) CreateSettlement(ctx *gin.Context) {
 	if err != nil {
 		err = g.ErrorInvalidInput
 	} else {
-		err = h.service.CreateSettlement(ctx, actor, toUserID, ctx.PostForm("amount"), ctx.PostForm("method"), ctx.PostForm("note"))
+		err = h.service.CreateSettlement(
+			ctx,
+			actor,
+			toUserID,
+			ctx.PostForm("amount"),
+			ctx.PostForm("method"),
+			ctx.PostForm("note"),
+		)
 	}
 	switch {
 	case err == nil:
@@ -363,14 +424,21 @@ func (h *DefaultHandler) CreateSettlement(ctx *gin.Context) {
 			services.FieldMethod: utils.T(c, locales.LK_ExpensesInvalidMethod),
 			services.FieldNote:   utils.T(c, locales.LK_ExpensesInvalidNote, services.MaxSettlementNoteLength),
 		}[fe.Field]
-		h.renderExpenses(ctx, http.StatusUnprocessableEntity, cmp.Or(message, utils.T(c, locales.LK_ExpensesSettleInvalid)))
+		h.renderExpenses(
+			ctx,
+			http.StatusUnprocessableEntity,
+			cmp.Or(message, utils.T(c, locales.LK_ExpensesSettleInvalid)),
+		)
 	default:
 		InternalError(ctx, err)
 	}
 }
 
 // settlementAction runs an action on the :settlementID settlement and goes back to the expenses
-func (h *DefaultHandler) settlementAction(ctx *gin.Context, action func(actor services.Membership, settlementID pgtype.UUID) error) {
+func (h *DefaultHandler) settlementAction(
+	ctx *gin.Context,
+	action func(actor services.Membership, settlementID pgtype.UUID) error,
+) {
 	settlementID, err := utils.ParseUUID(ctx.Param(routes.ParamSettleID))
 	if err != nil {
 		RenderTemplStatus(ctx, http.StatusNotFound, pages.NotFound())

@@ -4,23 +4,26 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"errors"
 	"io"
 	"net/http"
 	"path"
-	g "roommates/internal/config"
-	"roommates/internal/db/dbqueries"
-	"roommates/internal/images"
 	"slices"
 	"strings"
 	"time"
 	"unicode"
+
+	g "roommates/internal/config"
+	"roommates/internal/db/dbqueries"
+	"roommates/internal/images"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const (
 	MaxFileSize = 25 << 20
-	// MaxUploadBody is the largest request body of an upload: a file and room for multipart headers and other fields
+	// MaxUploadBody is the largest request body of an upload:
+	// a file and room for multipart headers and other fields
 	MaxUploadBody     = MaxFileSize + 1<<20
 	MaxFileNameLength = 200
 	// http.DetectContentType looks at the first 512 bytes only
@@ -41,10 +44,32 @@ var ImageMimes = map[string]bool{
 	"image/webp": true,
 }
 
-// what [FileFilter] can narrow files down to, the place "none" is not attached to anything
+// the kinds and places [FileFilter] can narrow files down to
+const (
+	FileKindImage = "image"
+	FileKindPDF   = "pdf"
+	FileKindOther = "other"
+
+	FilePlaceNote    = "note"
+	FilePlaceItem    = "item"
+	FilePlaceExpense = "expense"
+	FilePlaceMessage = "message"
+	FilePlaceEvent   = "event"
+	// not attached to anything
+	FilePlaceNone = "none"
+)
+
+// what [FileFilter] can narrow files down to
 var (
-	FileKinds  = []string{"image", "pdf", "other"}
-	FilePlaces = []string{"note", "item", "expense", "message", "event", "none"}
+	FileKinds  = []string{FileKindImage, FileKindPDF, FileKindOther}
+	FilePlaces = []string{
+		FilePlaceNote,
+		FilePlaceItem,
+		FilePlaceExpense,
+		FilePlaceMessage,
+		FilePlaceEvent,
+		FilePlaceNone,
+	}
 )
 
 // FileFilter narrows a file list, empty fields do not, Query is a part of the name in any case
@@ -56,7 +81,8 @@ type FileFilter struct {
 
 // Active says whether f narrows anything down
 func (f FileFilter) Active() bool {
-	return strings.TrimSpace(f.Query) != "" || slices.Contains(FileKinds, f.Kind) || slices.Contains(FilePlaces, f.Place)
+	return strings.TrimSpace(f.Query) != "" || slices.Contains(FileKinds, f.Kind) ||
+		slices.Contains(FilePlaces, f.Place)
 }
 
 // FileTarget is what an upload attaches to: a note, an item of a list, an expense,
@@ -104,9 +130,16 @@ func SplitFileName(name string) (stem, ext string) {
 
 // checkFileTarget returns [g.ErrorNotFound] unless the actor sees the note, item, expense or
 // event, or wrote the message, and [g.ErrorForbidden] unless they may change the event
-func (s *DefaultService) checkFileTarget(ctx context.Context, actor Membership, t FileTarget) error {
+func (s *DefaultService) checkFileTarget(
+	ctx context.Context,
+	actor Membership,
+	t FileTarget,
+) error {
 	if t.EventID.Valid {
-		e, err := s.db.GetEvent(ctx, dbqueries.GetEventParams{ID: t.EventID, HouseholdID: actor.HouseholdID})
+		e, err := s.db.GetEvent(
+			ctx,
+			dbqueries.GetEventParams{ID: t.EventID, HouseholdID: actor.HouseholdID},
+		)
 		if err != nil {
 			return noRowsAs(err, g.ErrorNotFound)
 		}
@@ -121,11 +154,17 @@ func (s *DefaultService) checkFileTarget(ctx context.Context, actor Membership, 
 		return err
 	}
 	if t.ExpenseID.Valid {
-		_, err := s.db.GetExpense(ctx, dbqueries.GetExpenseParams{ID: t.ExpenseID, HouseholdID: actor.HouseholdID})
+		_, err := s.db.GetExpense(
+			ctx,
+			dbqueries.GetExpenseParams{ID: t.ExpenseID, HouseholdID: actor.HouseholdID},
+		)
 		return noRowsAs(err, g.ErrorNotFound)
 	}
 	if t.MessageID.Valid {
-		author, err := s.db.GetMessageAuthor(ctx, dbqueries.GetMessageAuthorParams{ID: t.MessageID, HouseholdID: actor.HouseholdID})
+		author, err := s.db.GetMessageAuthor(
+			ctx,
+			dbqueries.GetMessageAuthorParams{ID: t.MessageID, HouseholdID: actor.HouseholdID},
+		)
 		if err != nil {
 			return noRowsAs(err, g.ErrorNotFound)
 		}
@@ -136,9 +175,11 @@ func (s *DefaultService) checkFileTarget(ctx context.Context, actor Membership, 
 	return nil
 }
 
-// UploadFile stores size bytes of body as name, attached to t, the type is sniffed from the contents
+// UploadFile stores size bytes of body as name, attached to t,
+// the type is sniffed from the contents
 //
-// returns [g.ErrorFileTooLarge] above [MaxFileSize], [g.ErrorInvalidInput] for an empty file or a bad name
+// returns [g.ErrorFileTooLarge] above [MaxFileSize],
+// [g.ErrorInvalidInput] for an empty file or a bad name
 func (s *DefaultService) UploadFile(ctx context.Context, actor Membership, t FileTarget,
 	name string, body io.ReadSeeker, size int64) (pgtype.UUID, error) {
 	if err := s.checkFileTarget(ctx, actor, t); err != nil {
@@ -169,7 +210,11 @@ type storedFile struct {
 // storeUpload checks u and puts its contents and thumbnail in the store, errors as
 // [DefaultService.UploadFile]; without a row nothing would purge them, so a caller that
 // does not insert it calls [DefaultService.discardStored]
-func (s *DefaultService) storeUpload(ctx context.Context, actor Membership, u Upload) (storedFile, error) {
+func (s *DefaultService) storeUpload(
+	ctx context.Context,
+	actor Membership,
+	u Upload,
+) (storedFile, error) {
 	if u.Size > MaxFileSize {
 		return storedFile{}, g.ErrorFileTooLarge
 	}
@@ -180,7 +225,7 @@ func (s *DefaultService) storeUpload(ctx context.Context, actor Membership, u Up
 
 	head := make([]byte, sniffLength)
 	n, err := io.ReadFull(u.Body, head)
-	if err != nil && err != io.ErrUnexpectedEOF {
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) {
 		return storedFile{}, err
 	}
 	mime := http.DetectContentType(head[:n])
@@ -199,13 +244,25 @@ func (s *DefaultService) storeUpload(ctx context.Context, actor Membership, u Up
 		}
 	}
 
-	f := storedFile{name: name, mime: mime, key: "households/" + actor.HouseholdID.String() + "/" + rand.Text(), thumbKey: nil, size: u.Size}
+	f := storedFile{
+		name:     name,
+		mime:     mime,
+		key:      "households/" + actor.HouseholdID.String() + "/" + rand.Text(),
+		thumbKey: nil,
+		size:     u.Size,
+	}
 	if err := s.store.Put(ctx, f.key, u.Body, f.size, mime); err != nil {
 		return storedFile{}, err
 	}
 	if thumb != nil {
 		k := f.key + "-thumb"
-		if err := s.store.Put(ctx, k, bytes.NewReader(thumb), int64(len(thumb)), "image/jpeg"); err != nil {
+		if err := s.store.Put(
+			ctx,
+			k,
+			bytes.NewReader(thumb),
+			int64(len(thumb)),
+			"image/jpeg",
+		); err != nil {
 			s.discardStored(ctx, f)
 			return storedFile{}, err
 		}
@@ -230,9 +287,17 @@ func (s *DefaultService) discardStored(ctx context.Context, files ...storedFile)
 }
 
 // insertStoredFile adds the row of f attached to t, which the caller has checked
-func insertStoredFile(ctx context.Context, q *dbqueries.Queries, actor Membership, t FileTarget, f storedFile) (pgtype.UUID, error) {
+func insertStoredFile(
+	ctx context.Context,
+	q *dbqueries.Queries,
+	actor Membership,
+	t FileTarget,
+	f storedFile,
+) (pgtype.UUID, error) {
 	// a file on nothing is kept, without a reference nothing else would hold it
-	kept := !t.NoteID.Valid && !t.ShoppingItemID.Valid && !t.ExpenseID.Valid && !t.MessageID.Valid && !t.EventID.Valid
+	kept := !t.NoteID.Valid && !t.ShoppingItemID.Valid && !t.ExpenseID.Valid &&
+		!t.MessageID.Valid &&
+		!t.EventID.Valid
 	fileID, err := q.InsertFile(ctx, dbqueries.InsertFileParams{
 		HouseholdID: actor.HouseholdID,
 		UploaderID:  actor.UserID,
@@ -265,7 +330,14 @@ func insertStoredFile(ctx context.Context, q *dbqueries.Queries, actor Membershi
 	}
 	visibility := g.NoteVisibilityHousehold
 	if t.NoteID.Valid {
-		n, err := q.GetNote(ctx, dbqueries.GetNoteParams{ID: t.NoteID, HouseholdID: actor.HouseholdID, UserID: actor.UserID})
+		n, err := q.GetNote(
+			ctx,
+			dbqueries.GetNoteParams{
+				ID:          t.NoteID,
+				HouseholdID: actor.HouseholdID,
+				UserID:      actor.UserID,
+			},
+		)
 		if err != nil {
 			return fileID, noRowsAs(err, g.ErrorNotFound)
 		}
@@ -275,7 +347,11 @@ func insertStoredFile(ctx context.Context, q *dbqueries.Queries, actor Membershi
 }
 
 // ListFiles returns the household's files that match filter, except those on others' private notes
-func (s *DefaultService) ListFiles(ctx context.Context, actor Membership, filter FileFilter) ([]dbqueries.ListFilesRow, error) {
+func (s *DefaultService) ListFiles(
+	ctx context.Context,
+	actor Membership,
+	filter FileFilter,
+) ([]dbqueries.ListFilesRow, error) {
 	if !slices.Contains(FileKinds, filter.Kind) {
 		filter.Kind = ""
 	}
@@ -294,13 +370,22 @@ func (s *DefaultService) ListFiles(ctx context.Context, actor Membership, filter
 
 // ListReferableFiles returns up to [MaxReferablePicks] files whose name has q that a chat
 // message can refer to: all but those on private notes, the others could not open them
-func (s *DefaultService) ListReferableFiles(ctx context.Context, actor Membership, q string) ([]dbqueries.ListFilesRow, error) {
+func (s *DefaultService) ListReferableFiles(
+	ctx context.Context,
+	actor Membership,
+	q string,
+) ([]dbqueries.ListFilesRow, error) {
 	return s.filePicks(ctx, actor, q, nil)
 }
 
 // filePicks returns up to [MaxReferablePicks] files whose name has q that all members can see,
 // except those in skip
-func (s *DefaultService) filePicks(ctx context.Context, actor Membership, q string, skip []AttachedFile) ([]dbqueries.ListFilesRow, error) {
+func (s *DefaultService) filePicks(
+	ctx context.Context,
+	actor Membership,
+	q string,
+	skip []AttachedFile,
+) ([]dbqueries.ListFilesRow, error) {
 	rows, err := s.db.ListFiles(ctx, dbqueries.ListFilesParams{
 		HouseholdID: actor.HouseholdID,
 		UserID:      actor.UserID,
@@ -317,7 +402,12 @@ func (s *DefaultService) filePicks(ctx context.Context, actor Membership, q stri
 
 // ListAttachableFiles returns up to [MaxReferablePicks] files whose name has q that are not on t
 // yet: all but those on private notes, the others could not open them
-func (s *DefaultService) ListAttachableFiles(ctx context.Context, actor Membership, t FileTarget, q string) ([]dbqueries.ListFilesRow, error) {
+func (s *DefaultService) ListAttachableFiles(
+	ctx context.Context,
+	actor Membership,
+	t FileTarget,
+	q string,
+) ([]dbqueries.ListFilesRow, error) {
 	if err := s.checkFileTarget(ctx, actor, t); err != nil {
 		return nil, err
 	}
@@ -330,7 +420,11 @@ func (s *DefaultService) ListAttachableFiles(ctx context.Context, actor Membersh
 
 // checkFileRefTarget is [DefaultService.checkFileTarget] for attaching and removing, which needs
 // a note, item, expense or event, a message gets its files when it is posted
-func (s *DefaultService) checkFileRefTarget(ctx context.Context, actor Membership, t FileTarget) error {
+func (s *DefaultService) checkFileRefTarget(
+	ctx context.Context,
+	actor Membership,
+	t FileTarget,
+) error {
 	if !t.NoteID.Valid && !t.ShoppingItemID.Valid && !t.ExpenseID.Valid && !t.EventID.Valid {
 		return g.ErrorInvalidInput
 	}
@@ -339,7 +433,12 @@ func (s *DefaultService) checkFileRefTarget(ctx context.Context, actor Membershi
 
 // AttachFile shows an existing file on t too, a file that cannot go there is skipped, see
 // [dbqueries.Queries.InsertFileRef]; returns [g.ErrorNotFound] if the actor may not see t
-func (s *DefaultService) AttachFile(ctx context.Context, actor Membership, t FileTarget, fileID pgtype.UUID) error {
+func (s *DefaultService) AttachFile(
+	ctx context.Context,
+	actor Membership,
+	t FileTarget,
+	fileID pgtype.UUID,
+) error {
 	if err := s.checkFileRefTarget(ctx, actor, t); err != nil {
 		return err
 	}
@@ -360,12 +459,18 @@ func (s *DefaultService) KeepFile(ctx context.Context, actor Membership, fileID 
 	if _, err := s.GetFile(ctx, actor, fileID); err != nil {
 		return err
 	}
-	return rowsAffected(s.db.KeepFile(ctx, dbqueries.KeepFileParams{ID: fileID, HouseholdID: actor.HouseholdID}))
+	params := dbqueries.KeepFileParams{ID: fileID, HouseholdID: actor.HouseholdID}
+	return rowsAffected(s.db.KeepFile(ctx, params))
 }
 
 // KeepAndDetachFile takes a file off t and leaves it in Files, kept first so that a failure
 // cannot lose it; returns [g.ErrorNotFound] if the actor may not see t or the file
-func (s *DefaultService) KeepAndDetachFile(ctx context.Context, actor Membership, t FileTarget, fileID pgtype.UUID) error {
+func (s *DefaultService) KeepAndDetachFile(
+	ctx context.Context,
+	actor Membership,
+	t FileTarget,
+	fileID pgtype.UUID,
+) error {
 	if err := s.checkFileRefTarget(ctx, actor, t); err != nil {
 		return err
 	}
@@ -377,7 +482,12 @@ func (s *DefaultService) KeepAndDetachFile(ctx context.Context, actor Membership
 
 // DetachFile takes a file off t, a trigger deletes it with its last reference unless it is kept;
 // returns [g.ErrorNotFound] if the actor may not see t
-func (s *DefaultService) DetachFile(ctx context.Context, actor Membership, t FileTarget, fileID pgtype.UUID) error {
+func (s *DefaultService) DetachFile(
+	ctx context.Context,
+	actor Membership,
+	t FileTarget,
+	fileID pgtype.UUID,
+) error {
 	if err := s.checkFileRefTarget(ctx, actor, t); err != nil {
 		return err
 	}
@@ -392,7 +502,11 @@ func (s *DefaultService) DetachFile(ctx context.Context, actor Membership, t Fil
 }
 
 // AttachedFiles returns the files of a note, item, expense or event the actor has already loaded
-func (s *DefaultService) AttachedFiles(ctx context.Context, actor Membership, t FileTarget) ([]AttachedFile, error) {
+func (s *DefaultService) AttachedFiles(
+	ctx context.Context,
+	actor Membership,
+	t FileTarget,
+) ([]AttachedFile, error) {
 	return s.db.ListAttachedFiles(ctx, dbqueries.ListAttachedFilesParams{
 		HouseholdID:    actor.HouseholdID,
 		NoteID:         t.NoteID,
@@ -405,7 +519,11 @@ func (s *DefaultService) AttachedFiles(ctx context.Context, actor Membership, t 
 }
 
 // GetFile returns [g.ErrorNotFound] if the actor may not see the file
-func (s *DefaultService) GetFile(ctx context.Context, actor Membership, fileID pgtype.UUID) (FileMeta, error) {
+func (s *DefaultService) GetFile(
+	ctx context.Context,
+	actor Membership,
+	fileID pgtype.UUID,
+) (FileMeta, error) {
 	f, err := s.db.GetFile(ctx, dbqueries.GetFileParams{
 		ID:          fileID,
 		HouseholdID: actor.HouseholdID,
@@ -416,7 +534,12 @@ func (s *DefaultService) GetFile(ctx context.Context, actor Membership, fileID p
 
 // OpenFile returns [g.ErrorNotFound] if the actor may not see the file, or with thumb if it has
 // no thumbnail; the caller closes the contents
-func (s *DefaultService) OpenFile(ctx context.Context, actor Membership, fileID pgtype.UUID, thumb bool) (FileMeta, io.ReadCloser, error) {
+func (s *DefaultService) OpenFile(
+	ctx context.Context,
+	actor Membership,
+	fileID pgtype.UUID,
+	thumb bool,
+) (FileMeta, io.ReadCloser, error) {
 	f, err := s.GetFile(ctx, actor, fileID)
 	if err != nil {
 		return f, nil, err
@@ -435,8 +558,14 @@ func (s *DefaultService) OpenFile(ctx context.Context, actor Membership, fileID 
 // RenameFile gives the file a new name before its extension, which stays, the type is
 // the sniffed mime and does not change either
 //
-// returns [g.ErrorNotFound] unless the actor uploaded the file, [g.ErrorInvalidInput] for a bad name
-func (s *DefaultService) RenameFile(ctx context.Context, actor Membership, fileID pgtype.UUID, stem string) error {
+// returns [g.ErrorNotFound] unless the actor uploaded the file,
+// [g.ErrorInvalidInput] for a bad name
+func (s *DefaultService) RenameFile(
+	ctx context.Context,
+	actor Membership,
+	fileID pgtype.UUID,
+	stem string,
+) error {
 	f, err := s.GetFile(ctx, actor, fileID)
 	if err != nil {
 		return err
@@ -459,11 +588,22 @@ func (s *DefaultService) RenameFile(ctx context.Context, actor Membership, fileI
 	}))
 }
 
-// DeleteFile returns [g.ErrorNotFound] unless the actor uploaded the file or is an owner who can see it,
-// the object is removed later by [DefaultService.PurgeFiles]
-func (s *DefaultService) DeleteFile(ctx context.Context, actor Membership, fileID pgtype.UUID) error {
+// DeleteFile returns [g.ErrorNotFound] unless the actor uploaded the file
+// or is an owner who can see it, the object is removed later by [DefaultService.PurgeFiles]
+func (s *DefaultService) DeleteFile(
+	ctx context.Context,
+	actor Membership,
+	fileID pgtype.UUID,
+) error {
 	return s.inTx(ctx, func(q *dbqueries.Queries) error {
-		f, err := q.GetFile(ctx, dbqueries.GetFileParams{UserID: actor.UserID, ID: fileID, HouseholdID: actor.HouseholdID})
+		f, err := q.GetFile(
+			ctx,
+			dbqueries.GetFileParams{
+				UserID:      actor.UserID,
+				ID:          fileID,
+				HouseholdID: actor.HouseholdID,
+			},
+		)
 		if err != nil {
 			return noRowsAs(err, g.ErrorNotFound)
 		}
@@ -476,10 +616,23 @@ func (s *DefaultService) DeleteFile(ctx context.Context, actor Membership, fileI
 			return err
 		}
 		// only a file everyone sees, and not one that lives in the chat alone
-		if !f.Shared || (f.MessageID.Valid && !f.NoteID.Valid && !f.ShoppingItemID.Valid && !f.ExpenseID.Valid && !f.EventID.Valid) {
+		if !f.Shared ||
+			(f.MessageID.Valid && !f.NoteID.Valid && !f.ShoppingItemID.Valid && !f.ExpenseID.Valid && !f.EventID.Valid) {
 			return nil
 		}
-		return logActivity(ctx, q, actor, ActivityEntry{Kind: g.ActFileRemoved, SubjectID: fileID, TargetUserID: pgtype.UUID{}, Title: f.Name, AmountCents: nil, Currency: ""})
+		return logActivity(
+			ctx,
+			q,
+			actor,
+			ActivityEntry{
+				Kind:         g.ActFileRemoved,
+				SubjectID:    fileID,
+				TargetUserID: pgtype.UUID{},
+				Title:        f.Name,
+				AmountCents:  nil,
+				Currency:     "",
+			},
+		)
 	})
 }
 
@@ -489,13 +642,19 @@ func (s *DefaultService) PurgeFiles(ctx context.Context) error {
 	// failed keys stay queued for the next run at the front of the queue, skip past them
 	var failed int32
 	for {
-		keys, err := s.db.ListFilePurges(ctx, dbqueries.ListFilePurgesParams{Max: purgeBatch, Skip: failed})
+		keys, err := s.db.ListFilePurges(
+			ctx,
+			dbqueries.ListFilePurgesParams{Max: purgeBatch, Skip: failed},
+		)
 		if err != nil || len(keys) == 0 {
 			return err
 		}
 		for _, key := range keys {
 			if err := s.store.Delete(ctx, key); err != nil {
-				log.Error().Err(err).Str("key", key).Msg("could not delete object of a deleted file")
+				log.Error().
+					Err(err).
+					Str("key", key).
+					Msg("could not delete object of a deleted file")
 				failed++
 				continue
 			}

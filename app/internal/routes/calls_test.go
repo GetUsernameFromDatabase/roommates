@@ -70,7 +70,13 @@ func TestURLCalls(t *testing.T) {
 			calls++
 			want := strings.Count(eval(consts[pattern.Sel.Name]), "/:")
 			if got := len(c.Args) - 1; got != want {
-				t.Errorf("%s: routes.URL(routes.%s, ...) has %d args, the pattern has %d params", fset.Position(c.Pos()), pattern.Sel.Name, got, want)
+				t.Errorf(
+					"%s: routes.URL(routes.%s, ...) has %d args, the pattern has %d params",
+					fset.Position(c.Pos()),
+					pattern.Sel.Name,
+					got,
+					want,
+				)
 			}
 			return true
 		})

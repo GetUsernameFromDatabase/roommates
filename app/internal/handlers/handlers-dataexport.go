@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	g "roommates/internal/config"
 	"roommates/internal/locales"
 	"roommates/internal/routes"
 	"roommates/internal/utils"
@@ -35,7 +36,10 @@ func (h *DefaultHandler) RequestDataExport(ctx *gin.Context) {
 		InternalError(ctx, err)
 		return
 	}
-	RenderTempl(ctx, pages.DataExportSection(path, status, utils.T(c, locales.LK_DataExportRequested)))
+	RenderTempl(
+		ctx,
+		pages.DataExportSection(path, status, utils.T(c, locales.LK_DataExportRequested)),
+	)
 }
 
 // DownloadDataExport streams the user's own ready export, 404 for anything else
@@ -55,9 +59,11 @@ func (h *DefaultHandler) DownloadDataExport(ctx *gin.Context) {
 		pageError(ctx, err)
 		return
 	}
-	defer body.Close() //nolint:errcheck // read only
+	//nolint:errcheck // read only
+	defer body.Close()
+	filename := "roommates-export-" + readyAt.Format(time.DateOnly) + ".zip"
 	ctx.DataFromReader(http.StatusOK, size, "application/zip", body, map[string]string{
-		"Content-Disposition": `attachment; filename="roommates-export-` + readyAt.Format(time.DateOnly) + `.zip"`,
-		"Cache-Control":       "private, no-store",
+		"Content-Disposition":       `attachment; filename="` + filename + `"`,
+		g.HHK_CacheControl.String(): "private, no-store",
 	})
 }

@@ -2,9 +2,11 @@ package handlers
 
 import (
 	"io"
+	"time"
+
+	g "roommates/internal/config"
 	"roommates/internal/events"
 	"roommates/internal/sessions"
-	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -23,7 +25,7 @@ func (h *DefaultHandler) Events(ctx *gin.Context) {
 	defer cancel()
 
 	ctx.Header("Content-Type", "text/event-stream")
-	ctx.Header("Cache-Control", "no-cache")
+	ctx.Header(g.HHK_CacheControl.String(), "no-cache")
 	ctx.Header("X-Accel-Buffering", "no")
 	// a reconnected page catches up by itself, see live-resync.js
 	ctx.Writer.Flush()
@@ -37,11 +39,13 @@ func (h *DefaultHandler) Events(ctx *gin.Context) {
 		case <-h.hub.Stopped():
 			return false
 		case <-ping.C:
-			// a removed member gets no more events, TopicPeople alone cannot be relied on to end the stream
+			// a removed member gets no more events,
+			// TopicPeople alone cannot be relied on to end the stream
 			if _, err := h.service.GetMembership(ctx, actor.HouseholdID, actor.UserID); err != nil {
 				return false
 			}
-			// signed out everywhere or by a password reset, a stolen session stops hearing of changes
+			// signed out everywhere or by a password reset,
+			// a stolen session stops hearing of changes
 			if stored, err := session.Stored(ctx); err != nil || !stored {
 				return false
 			}

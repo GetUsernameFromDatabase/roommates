@@ -65,14 +65,29 @@ func checkDevelopment() error {
 
 // seed returns false when the data already exists
 //
-// shortcut: a failed run is not resumed since the first user already exists, delete that user to retry
+// shortcut: a failed run is not resumed since the first user already exists,
+// delete that user to retry
 func seed(ctx context.Context, s *services.DefaultService, q *dbqueries.Queries) bool {
-	mari, err := s.RegisterUser(&gin.Context{}, dbqueries.InsertUserParams{Email: emailMari, Username: "Mari", Password: password, Language: nil})
+	mari, err := s.RegisterUser(
+		&gin.Context{},
+		dbqueries.InsertUserParams{
+			Email:    emailMari,
+			Username: "Mari",
+			Password: password,
+			Language: nil,
+		},
+	)
 	if errors.Is(err, g.ErrorAccountAlreadyExists) {
 		return false
 	}
 	check(err)
-	jaan := must(s.RegisterUser(&gin.Context{}, dbqueries.InsertUserParams{Email: emailJaan, Username: "Jaan", Password: password, Language: nil}))
+	jaanParams := dbqueries.InsertUserParams{
+		Email:    emailJaan,
+		Username: "Jaan",
+		Password: password,
+		Language: nil,
+	}
+	jaan := must(s.RegisterUser(&gin.Context{}, jaanParams))
 	check(q.SetEmailValidated(ctx, *mari))
 	check(q.SetEmailValidated(ctx, *jaan))
 
@@ -93,12 +108,14 @@ func seed(ctx context.Context, s *services.DefaultService, q *dbqueries.Queries)
 	}, nil))
 	check(s.SetNotePinned(ctx, mariM, noteID, true))
 
-	check(s.PostMessage(ctx, mariM, "Kas keegi saab homme kullerile ukse avada?", pgtype.UUID{}, nil, nil))
+	question := "Kas keegi saab homme kullerile ukse avada?"
+	check(s.PostMessage(ctx, mariM, question, pgtype.UUID{}, nil, nil))
 	check(s.PostMessage(ctx, jaanM, "Mina olen kodus, pole probleemi.", pgtype.UUID{}, nil, nil))
 
 	var picture bytes.Buffer
 	check(png.Encode(&picture, examplePNG()))
-	must(s.UploadFile(ctx, mariM, services.FileTarget{}, "arve.png", bytes.NewReader(picture.Bytes()), int64(picture.Len())))
+	body := bytes.NewReader(picture.Bytes())
+	must(s.UploadFile(ctx, mariM, services.FileTarget{}, "arve.png", body, int64(picture.Len())))
 	return true
 }
 
@@ -112,7 +129,11 @@ func seedShopping(ctx context.Context, s *services.DefaultService, m services.Me
 }
 
 // one share is paid, one unpaid, and Jaan's payment waits for Mari to confirm it
-func seedExpenses(ctx context.Context, s *services.DefaultService, mariM, jaanM services.Membership) {
+func seedExpenses(
+	ctx context.Context,
+	s *services.DefaultService,
+	mariM, jaanM services.Membership,
+) {
 	members := []pgtype.UUID{mariM.UserID, jaanM.UserID}
 	today := time.Now().Format(time.DateOnly)
 	split := func(title, amount, category string) services.ExpenseInput {

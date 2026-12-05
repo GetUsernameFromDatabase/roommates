@@ -42,8 +42,8 @@ tasks:
 
   tailwind:
     desc: Watch Tailwind CSS changes
-    preconditions: &tailwind-pinned
-      # --help colours the version even when piped, so no -w; the digit guard keeps 4.3.3 from matching 4.3.30
+    preconditions:
+      &tailwind-pinned # --help colours the version even when piped, so no -w; the digit guard keeps 4.3.3 from matching 4.3.30
       - sh: tailwindcss --help | grep -qE 'v{{.TAILWIND_VERSION}}([^0-9]|$)'
         msg: 'tailwindcss must be v{{.TAILWIND_VERSION}}: https://github.com/tailwindlabs/tailwindcss/releases/tag/v{{.TAILWIND_VERSION}}'
     cmds:

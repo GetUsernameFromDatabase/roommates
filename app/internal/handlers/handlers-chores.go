@@ -54,7 +54,11 @@ func choreInputFromForm(ctx *gin.Context) services.ChoreInput {
 	in := services.ChoreInput{
 		Title:    ctx.PostForm("title"),
 		Rotation: ctx.PostForm("rotation"),
-		Unit:     utils.IfElse(ctx.PostForm("schedule") == g.ChoreUnitWeekdays, g.ChoreUnitWeekdays, ctx.PostForm("unit")),
+		Unit: utils.IfElse(
+			ctx.PostForm("schedule") == g.ChoreUnitWeekdays,
+			g.ChoreUnitWeekdays,
+			ctx.PostForm("unit"),
+		),
 		FirstDue: strings.TrimSpace(ctx.PostForm("first_due")),
 		Every:    0,
 		Weekdays: nil,
@@ -81,7 +85,8 @@ func choreInputFromForm(ctx *gin.Context) services.ChoreInput {
 	return in
 }
 
-// choreTurnFromForm reads the posted turn prefix+"due" and prefix+"assignee", see [services.ChoreTurn]
+// choreTurnFromForm reads the posted turn prefix+"due" and prefix+"assignee",
+// see [services.ChoreTurn]
 func choreTurnFromForm(ctx *gin.Context, prefix string) services.ChoreTurn {
 	var turn services.ChoreTurn
 	if day, err := time.Parse(time.DateOnly, ctx.PostForm(prefix+"due")); err == nil {
@@ -113,7 +118,13 @@ func choreInput(c services.Chore) services.ChoreInput {
 
 // renderChores shows the list, notice is the toast of what just happened, a nil form is the empty
 // new chore form, folded; undo is the log entry the toast offers to take back, invalid for none
-func (h *DefaultHandler) renderChores(ctx *gin.Context, status int, notice string, undo pages.ChoreUndo, form *pages.ChoreForm) {
+func (h *DefaultHandler) renderChores(
+	ctx *gin.Context,
+	status int,
+	notice string,
+	undo pages.ChoreUndo,
+	form *pages.ChoreForm,
+) {
 	actor := membershipFromContext(ctx)
 	chores, err := h.service.ListChores(ctx, actor)
 	if err != nil {
@@ -163,17 +174,37 @@ func (h *DefaultHandler) CreateChore(ctx *gin.Context) {
 	_, err := h.service.CreateChore(ctx, actor, in)
 	switch {
 	case err == nil:
-		h.renderChores(ctx, http.StatusOK, utils.T(ctx.Request.Context(), locales.LK_ChoresNoticeAdded), pages.ChoreUndo{}, nil)
+		h.renderChores(
+			ctx,
+			http.StatusOK,
+			utils.T(ctx.Request.Context(), locales.LK_ChoresNoticeAdded),
+			pages.ChoreUndo{},
+			nil,
+		)
 	case errors.Is(err, g.ErrorInvalidInput):
 		message, field := choreFormError(ctx, err)
-		h.renderChores(ctx, http.StatusUnprocessableEntity, "", pages.ChoreUndo{}, &pages.ChoreForm{Input: in, Message: message, Field: field, Saved: false, Open: true})
+		h.renderChores(
+			ctx,
+			http.StatusUnprocessableEntity,
+			"",
+			pages.ChoreUndo{},
+			&pages.ChoreForm{Input: in, Message: message, Field: field, Saved: false, Open: true},
+		)
 	default:
 		InternalError(ctx, err)
 	}
 }
 
-// renderChore shows the chore's page, a nil form is the chore as it is stored, with "Saved" when saved
-func (h *DefaultHandler) renderChore(ctx *gin.Context, status int, id pgtype.UUID, notice string, form *pages.ChoreForm, saved bool) {
+// renderChore shows the chore's page, a nil form is the chore as it is stored,
+// with "Saved" when saved
+func (h *DefaultHandler) renderChore(
+	ctx *gin.Context,
+	status int,
+	id pgtype.UUID,
+	notice string,
+	form *pages.ChoreForm,
+	saved bool,
+) {
 	actor := membershipFromContext(ctx)
 	d, err := h.service.GetChore(ctx, actor, id)
 	if err != nil {
@@ -186,7 +217,13 @@ func (h *DefaultHandler) renderChore(ctx *gin.Context, status int, id pgtype.UUI
 		return
 	}
 	if form == nil {
-		form = &pages.ChoreForm{Input: choreInput(d.Chore), Message: "", Field: "", Saved: saved, Open: false}
+		form = &pages.ChoreForm{
+			Input:   choreInput(d.Chore),
+			Message: "",
+			Field:   "",
+			Saved:   saved,
+			Open:    false,
+		}
 	}
 	RenderTemplStatus(ctx, status, pages.ChorePage(actor, d, members, *form, notice))
 }
@@ -213,7 +250,14 @@ func (h *DefaultHandler) UpdateChore(ctx *gin.Context) {
 		h.renderChore(ctx, http.StatusOK, id, "", nil, true)
 	case errors.Is(err, g.ErrorInvalidInput):
 		message, field := choreFormError(ctx, err)
-		h.renderChore(ctx, http.StatusUnprocessableEntity, id, "", &pages.ChoreForm{Input: in, Message: message, Field: field, Saved: false, Open: false}, false)
+		h.renderChore(
+			ctx,
+			http.StatusUnprocessableEntity,
+			id,
+			"",
+			&pages.ChoreForm{Input: in, Message: message, Field: field, Saved: false, Open: false},
+			false,
+		)
 	default:
 		pageError(ctx, err)
 	}
@@ -233,12 +277,15 @@ func (h *DefaultHandler) DeleteChore(ctx *gin.Context) {
 	Redirect(ctx, routes.URL(routes.Chores, actor.HouseholdID))
 }
 
-// choreTurnAction runs an action of the card on the posted turn ("due" and "assignee") and shows the
-// list with a toast of what it did and an Undo for its log entry, an action on a turn that moved on or
-// that cannot be done shows the list with a notice that the chore changed
-func (h *DefaultHandler) choreTurnAction(ctx *gin.Context,
+// choreTurnAction runs an action of the card on the posted turn ("due" and "assignee")
+// and shows the list with a toast of what it did and an Undo for its log entry,
+// an action on a turn that moved on or that cannot be done shows the list
+// with a notice that the chore changed
+func (h *DefaultHandler) choreTurnAction(
+	ctx *gin.Context,
 	run func(actor services.Membership, id pgtype.UUID, turn services.ChoreTurn) (pgtype.UUID, error),
-	notice func(c services.Chore) string) {
+	notice func(c services.Chore) string,
+) {
 	id, ok := choreFromContext(ctx)
 	if !ok {
 		return
@@ -246,7 +293,13 @@ func (h *DefaultHandler) choreTurnAction(ctx *gin.Context,
 	actor := membershipFromContext(ctx)
 	logID, err := run(actor, id, choreTurnFromForm(ctx, ""))
 	if errors.Is(err, g.ErrorInvalidInput) || errors.Is(err, services.ErrChoreTurnMoved) {
-		h.renderChores(ctx, http.StatusOK, utils.T(ctx.Request.Context(), locales.LK_ChoresNoticeStale), pages.ChoreUndo{}, nil)
+		h.renderChores(
+			ctx,
+			http.StatusOK,
+			utils.T(ctx.Request.Context(), locales.LK_ChoresNoticeStale),
+			pages.ChoreUndo{},
+			nil,
+		)
 		return
 	}
 	if err != nil {
@@ -258,7 +311,13 @@ func (h *DefaultHandler) choreTurnAction(ctx *gin.Context,
 		pageError(ctx, err)
 		return
 	}
-	h.renderChores(ctx, http.StatusOK, notice(d.Chore), pages.ChoreUndo{ChoreID: id, LogID: logID}, nil)
+	h.renderChores(
+		ctx,
+		http.StatusOK,
+		notice(d.Chore),
+		pages.ChoreUndo{ChoreID: id, LogID: logID},
+		nil,
+	)
 }
 
 // choreNextNotice is "Done. Next: Jaan, 21.11.", without anyone's turn only the date
@@ -271,51 +330,83 @@ func choreNextNotice(ctx *gin.Context, withWho, nobody locales.LK, c services.Ch
 	return utils.T(c2, withWho, c.AssigneeName, date)
 }
 
-// DoneChore marks the turn done, for the posted day "for" of a weekdays chore, the default one without
+// DoneChore marks the turn done, for the posted day "for" of a weekdays chore,
+// the default one without
 func (h *DefaultHandler) DoneChore(ctx *gin.Context) {
 	// a missing or bad day is the zero time, the service picks the default or refuses it
 	doneFor, _ := time.Parse(time.DateOnly, ctx.PostForm("for"))
 	var extra bool
-	h.choreTurnAction(ctx, func(actor services.Membership, id pgtype.UUID, turn services.ChoreTurn) (logID pgtype.UUID, err error) {
-		logID, extra, err = h.service.DoneChore(ctx, actor, id, turn, doneFor)
-		return logID, err
-	}, func(c services.Chore) string {
-		if extra {
-			return choreNextNotice(ctx, locales.LK_ChoresNoticeDoneExtra, locales.LK_ChoresNoticeDoneExtraNobody, c)
-		}
-		return choreNextNotice(ctx, locales.LK_ChoresNoticeDone, locales.LK_ChoresNoticeDoneNobody, c)
-	})
+	h.choreTurnAction(
+		ctx,
+		func(actor services.Membership, id pgtype.UUID, turn services.ChoreTurn) (logID pgtype.UUID, err error) {
+			logID, extra, err = h.service.DoneChore(ctx, actor, id, turn, doneFor)
+			return logID, err
+		},
+		func(c services.Chore) string {
+			if extra {
+				return choreNextNotice(
+					ctx,
+					locales.LK_ChoresNoticeDoneExtra,
+					locales.LK_ChoresNoticeDoneExtraNobody,
+					c,
+				)
+			}
+			return choreNextNotice(
+				ctx,
+				locales.LK_ChoresNoticeDone,
+				locales.LK_ChoresNoticeDoneNobody,
+				c,
+			)
+		},
+	)
 }
 
 // SkipChore drops the turn's due date
 func (h *DefaultHandler) SkipChore(ctx *gin.Context) {
-	h.choreTurnAction(ctx, func(actor services.Membership, id pgtype.UUID, turn services.ChoreTurn) (pgtype.UUID, error) {
-		return h.service.SkipChore(ctx, actor, id, turn)
-	}, func(c services.Chore) string {
-		return choreNextNotice(ctx, locales.LK_ChoresNoticeSkipped, locales.LK_ChoresNoticeSkippedNobody, c)
-	})
+	h.choreTurnAction(
+		ctx,
+		func(actor services.Membership, id pgtype.UUID, turn services.ChoreTurn) (pgtype.UUID, error) {
+			return h.service.SkipChore(ctx, actor, id, turn)
+		},
+		func(c services.Chore) string {
+			return choreNextNotice(
+				ctx,
+				locales.LK_ChoresNoticeSkipped,
+				locales.LK_ChoresNoticeSkippedNobody,
+				c,
+			)
+		},
+	)
 }
 
 // PassChore hands the turn on to the next in the rota
 func (h *DefaultHandler) PassChore(ctx *gin.Context) {
-	h.choreTurnAction(ctx, func(actor services.Membership, id pgtype.UUID, turn services.ChoreTurn) (pgtype.UUID, error) {
-		return h.service.PassChore(ctx, actor, id, turn)
-	}, func(c services.Chore) string {
-		return utils.T(ctx.Request.Context(), locales.LK_ChoresNoticePassed, c.AssigneeName)
-	})
+	h.choreTurnAction(
+		ctx,
+		func(actor services.Membership, id pgtype.UUID, turn services.ChoreTurn) (pgtype.UUID, error) {
+			return h.service.PassChore(ctx, actor, id, turn)
+		},
+		func(c services.Chore) string {
+			return utils.T(ctx.Request.Context(), locales.LK_ChoresNoticePassed, c.AssigneeName)
+		},
+	)
 }
 
 // TakeChore makes the turn the viewer's
 func (h *DefaultHandler) TakeChore(ctx *gin.Context) {
-	h.choreTurnAction(ctx, func(actor services.Membership, id pgtype.UUID, turn services.ChoreTurn) (pgtype.UUID, error) {
-		return h.service.TakeChore(ctx, actor, id, turn)
-	}, func(services.Chore) string {
-		return utils.T(ctx.Request.Context(), locales.LK_ChoresNoticeTaken)
-	})
+	h.choreTurnAction(
+		ctx,
+		func(actor services.Membership, id pgtype.UUID, turn services.ChoreTurn) (pgtype.UUID, error) {
+			return h.service.TakeChore(ctx, actor, id, turn)
+		},
+		func(services.Chore) string {
+			return utils.T(ctx.Request.Context(), locales.LK_ChoresNoticeTaken)
+		},
+	)
 }
 
-// UndoChore takes back the posted "log" entry of the chore and shows the chore's page when "page" is
-// "chore", else the list
+// UndoChore takes back the posted "log" entry of the chore and shows
+// the chore's page when "page" is "chore", else the list
 func (h *DefaultHandler) UndoChore(ctx *gin.Context) {
 	id, ok := choreFromContext(ctx)
 	if !ok {
@@ -369,7 +460,14 @@ func (h *DefaultHandler) AssignChore(ctx *gin.Context) {
 		pageError(ctx, err)
 		return
 	}
-	h.renderChore(ctx, http.StatusOK, id, utils.T(ctx.Request.Context(), locales.LK_ChoresNoticeAssigned, d.Chore.AssigneeName), nil, false)
+	h.renderChore(
+		ctx,
+		http.StatusOK,
+		id,
+		utils.T(ctx.Request.Context(), locales.LK_ChoresNoticeAssigned, d.Chore.AssigneeName),
+		nil,
+		false,
+	)
 }
 
 // MoveChoreMember moves :userID one place up or down, the posted "dir", and shows the rota again
@@ -384,7 +482,13 @@ func (h *DefaultHandler) MoveChoreMember(ctx *gin.Context) {
 		RenderTemplStatus(ctx, http.StatusNotFound, pages.NotFound())
 		return
 	}
-	err = h.service.MoveChoreMember(ctx, membershipFromContext(ctx), id, userID, ctx.PostForm("dir") == "up")
+	err = h.service.MoveChoreMember(
+		ctx,
+		membershipFromContext(ctx),
+		id,
+		userID,
+		ctx.PostForm("dir") == "up",
+	)
 	if err != nil && !errors.Is(err, g.ErrorInvalidInput) {
 		pageError(ctx, err)
 		return

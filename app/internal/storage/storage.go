@@ -5,8 +5,9 @@ import (
 	"context"
 	"errors"
 	"io"
-	g "roommates/internal/config"
 	"time"
+
+	g "roommates/internal/config"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
@@ -29,14 +30,17 @@ type S3Store struct {
 	bucket string
 }
 
-// New returns an [S3Store] from env, see [g.EVK_S3Endpoint], and creates the bucket if it is missing
+// New returns an [S3Store] from env, see [g.EVK_S3Endpoint],
+// and creates the bucket if it is missing
 //
 // panics if the env is missing or the store cannot be reached
 func New(ctx context.Context) *S3Store {
 	accessKey, secretKey := g.EVK_AppS3AccessKey.Get(""), g.EVK_AppS3SecretKey.Get("")
 	if accessKey == "" || secretKey == "" {
-		panic("object storage: set " + g.EVK_AppS3AccessKey.String() + " and " + g.EVK_AppS3SecretKey.String() +
-			" in .env, create them with: sh deploy/rustfs/app-key.sh")
+		panic(
+			"object storage: set " + g.EVK_AppS3AccessKey.String() + " and " + g.EVK_AppS3SecretKey.String() +
+				" in .env, create them with: sh deploy/rustfs/app-key.sh",
+		)
 	}
 	//exhaustruct:ignore
 	client := s3.New(s3.Options{
@@ -69,7 +73,13 @@ func (s *S3Store) ensureBucket(ctx context.Context) error {
 	return err
 }
 
-func (s *S3Store) Put(ctx context.Context, key string, body io.ReadSeeker, size int64, mime string) error {
+func (s *S3Store) Put(
+	ctx context.Context,
+	key string,
+	body io.ReadSeeker,
+	size int64,
+	mime string,
+) error {
 	//exhaustruct:ignore
 	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{
 		Bucket:        &s.bucket,

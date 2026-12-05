@@ -85,9 +85,7 @@ func discoverLanguages(root string) ([]string, error) {
 			continue
 		}
 
-		files, err := filepath.Glob(
-			filepath.Join(root, lang, "*.yaml"),
-		)
+		files, err := filepath.Glob(filepath.Join(root, lang, "*.yaml"))
 		if err != nil {
 			return nil, err
 		}

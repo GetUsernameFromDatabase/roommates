@@ -29,14 +29,26 @@ func TestCheckPublicEnv(t *testing.T) {
 	}{
 		// docker compose on a dev machine
 		{"", "https://127.0.0.1:8000", "mailpit", "Roommates <noreply@localhost>", true},
-		{"cloudflare", "https://flat.example.com", "smtp.resend.com", "Roommates <noreply@example.com>", true},
+		{
+			"cloudflare",
+			"https://flat.example.com",
+			"smtp.resend.com",
+			"Roommates <noreply@example.com>",
+			true,
+		},
 		{"cloudflare", "https://127.0.0.1:8000", "smtp.resend.com", "noreply@example.com", false},
 		{"cloudflare", "https://localhost", "smtp.resend.com", "noreply@example.com", false},
 		{"cloudflare", "https://[::1]:8000", "smtp.resend.com", "noreply@example.com", false},
 		{"cloudflare", "http://flat.example.com", "smtp.resend.com", "noreply@example.com", false},
 		{"cloudflare", "", "smtp.resend.com", "noreply@example.com", false},
 		{"cloudflare", "https://flat.example.com", "mailpit", "noreply@example.com", false},
-		{"cloudflare", "https://flat.example.com", "smtp.resend.com", "Roommates <noreply@localhost>", false},
+		{
+			"cloudflare",
+			"https://flat.example.com",
+			"smtp.resend.com",
+			"Roommates <noreply@localhost>",
+			false,
+		},
 		{"cloudflare", "https://flat.example.com", "smtp.resend.com", "", false},
 	}
 	for _, tt := range tests {

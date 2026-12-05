@@ -45,11 +45,33 @@ func TestCSVAmountAndText(t *testing.T) {
 }
 
 func exportFixture() ([]dbqueries.ListExportExpensesRow, []dbqueries.ListExportSharesRow) {
-	day := pgtype.Date{Time: time.Date(2026, 11, 19, 0, 0, 0, 0, time.UTC), InfinityModifier: pgtype.Finite, Valid: true}
+	day := pgtype.Date{
+		Time:             time.Date(2026, 11, 19, 0, 0, 0, 0, time.UTC),
+		InfinityModifier: pgtype.Finite,
+		Valid:            true,
+	}
 	e1, e2 := uid(101), uid(102)
 	expenses := []dbqueries.ListExportExpensesRow{
-		{ID: e1, Category: "groceries", Title: "=HYPERLINK(1)", AmountCents: 1250, Currency: "EUR", IncurredOn: day, PayerID: uid(1), PayerName: "Ann"},
-		{ID: e2, Category: "rent", Title: "Rent", AmountCents: 10000, Currency: "EUR", IncurredOn: day, PayerID: uid(2), PayerName: "Bob"},
+		{
+			ID:          e1,
+			Category:    "groceries",
+			Title:       "=HYPERLINK(1)",
+			AmountCents: 1250,
+			Currency:    "EUR",
+			IncurredOn:  day,
+			PayerID:     uid(1),
+			PayerName:   "Ann",
+		},
+		{
+			ID:          e2,
+			Category:    "rent",
+			Title:       "Rent",
+			AmountCents: 10000,
+			Currency:    "EUR",
+			IncurredOn:  day,
+			PayerID:     uid(2),
+			PayerName:   "Bob",
+		},
 	}
 	shares := []dbqueries.ListExportSharesRow{
 		{ExpenseID: e1, UserID: uid(1), Username: "Ann", AmountCents: 650, Paid: true},
@@ -70,7 +92,10 @@ func TestExpenseRows(t *testing.T) {
 	if wide[0][6] != "Ann" || wide[0][7] != "Bob" {
 		t.Errorf("member columns %v", wide[0][6:])
 	}
-	if got := wide[1][0] + "|" + wide[1][1] + "|" + strings.Join(wide[1][4:], "|"); got != "2026-11-19|'=HYPERLINK(1)|12,50|EUR|6,50|6,00" {
+	if got := wide[1][0] + "|" + wide[1][1] + "|" + strings.Join(
+		wide[1][4:],
+		"|",
+	); got != "2026-11-19|'=HYPERLINK(1)|12,50|EUR|6,50|6,00" {
 		t.Errorf("wide row 1 = %q", got)
 	}
 	if wide[2][6] != "" || wide[2][7] != "100,00" {
@@ -109,8 +134,20 @@ func TestBalanceRows(t *testing.T) {
 	ann, bob, cy := uid(1), uid(2), uid(3)
 	// bob owes ann 5.00 and 3.00, ann owes cy 2.00
 	debt := func(from pgtype.UUID, fromName string, to pgtype.UUID, toName string, cents int64) dbqueries.ListDebtItemsRow {
-		return dbqueries.ListDebtItemsRow{FromUser: from, FromName: fromName, ToUser: to, ToName: toName, ExpenseID: pgtype.UUID{}, Title: "", OnDate: pgtype.Date{}, AmountCents: cents,
-			Method: nil, Note: "", FromEdit: false, EditExpenseID: pgtype.UUID{}}
+		return dbqueries.ListDebtItemsRow{
+			FromUser:      from,
+			FromName:      fromName,
+			ToUser:        to,
+			ToName:        toName,
+			ExpenseID:     pgtype.UUID{},
+			Title:         "",
+			OnDate:        pgtype.Date{},
+			AmountCents:   cents,
+			Method:        nil,
+			Note:          "",
+			FromEdit:      false,
+			EditExpenseID: pgtype.UUID{},
+		}
 	}
 	items := []dbqueries.ListDebtItemsRow{
 		debt(bob, "Bob", ann, "Ann", 500),
@@ -118,11 +155,29 @@ func TestBalanceRows(t *testing.T) {
 		debt(ann, "Ann", cy, "Cy", 200),
 	}
 	person := func(id pgtype.UUID, name string) dbqueries.ListActiveMembersRow {
-		return dbqueries.ListActiveMembersRow{UserID: id, Username: name, AvatarKey: nil, Role: g.RoleMember, JoinedAt: pgtype.Timestamptz{}}
+		return dbqueries.ListActiveMembersRow{
+			UserID:    id,
+			Username:  name,
+			AvatarKey: nil,
+			Role:      g.RoleMember,
+			JoinedAt:  pgtype.Timestamptz{},
+		}
 	}
-	members := []dbqueries.ListActiveMembersRow{person(ann, "Ann"), person(bob, "Bob"), person(cy, "Cy")}
+	members := []dbqueries.ListActiveMembersRow{
+		person(ann, "Ann"),
+		person(bob, "Bob"),
+		person(cy, "Cy"),
+	}
 
-	owner := Membership{HouseholdID: uid(9), UserID: ann, Role: g.RoleOwner, Currency: "EUR", UnreadMessages: 0, PendingSettlements: 0, DeletedAt: pgtype.Timestamptz{}}
+	owner := Membership{
+		HouseholdID:        uid(9),
+		UserID:             ann,
+		Role:               g.RoleOwner,
+		Currency:           "EUR",
+		UnreadMessages:     0,
+		PendingSettlements: 0,
+		DeletedAt:          pgtype.Timestamptz{},
+	}
 	rows := balanceRows(ctx, owner, items, members)
 	want := [][2]string{{"Ann", "6.00"}, {"Bob", "-8.00"}, {"Cy", "2.00"}}
 	if len(rows) != 4 {
@@ -135,9 +190,18 @@ func TestBalanceRows(t *testing.T) {
 	}
 
 	// the member only sees their own pairs: bob owes ann, ann owes cy
-	member := Membership{HouseholdID: uid(9), UserID: ann, Role: g.RoleMember, Currency: "EUR", UnreadMessages: 0, PendingSettlements: 0, DeletedAt: pgtype.Timestamptz{}}
+	member := Membership{
+		HouseholdID:        uid(9),
+		UserID:             ann,
+		Role:               g.RoleMember,
+		Currency:           "EUR",
+		UnreadMessages:     0,
+		PendingSettlements: 0,
+		DeletedAt:          pgtype.Timestamptz{},
+	}
 	rows = balanceRows(ctx, member, items, nil)
-	if len(rows) != 3 || rows[1][0] != "Bob" || rows[1][1] != "8.00" || rows[2][0] != "Cy" || rows[2][1] != "-2.00" {
+	if len(rows) != 3 || rows[1][0] != "Bob" || rows[1][1] != "8.00" || rows[2][0] != "Cy" ||
+		rows[2][1] != "-2.00" {
 		t.Errorf("member rows %v", rows)
 	}
 }
@@ -147,14 +211,27 @@ func TestExportScope(t *testing.T) {
 	ctx := localeCtx(t, "en")
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
 	in := func(title string, members ...pgtype.UUID) ExpenseInput {
-		return ExpenseInput{Title: title, Amount: "10", Category: "other", IncurredOn: "2026-11-19",
-			Custom: false, Members: members, Shares: nil, ListID: pgtype.UUID{}, ItemID: pgtype.UUID{}}
+		return ExpenseInput{
+			Title:      title,
+			Amount:     "10",
+			Category:   "other",
+			IncurredOn: "2026-11-19",
+			Custom:     false,
+			Members:    members,
+			Shares:     nil,
+			ListID:     pgtype.UUID{},
+			ItemID:     pgtype.UUID{},
+		}
 	}
 	// the owner pays alone, and for both
 	if _, err := s.CreateExpense(ctx, ownerM, in("Solo", ownerM.UserID)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CreateExpense(ctx, ownerM, in("Shared", ownerM.UserID, memberM.UserID)); err != nil {
+	if _, err := s.CreateExpense(
+		ctx,
+		ownerM,
+		in("Shared", ownerM.UserID, memberM.UserID),
+	); err != nil {
 		t.Fatal(err)
 	}
 	count := func(m Membership, format string) int {

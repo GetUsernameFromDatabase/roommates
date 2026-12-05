@@ -2,8 +2,55 @@ version: '2'
 
 linters:
   enable:
+    - bodyclose
+    - errorlint
     - exhaustruct_v5
+    - goconst
+    - gosec
+    - misspell
     - modernize
+    - noctx
+    - rowserrcheck
+    - sqlclosecheck
+    - unconvert
+    - unparam
   settings:
     exhaustruct_v5:
       allow-empty: true
+    goconst:
+      ignore-string-values:
+        - '^hx-'
+        - '^aria-'
+        - '^(true|false)$'
+        - '^(outer|inner)HTML$'
+  exclusions:
+    rules:
+      - path: '_test\.go'
+        linters:
+          - goconst
+          - gosec
+          - noctx
+      - path: 'tools/'
+        linters:
+          - gosec
+      - path: 'web/components/[^/]+/'
+        linters:
+          - gosec
+
+formatters:
+  exclusions:
+    paths:
+      - 'web/components/[^/]+/'
+  enable:
+    - gofmt
+    - goimports
+    - golines
+  settings:
+    gofmt:
+      simplify: true
+    goimports:
+      local-prefixes:
+        - roommates
+    golines:
+      max-len: 100
+      shorten-comments: true

@@ -5,14 +5,15 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"errors"
+	"sync"
+	"time"
+
 	g "roommates/internal/config"
 	"roommates/internal/db/dbqueries"
 	"roommates/internal/locales"
 	"roommates/internal/mailer"
 	"roommates/internal/routes"
 	"roommates/internal/utils"
-	"sync"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -43,7 +44,14 @@ func timestamptz(t time.Time) pgtype.Timestamptz {
 
 // newEmailToken stores the hash of a new token and returns the token,
 // newEmail is only for [tokenKindEmailChange] (the table CHECKs it)
-func newEmailToken(ctx context.Context, q *dbqueries.Queries, userID pgtype.UUID, kind string, validFor time.Duration, newEmail *string) (string, error) {
+func newEmailToken(
+	ctx context.Context,
+	q *dbqueries.Queries,
+	userID pgtype.UUID,
+	kind string,
+	validFor time.Duration,
+	newEmail *string,
+) (string, error) {
 	token := rand.Text()
 	return token, q.InsertEmailToken(ctx, dbqueries.InsertEmailTokenParams{
 		TokenHash: hashToken(token),
@@ -77,7 +85,11 @@ var ErrorTooManyInvites = errors.New("too many invite emails")
 
 // inviteEmails caps invite emails per account, the per-IP limit alone is dodged by changing IP
 var inviteEmails = userLimit{
-	mu: sync.Mutex{}, limit: g.InviteEmailLimit, window: g.InviteEmailWindow, windowEnd: time.Time{}, counts: map[pgtype.UUID]int{},
+	mu:        sync.Mutex{},
+	limit:     g.InviteEmailLimit,
+	window:    g.InviteEmailWindow,
+	windowEnd: time.Time{},
+	counts:    map[pgtype.UUID]int{},
 }
 
 // userLimit allows each user at most limit calls per window
@@ -113,7 +125,10 @@ func (l *userLimit) add(id pgtype.UUID) {
 
 // -----------------------------------------------------------------------------
 
-func (s *DefaultService) GetUser(ctx context.Context, userID pgtype.UUID) (dbqueries.GetUserRow, error) {
+func (s *DefaultService) GetUser(
+	ctx context.Context,
+	userID pgtype.UUID,
+) (dbqueries.GetUserRow, error) {
 	return s.db.GetUser(ctx, userID)
 }
 
@@ -237,7 +252,11 @@ func (s *DefaultService) ResetPassword(ctx context.Context, token, password stri
 // -----------------------------------------------------------------------------
 
 // SendInviteEmail creates an invite and sends it to email, see [DefaultService.CreateInvite]
-func (s *DefaultService) SendInviteEmail(ctx context.Context, actor Membership, email string) error {
+func (s *DefaultService) SendInviteEmail(
+	ctx context.Context,
+	actor Membership,
+	email string,
+) error {
 	if !inviteEmails.allow(actor.UserID) {
 		return ErrorTooManyInvites
 	}
@@ -257,7 +276,14 @@ func (s *DefaultService) SendInviteEmail(ctx context.Context, actor Membership, 
 	s.sendAsync(mailer.Message{
 		To:      NormalizeEmail(email),
 		Subject: utils.T(ctx, locales.LK_MailInviteSubject, inviter.Username, household.Name),
-		Body:    utils.T(ctx, locales.LK_MailInviteBody, inviter.Username, household.Name, link, code),
+		Body: utils.T(
+			ctx,
+			locales.LK_MailInviteBody,
+			inviter.Username,
+			household.Name,
+			link,
+			code,
+		),
 	})
 	inviteEmails.add(actor.UserID)
 	return nil

@@ -86,7 +86,13 @@ func TestThumbnail(t *testing.T) {
 	old := maxPixels
 	maxPixels = 100
 	defer func() { maxPixels = old }()
-	if _, err := Thumbnail(bytes.NewReader(encodePNG(t, testImage(20, 20))), 256); !errors.Is(err, ErrTooLarge) {
+	if _, err := Thumbnail(
+		bytes.NewReader(encodePNG(t, testImage(20, 20))),
+		256,
+	); !errors.Is(
+		err,
+		ErrTooLarge,
+	) {
 		t.Errorf("too many pixels: %v", err)
 	}
 }

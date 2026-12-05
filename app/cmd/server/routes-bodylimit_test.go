@@ -36,7 +36,13 @@ func TestLimitBody(t *testing.T) {
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, req)
 		if w.Code != tc.status {
-			t.Errorf("%d bytes, length %d: status %d, want %d", len(tc.body), tc.length, w.Code, tc.status)
+			t.Errorf(
+				"%d bytes, length %d: status %d, want %d",
+				len(tc.body),
+				tc.length,
+				w.Code,
+				tc.status,
+			)
 		}
 	}
 }

@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"net/http"
+
 	g "roommates/internal/config"
 	"roommates/internal/locales"
 	"roommates/internal/models"
@@ -15,7 +16,14 @@ import (
 )
 
 // notice renders [pages.Notice] with translated texts
-func notice(ctx *gin.Context, status int, title, description locales.LK, href string, linkText locales.LK, args ...any) {
+func notice(
+	ctx *gin.Context,
+	status int,
+	title, description locales.LK,
+	href string,
+	linkText locales.LK,
+	args ...any,
+) {
 	c := ctx.Request.Context()
 	RenderTemplStatus(ctx, status, pages.Notice(
 		utils.T(c, title), utils.T(c, description, args...),
@@ -60,8 +68,15 @@ func (h *DefaultHandler) ResendVerificationEmail(ctx *gin.Context) {
 		RenderTempl(ctx, pages.VerifyEmailResent(user.Email))
 		return
 	}
-	notice(ctx, http.StatusOK, locales.LK_VerifyEmailResentTitle,
-		locales.LK_VerifyEmailResentDescription, routes.Home, locales.LK_VerifyEmailContinue, user.Email)
+	notice(
+		ctx,
+		http.StatusOK,
+		locales.LK_VerifyEmailResentTitle,
+		locales.LK_VerifyEmailResentDescription,
+		routes.Home,
+		locales.LK_VerifyEmailContinue,
+		user.Email,
+	)
 }
 
 // PageForgotPassword sends a reset link, the answer is the same whether the account exists or not
@@ -82,15 +97,28 @@ func (h *DefaultHandler) PageForgotPassword(ctx *gin.Context) {
 		InternalError(ctx, err)
 		return
 	}
-	notice(ctx, http.StatusOK, locales.LK_ForgotPasswordPageSentTitle,
-		locales.LK_ForgotPasswordPageSentDescription, routes.Login, locales.LK_LoginPageSignIn, model.Email)
+	notice(
+		ctx,
+		http.StatusOK,
+		locales.LK_ForgotPasswordPageSentTitle,
+		locales.LK_ForgotPasswordPageSentDescription,
+		routes.Login,
+		locales.LK_LoginPageSignIn,
+		model.Email,
+	)
 }
 
 // PageResetPassword asks for a new password for the ?token= link
 func (h *DefaultHandler) PageResetPassword(ctx *gin.Context) {
 	invalid := func() {
-		notice(ctx, http.StatusNotFound, locales.LK_CommonLinkInvalid,
-			locales.LK_ResetPasswordPageInvalidDescription, routes.ForgotPassword, locales.LK_ResetPasswordPageNewLink)
+		notice(
+			ctx,
+			http.StatusNotFound,
+			locales.LK_CommonLinkInvalid,
+			locales.LK_ResetPasswordPageInvalidDescription,
+			routes.ForgotPassword,
+			locales.LK_ResetPasswordPageNewLink,
+		)
 	}
 
 	if ctx.Request.Method != http.MethodPost {

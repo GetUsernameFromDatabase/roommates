@@ -12,7 +12,6 @@ import g "roommates/internal/config"
 import "roommates/internal/locales"
 import "roommates/internal/routes"
 import "roommates/internal/utils"
-import "github.com/invopop/ctxi18n/i18n"
 import "github.com/jackc/pgx/v5/pgtype"
 
 // ShoppingList shows the items of one list, errorMessage is the outcome of the last action
@@ -270,7 +269,7 @@ templ shoppingItemName(actor services.Membership, l services.ShoppingList, it db
 	<a
 		id={ "item-name-" + itemID }
 		href={ routes.URL(routes.ShoppingItem, actor.HouseholdID, l.List.ID, itemID) }
-		class={ utils.CN("item-strike text-lg wrap-break-word underline-offset-4 hover:underline pointer-coarse:inline-block pointer-coarse:py-2",utils.IfElse(it.CheckedAt.Valid, "is-struck", "")) }
+		class={ utils.CN("item-strike text-lg wrap-break-word underline-offset-4 hover:underline pointer-coarse:inline-block pointer-coarse:py-2", utils.IfElse(it.CheckedAt.Valid, "is-struck", "")) }
 	>
 		{ it.Text }
 	</a>
@@ -280,7 +279,7 @@ templ shoppingItemName(actor services.Membership, l services.ShoppingList, it db
 	if it.FileCount > 0 {
 		<span class="text-sm text-muted-foreground">
 			<span aria-hidden="true">📎 { it.FileCount }</span>
-			<span class="sr-only">{ utils.N(ctx, locales.LK_FilesCount, int(it.FileCount),i18n.M{"count": it.FileCount}) }</span>
+			<span class="sr-only">{ utils.N(ctx, locales.LK_FilesCount, int(it.FileCount)) }</span>
 		</span>
 	}
 	if it.Description != "" {

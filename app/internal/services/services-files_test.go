@@ -7,13 +7,14 @@ import (
 	"image"
 	"image/png"
 	"io"
-	g "roommates/internal/config"
-	"roommates/internal/db/dbqueries"
-	"roommates/internal/utils"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+
+	g "roommates/internal/config"
+	"roommates/internal/db/dbqueries"
+	"roommates/internal/utils"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -29,7 +30,13 @@ func newFakeStore() *fakeStore {
 	return &fakeStore{mu: sync.Mutex{}, objects: map[string][]byte{}, failKey: ""}
 }
 
-func (f *fakeStore) Put(_ context.Context, key string, body io.ReadSeeker, _ int64, _ string) error {
+func (f *fakeStore) Put(
+	_ context.Context,
+	key string,
+	body io.ReadSeeker,
+	_ int64,
+	_ string,
+) error {
 	b, err := io.ReadAll(body)
 	if err != nil {
 		return err
@@ -134,17 +141,62 @@ func TestFileRefs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return listID, FileTarget{NoteID: pgtype.UUID{}, ListID: listID, ShoppingItemID: list.Items[0].ID, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}}
+		return listID, FileTarget{
+			NoteID:         pgtype.UUID{},
+			ListID:         listID,
+			ShoppingItemID: list.Items[0].ID,
+			ExpenseID:      pgtype.UUID{},
+			MessageID:      pgtype.UUID{},
+			EventID:        pgtype.UUID{},
+		}
 	}
 	listID, item := newItem("Cheese")
 	own := upload(memberM, item, "own.txt")
-	loose := upload(ownerM, FileTarget{NoteID: pgtype.UUID{}, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}}, "loose.txt")
-	foreign := upload(strangerM, FileTarget{NoteID: pgtype.UUID{}, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}}, "foreign.txt")
-	private, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Secret", BodyMD: "", Private: true}, nil)
+	loose := upload(
+		ownerM,
+		FileTarget{
+			NoteID:         pgtype.UUID{},
+			ListID:         pgtype.UUID{},
+			ShoppingItemID: pgtype.UUID{},
+			ExpenseID:      pgtype.UUID{},
+			MessageID:      pgtype.UUID{},
+			EventID:        pgtype.UUID{},
+		},
+		"loose.txt",
+	)
+	foreign := upload(
+		strangerM,
+		FileTarget{
+			NoteID:         pgtype.UUID{},
+			ListID:         pgtype.UUID{},
+			ShoppingItemID: pgtype.UUID{},
+			ExpenseID:      pgtype.UUID{},
+			MessageID:      pgtype.UUID{},
+			EventID:        pgtype.UUID{},
+		},
+		"foreign.txt",
+	)
+	private, err := s.CreateNote(
+		ctx,
+		ownerM,
+		NoteInput{Title: "Secret", BodyMD: "", Private: true},
+		nil,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	secret := upload(ownerM, FileTarget{NoteID: private, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}}, "secret.txt")
+	secret := upload(
+		ownerM,
+		FileTarget{
+			NoteID:         private,
+			ListID:         pgtype.UUID{},
+			ShoppingItemID: pgtype.UUID{},
+			ExpenseID:      pgtype.UUID{},
+			MessageID:      pgtype.UUID{},
+			EventID:        pgtype.UUID{},
+		},
+		"secret.txt",
+	)
 
 	attachedIDs := func(actor Membership) []pgtype.UUID {
 		t.Helper()
@@ -209,7 +261,14 @@ func TestFileRefs(t *testing.T) {
 
 	wantErr(t, "stranger attaches", s.AttachFile(ctx, strangerM, item, foreign), g.ErrorNotFound)
 	wantErr(t, "stranger detaches", s.DetachFile(ctx, strangerM, item, loose), g.ErrorNotFound)
-	none := FileTarget{NoteID: pgtype.UUID{}, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}}
+	none := FileTarget{
+		NoteID:         pgtype.UUID{},
+		ListID:         pgtype.UUID{},
+		ShoppingItemID: pgtype.UUID{},
+		ExpenseID:      pgtype.UUID{},
+		MessageID:      pgtype.UUID{},
+		EventID:        pgtype.UUID{},
+	}
 	wantErr(t, "attach to nothing", s.AttachFile(ctx, ownerM, none, loose), g.ErrorInvalidInput)
 
 	// a kept file stays when its last reference goes, back among the unattached files
@@ -226,7 +285,8 @@ func TestFileRefs(t *testing.T) {
 
 	// any member can take off the last reference, which deletes the file and queues its object
 	var key string
-	if err := s.pool.QueryRow(ctx, "SELECT object_key FROM files WHERE id = $1", own).Scan(&key); err != nil {
+	if err := s.pool.QueryRow(ctx, "SELECT object_key FROM files WHERE id = $1", own).
+		Scan(&key); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DetachFile(ctx, ownerM, item, own); err != nil {
@@ -234,16 +294,34 @@ func TestFileRefs(t *testing.T) {
 	}
 	gone("file without references", own)
 	var queued int
-	if err := s.pool.QueryRow(ctx, "SELECT count(*) FROM file_purges WHERE object_key = $1", key).Scan(&queued); err != nil || queued != 1 {
+	if err := s.pool.QueryRow(ctx, "SELECT count(*) FROM file_purges WHERE object_key = $1", key).
+		Scan(&queued); err != nil ||
+		queued != 1 {
 		t.Fatalf("queued %d, %v", queued, err)
 	}
 
 	// a file stays while something else refers to it, even where it was uploaded is gone
-	ours, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Ours", BodyMD: "", Private: false}, nil)
+	ours, err := s.CreateNote(
+		ctx,
+		ownerM,
+		NoteInput{Title: "Ours", BodyMD: "", Private: false},
+		nil,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	onNote := upload(memberM, FileTarget{NoteID: ours, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}}, "note.txt")
+	onNote := upload(
+		memberM,
+		FileTarget{
+			NoteID:         ours,
+			ListID:         pgtype.UUID{},
+			ShoppingItemID: pgtype.UUID{},
+			ExpenseID:      pgtype.UUID{},
+			MessageID:      pgtype.UUID{},
+			EventID:        pgtype.UUID{},
+		},
+		"note.txt",
+	)
 	if err := s.AttachFile(ctx, ownerM, item, onNote); err != nil {
 		t.Fatal(err)
 	}
@@ -273,7 +351,12 @@ func TestFileRefs(t *testing.T) {
 	// a file can be taken off its last place and stay, a stranger changes nothing
 	_, soap := newItem("Soap")
 	onSoap := upload(memberM, soap, "soap.txt")
-	wantErr(t, "stranger keeps and detaches", s.KeepAndDetachFile(ctx, strangerM, soap, onSoap), g.ErrorNotFound)
+	wantErr(
+		t,
+		"stranger keeps and detaches",
+		s.KeepAndDetachFile(ctx, strangerM, soap, onSoap),
+		g.ErrorNotFound,
+	)
 	if f, err := s.GetFile(ctx, ownerM, onSoap); err != nil || f.Kept {
 		t.Fatalf("after the stranger %+v, %v", f, err)
 	}
@@ -293,7 +376,14 @@ func TestFileRefs(t *testing.T) {
 	gone("file of the deleted item", onOther)
 
 	// deleting a message that refers to a kept file of another member leaves it
-	if err := s.PostMessage(ctx, ownerM, "", pgtype.UUID{}, nil, []pgtype.UUID{onNote}); err != nil {
+	if err := s.PostMessage(
+		ctx,
+		ownerM,
+		"",
+		pgtype.UUID{},
+		nil,
+		[]pgtype.UUID{onNote},
+	); err != nil {
 		t.Fatal(err)
 	}
 	c, err := s.ListChat(ctx, ownerM, Cursor{})
@@ -366,8 +456,22 @@ func TestFileRefs(t *testing.T) {
 	}
 
 	// a message tells a file that goes with it from a kept one
-	sent := FileTarget{NoteID: pgtype.UUID{}, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}}
-	if err := s.PostMessage(ctx, ownerM, "", pgtype.UUID{}, nil, []pgtype.UUID{keptOnList}); err != nil {
+	sent := FileTarget{
+		NoteID:         pgtype.UUID{},
+		ListID:         pgtype.UUID{},
+		ShoppingItemID: pgtype.UUID{},
+		ExpenseID:      pgtype.UUID{},
+		MessageID:      pgtype.UUID{},
+		EventID:        pgtype.UUID{},
+	}
+	if err := s.PostMessage(
+		ctx,
+		ownerM,
+		"",
+		pgtype.UUID{},
+		nil,
+		[]pgtype.UUID{keptOnList},
+	); err != nil {
 		t.Fatal(err)
 	}
 	c, err = s.ListChat(ctx, ownerM, Cursor{})
@@ -380,11 +484,22 @@ func TestFileRefs(t *testing.T) {
 		t.Fatal(err)
 	}
 	if c.Messages[0].LastFiles != 1 || len(c.Messages[0].Files) != 2 {
-		t.Errorf("message would delete %d of its %d files, want 1 of 2", c.Messages[0].LastFiles, len(c.Messages[0].Files))
+		t.Errorf(
+			"message would delete %d of its %d files, want 1 of 2",
+			c.Messages[0].LastFiles,
+			len(c.Messages[0].Files),
+		)
 	}
 
 	// attaching to a private note does not take a file away from its uploader
-	onPrivate := FileTarget{NoteID: private, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}}
+	onPrivate := FileTarget{
+		NoteID:         private,
+		ListID:         pgtype.UUID{},
+		ShoppingItemID: pgtype.UUID{},
+		ExpenseID:      pgtype.UUID{},
+		MessageID:      pgtype.UUID{},
+		EventID:        pgtype.UUID{},
+	}
 	mine := upload(memberM, third, "mine.txt")
 	if err := s.AttachFile(ctx, ownerM, onPrivate, mine); err != nil {
 		t.Fatal(err)
@@ -400,10 +515,23 @@ func TestFileRefs(t *testing.T) {
 	if f, err := s.GetFile(ctx, ownerM, secret); err != nil || f.Shared {
 		t.Fatalf("file of a private note %+v, %v", f, err)
 	}
-	if f, err := s.GetFile(ctx, ownerM, upload(memberM, third, "open.txt")); err != nil || !f.Shared {
+	if f, err := s.GetFile(
+		ctx,
+		ownerM,
+		upload(memberM, third, "open.txt"),
+	); err != nil ||
+		!f.Shared {
 		t.Fatalf("file of a shopping item %+v, %v", f, err)
 	}
-	if rows, err := s.AttachedFiles(ctx, ownerM, onPrivate); err != nil || !slices.ContainsFunc(rows, func(r AttachedFile) bool { return r.ID == secret && !r.Shared }) {
+	if rows, err := s.AttachedFiles(
+		ctx,
+		ownerM,
+		onPrivate,
+	); err != nil ||
+		!slices.ContainsFunc(
+			rows,
+			func(r AttachedFile) bool { return r.ID == secret && !r.Shared },
+		) {
 		t.Fatalf("attached to a private note %+v, %v", rows, err)
 	}
 
@@ -422,9 +550,23 @@ func TestRenameFile(t *testing.T) {
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
-	none := FileTarget{NoteID: pgtype.UUID{}, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}}
+	none := FileTarget{
+		NoteID:         pgtype.UUID{},
+		ListID:         pgtype.UUID{},
+		ShoppingItemID: pgtype.UUID{},
+		ExpenseID:      pgtype.UUID{},
+		MessageID:      pgtype.UUID{},
+		EventID:        pgtype.UUID{},
+	}
 	body := []byte("\x89PNG\r\n\x1a\n rest of the image")
-	id, err := s.UploadFile(ctx, memberM, none, "photo.png", bytes.NewReader(body), int64(len(body)))
+	id, err := s.UploadFile(
+		ctx,
+		memberM,
+		none,
+		"photo.png",
+		bytes.NewReader(body),
+		int64(len(body)),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -449,7 +591,12 @@ func TestRenameFile(t *testing.T) {
 	wantName("a typed extension is part of the name", "fake.exe.png")
 
 	wantErr(t, "blank", s.RenameFile(ctx, memberM, id, "   "), g.ErrorInvalidInput)
-	wantErr(t, "too long with the extension", s.RenameFile(ctx, memberM, id, strings.Repeat("a", MaxFileNameLength-3)), g.ErrorInvalidInput)
+	wantErr(
+		t,
+		"too long with the extension",
+		s.RenameFile(ctx, memberM, id, strings.Repeat("a", MaxFileNameLength-3)),
+		g.ErrorInvalidInput,
+	)
 	wantErr(t, "owner renames member's file", s.RenameFile(ctx, ownerM, id, "x"), g.ErrorNotFound)
 	wantErr(t, "stranger renames", s.RenameFile(ctx, strangerM, id, "x"), g.ErrorNotFound)
 	wantName("refused renames change nothing", "fake.exe.png")
@@ -460,7 +607,14 @@ func TestFiles(t *testing.T) {
 	store := s.store.(*fakeStore)
 	ctx := context.Background()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
-	none := FileTarget{NoteID: pgtype.UUID{}, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}}
+	none := FileTarget{
+		NoteID:         pgtype.UUID{},
+		ListID:         pgtype.UUID{},
+		ShoppingItemID: pgtype.UUID{},
+		ExpenseID:      pgtype.UUID{},
+		MessageID:      pgtype.UUID{},
+		EventID:        pgtype.UUID{},
+	}
 	png := []byte("\x89PNG\r\n\x1a\n rest of the image")
 	upload := func(actor Membership, target FileTarget, name string, body []byte) (pgtype.UUID, error) {
 		return s.UploadFile(ctx, actor, target, name, bytes.NewReader(body), int64(len(body)))
@@ -491,11 +645,23 @@ func TestFiles(t *testing.T) {
 	wantErr(t, "stranger deletes file", s.DeleteFile(ctx, strangerM, loose), g.ErrorNotFound)
 
 	// a file on a private note is seen only by the note's author
-	private, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Lease", BodyMD: "", Private: true}, nil)
+	private, err := s.CreateNote(
+		ctx,
+		ownerM,
+		NoteInput{Title: "Lease", BodyMD: "", Private: true},
+		nil,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	onPrivate := FileTarget{NoteID: private, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}}
+	onPrivate := FileTarget{
+		NoteID:         private,
+		ListID:         pgtype.UUID{},
+		ShoppingItemID: pgtype.UUID{},
+		ExpenseID:      pgtype.UUID{},
+		MessageID:      pgtype.UUID{},
+		EventID:        pgtype.UUID{},
+	}
 	_, err = upload(memberM, onPrivate, "x.txt", []byte("x"))
 	wantErr(t, "member uploads to private note", err, g.ErrorNotFound)
 	secret, err := upload(ownerM, onPrivate, "lease.png", realPNG(t))
@@ -507,7 +673,8 @@ func TestFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	thumbBytes, _ := io.ReadAll(thumb)
-	if _, format, err := image.DecodeConfig(bytes.NewReader(thumbBytes)); err != nil || format != "jpeg" {
+	_, format, err := image.DecodeConfig(bytes.NewReader(thumbBytes))
+	if err != nil || format != "jpeg" {
 		t.Fatalf("thumbnail is %q, %v", format, err)
 	}
 	_, _, err = s.OpenFile(ctx, memberM, secret, true)
@@ -556,7 +723,8 @@ func TestFiles(t *testing.T) {
 			t.Errorf("filter %+v = %v, want %v", tt.filter, got, tt.want)
 		}
 	}
-	if (FileFilter{Query: " ", Kind: "all", Place: ""}).Active() || !(FileFilter{Query: "", Kind: "pdf", Place: ""}).Active() {
+	if (FileFilter{Query: " ", Kind: "all", Place: ""}).Active() ||
+		!(FileFilter{Query: "", Kind: "pdf", Place: ""}).Active() {
 		t.Error("Active is wrong")
 	}
 
@@ -572,7 +740,14 @@ func TestFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	onItem := FileTarget{NoteID: pgtype.UUID{}, ListID: listID, ShoppingItemID: list.Items[0].ID, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}}
+	onItem := FileTarget{
+		NoteID:         pgtype.UUID{},
+		ListID:         listID,
+		ShoppingItemID: list.Items[0].ID,
+		ExpenseID:      pgtype.UUID{},
+		MessageID:      pgtype.UUID{},
+		EventID:        pgtype.UUID{},
+	}
 	_, err = upload(strangerM, onItem, "x.txt", []byte("x"))
 	wantErr(t, "stranger uploads to item", err, g.ErrorNotFound)
 	if _, err := upload(memberM, onItem, "cheese.png", png); err != nil {
@@ -595,7 +770,8 @@ func TestFiles(t *testing.T) {
 
 	// deleting the note deletes its files, and the purge removes their objects
 	var key, thumbKey string
-	if err := s.pool.QueryRow(ctx, "SELECT object_key, thumb_key FROM files WHERE id = $1", secret).Scan(&key, &thumbKey); err != nil {
+	if err := s.pool.QueryRow(ctx, "SELECT object_key, thumb_key FROM files WHERE id = $1", secret).
+		Scan(&key, &thumbKey); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DeleteNote(ctx, ownerM, private); err != nil {
@@ -616,7 +792,11 @@ func TestFiles(t *testing.T) {
 	// a failing delete is skipped, the others are purged and the failed one stays queued
 	for _, k := range []string{"bad", "good"} {
 		store.objects[k] = nil
-		if _, err := s.pool.Exec(ctx, "INSERT INTO file_purges (object_key) VALUES ($1)", k); err != nil {
+		if _, err := s.pool.Exec(
+			ctx,
+			"INSERT INTO file_purges (object_key) VALUES ($1)",
+			k,
+		); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -641,11 +821,25 @@ func TestOwnerDeletesFiles(t *testing.T) {
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, _ := newTestHousehold(t, s)
-	none := FileTarget{NoteID: pgtype.UUID{}, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}}
+	none := FileTarget{
+		NoteID:         pgtype.UUID{},
+		ListID:         pgtype.UUID{},
+		ShoppingItemID: pgtype.UUID{},
+		ExpenseID:      pgtype.UUID{},
+		MessageID:      pgtype.UUID{},
+		EventID:        pgtype.UUID{},
+	}
 	body := []byte("a file")
 	upload := func(actor Membership, target FileTarget) pgtype.UUID {
 		t.Helper()
-		id, err := s.UploadFile(ctx, actor, target, "a.txt", bytes.NewReader(body), int64(len(body)))
+		id, err := s.UploadFile(
+			ctx,
+			actor,
+			target,
+			"a.txt",
+			bytes.NewReader(body),
+			int64(len(body)),
+		)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -658,10 +852,30 @@ func TestOwnerDeletesFiles(t *testing.T) {
 	}
 
 	// a file only on a member's private note is not the owner's to see or delete
-	private, err := s.CreateNote(ctx, memberM, NoteInput{Title: "Diary", BodyMD: "", Private: true}, nil)
+	private, err := s.CreateNote(
+		ctx,
+		memberM,
+		NoteInput{Title: "Diary", BodyMD: "", Private: true},
+		nil,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	hidden := upload(memberM, FileTarget{NoteID: private, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}})
-	wantErr(t, "owner deletes file of a private note", s.DeleteFile(ctx, ownerM, hidden), g.ErrorNotFound)
+	hidden := upload(
+		memberM,
+		FileTarget{
+			NoteID:         private,
+			ListID:         pgtype.UUID{},
+			ShoppingItemID: pgtype.UUID{},
+			ExpenseID:      pgtype.UUID{},
+			MessageID:      pgtype.UUID{},
+			EventID:        pgtype.UUID{},
+		},
+	)
+	wantErr(
+		t,
+		"owner deletes file of a private note",
+		s.DeleteFile(ctx, ownerM, hidden),
+		g.ErrorNotFound,
+	)
 }

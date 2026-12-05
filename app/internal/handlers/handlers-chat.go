@@ -5,6 +5,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
+
 	g "roommates/internal/config"
 	"roommates/internal/locales"
 	"roommates/internal/routes"
@@ -56,7 +57,14 @@ func (h *DefaultHandler) renderChatView(ctx *gin.Context, status int, actor serv
 }
 
 // renderChat shows the composer answering replyTo, a message that is gone is no longer answered
-func (h *DefaultHandler) renderChat(ctx *gin.Context, status int, before services.Cursor, search string, replyTo pgtype.UUID, draft, errorMessage string) {
+func (h *DefaultHandler) renderChat(
+	ctx *gin.Context,
+	status int,
+	before services.Cursor,
+	search string,
+	replyTo pgtype.UUID,
+	draft, errorMessage string,
+) {
 	actor := membershipFromContext(ctx)
 	c, err := h.service.SearchChat(ctx, actor, before, search)
 	if err != nil {
@@ -76,7 +84,11 @@ func (h *DefaultHandler) renderChat(ctx *gin.Context, status int, before service
 			return
 		}
 	}
-	RenderTemplStatus(ctx, status, pages.ChatPage(actor, c, before.At.Valid, search, reply, draft, errorMessage))
+	RenderTemplStatus(
+		ctx,
+		status,
+		pages.ChatPage(actor, c, before.At.Valid, search, reply, draft, errorMessage),
+	)
 }
 
 // PostMessage sends the "body" field with the optional "file",
@@ -104,7 +116,8 @@ func (h *DefaultHandler) PostMessage(ctx *gin.Context) {
 		h.renderChat(ctx, http.StatusRequestEntityTooLarge, before, search, replyTo, body,
 			utils.T(c, locales.LK_ChatFilesTooLarge, services.MaxFileSize>>20))
 	case errors.Is(err, g.ErrorNotFound):
-		// the answered message is gone, the draft comes back without its banner and is sent as a plain message
+		// the answered message is gone, the draft comes back without its banner and is sent
+		// as a plain message
 		before, search := chatView(ctx, actor)
 		h.renderChat(ctx, http.StatusUnprocessableEntity, before, search, pgtype.UUID{}, body, "")
 	case errors.Is(err, g.ErrorInvalidInput):
@@ -117,7 +130,11 @@ func (h *DefaultHandler) PostMessage(ctx *gin.Context) {
 	}
 }
 
-func (h *DefaultHandler) postMessage(ctx *gin.Context, actor services.Membership, replyTo pgtype.UUID) error {
+func (h *DefaultHandler) postMessage(
+	ctx *gin.Context,
+	actor services.Membership,
+	replyTo pgtype.UUID,
+) error {
 	form, err := ctx.MultipartForm()
 	var tooLarge *http.MaxBytesError
 	switch {
@@ -143,7 +160,8 @@ func (h *DefaultHandler) postMessage(ctx *gin.Context, actor services.Membership
 		if err != nil {
 			return err
 		}
-		defer f.Close() //nolint:errcheck // read only
+		//nolint:errcheck // read only
+		defer f.Close()
 		files = append(files, services.Upload{Name: header.Filename, Body: f, Size: header.Size})
 	}
 	return h.service.PostMessage(ctx, actor, ctx.PostForm("body"), replyTo, files, refs)
@@ -170,7 +188,8 @@ func (h *DefaultHandler) DeleteMessage(ctx *gin.Context) {
 	err = h.service.DeleteMessage(ctx, actor, messageID)
 	switch {
 	case (err == nil || errors.Is(err, g.ErrorNotFound)) && IsRequestHTMX(ctx):
-		// the form swaps only the messages out of it, a message already gone (another tab) is no error
+		// the form swaps only the messages out of it,
+		// a message already gone (another tab) is no error
 		h.renderChatView(ctx, http.StatusOK, actor)
 	case err == nil:
 		Redirect(ctx, routes.URL(routes.Chat, actor.HouseholdID))

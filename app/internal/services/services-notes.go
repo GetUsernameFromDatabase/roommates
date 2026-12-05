@@ -3,12 +3,13 @@ package services
 import (
 	"context"
 	"regexp"
-	g "roommates/internal/config"
-	"roommates/internal/db/dbqueries"
-	"roommates/internal/routes"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	g "roommates/internal/config"
+	"roommates/internal/db/dbqueries"
+	"roommates/internal/routes"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -18,7 +19,8 @@ const (
 	MaxNoteBodyLength  = 20000
 	// MaxNoteImages is how many images one save of a note can carry
 	MaxNoteImages = 10
-	// MaxNoteUploadBody is the largest request body of a note save: the images and room for the text
+	// MaxNoteUploadBody is the largest request body of a note save:
+	// the images and room for the text
 	MaxNoteUploadBody = MaxNoteImages*MaxFileSize + 1<<20
 )
 
@@ -48,9 +50,14 @@ func (in NoteInput) clean() (NoteInput, string, error) {
 	return NoteInput{Title: title, BodyMD: body, Private: in.Private}, visibility, nil
 }
 
-// storeNoteImages stores images, [g.ErrorTooManyFiles] when there are too many and [g.ErrorNotImage]
-// when one is not an image, file errors are those of [DefaultService.UploadFile]
-func (s *DefaultService) storeNoteImages(ctx context.Context, actor Membership, images []Upload) ([]storedFile, error) {
+// storeNoteImages stores images, [g.ErrorTooManyFiles] when there are too many
+// and [g.ErrorNotImage] when one is not an image,
+// file errors are those of [DefaultService.UploadFile]
+func (s *DefaultService) storeNoteImages(
+	ctx context.Context,
+	actor Membership,
+	images []Upload,
+) ([]storedFile, error) {
 	if len(images) > MaxNoteImages {
 		return nil, g.ErrorTooManyFiles
 	}
@@ -71,11 +78,25 @@ func (s *DefaultService) storeNoteImages(ctx context.Context, actor Membership, 
 }
 
 // attachNoteImages attaches stored to the note and points the body's placeholders at the files
-func attachNoteImages(ctx context.Context, q *dbqueries.Queries, actor Membership, noteID pgtype.UUID, body string, stored []storedFile) error {
+func attachNoteImages(
+	ctx context.Context,
+	q *dbqueries.Queries,
+	actor Membership,
+	noteID pgtype.UUID,
+	body string,
+	stored []storedFile,
+) error {
 	if len(stored) == 0 {
 		return nil
 	}
-	t := FileTarget{NoteID: noteID, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}}
+	t := FileTarget{
+		NoteID:         noteID,
+		ListID:         pgtype.UUID{},
+		ShoppingItemID: pgtype.UUID{},
+		ExpenseID:      pgtype.UUID{},
+		MessageID:      pgtype.UUID{},
+		EventID:        pgtype.UUID{},
+	}
 	urls := make([]string, len(stored))
 	for i, f := range stored {
 		fileID, err := insertStoredFile(ctx, q, actor, t, f)
@@ -88,12 +109,16 @@ func attachNoteImages(ctx context.Context, q *dbqueries.Queries, actor Membershi
 	if utf8.RuneCountInString(body) > MaxNoteBodyLength {
 		return g.ErrorInvalidInput
 	}
-	return q.UpdateNoteBody(ctx, dbqueries.UpdateNoteBodyParams{BodyMd: body, ID: noteID, HouseholdID: actor.HouseholdID})
+	return q.UpdateNoteBody(
+		ctx,
+		dbqueries.UpdateNoteBodyParams{BodyMd: body, ID: noteID, HouseholdID: actor.HouseholdID},
+	)
 }
 
 var imagePlaceholder = regexp.MustCompile(`\]\(attachment:(\d+)\)`)
 
-// rewriteImagePlaceholders replaces ](attachment:N) with ](urls[N]), out-of-range ones stay as they are
+// rewriteImagePlaceholders replaces ](attachment:N) with ](urls[N]),
+// out-of-range ones stay as they are
 func rewriteImagePlaceholders(body string, urls []string) string {
 	return imagePlaceholder.ReplaceAllStringFunc(body, func(m string) string {
 		n, err := strconv.Atoi(imagePlaceholder.FindStringSubmatch(m)[1])
@@ -106,7 +131,12 @@ func rewriteImagePlaceholders(body string, urls []string) string {
 
 // CreateNote saves the note with images, placeholders ![name](attachment:N) in the body point
 // at images[N], errors are those of [DefaultService.storeNoteImages]
-func (s *DefaultService) CreateNote(ctx context.Context, actor Membership, in NoteInput, images []Upload) (pgtype.UUID, error) {
+func (s *DefaultService) CreateNote(
+	ctx context.Context,
+	actor Membership,
+	in NoteInput,
+	images []Upload,
+) (pgtype.UUID, error) {
 	in, visibility, err := in.clean()
 	if err != nil {
 		return pgtype.UUID{}, err
@@ -141,16 +171,39 @@ func (s *DefaultService) CreateNote(ctx context.Context, actor Membership, in No
 }
 
 // logNote logs a note, but not a private one, its title is for its author only
-func logNote(ctx context.Context, q *dbqueries.Queries, actor Membership, kind string, id pgtype.UUID, title, visibility string) error {
+func logNote(
+	ctx context.Context,
+	q *dbqueries.Queries,
+	actor Membership,
+	kind string,
+	id pgtype.UUID,
+	title, visibility string,
+) error {
 	if visibility == g.NoteVisibilityPrivate {
 		return nil
 	}
-	return logActivity(ctx, q, actor, ActivityEntry{Kind: kind, SubjectID: id, TargetUserID: pgtype.UUID{}, Title: title, AmountCents: nil, Currency: ""})
+	return logActivity(
+		ctx,
+		q,
+		actor,
+		ActivityEntry{
+			Kind:         kind,
+			SubjectID:    id,
+			TargetUserID: pgtype.UUID{},
+			Title:        title,
+			AmountCents:  nil,
+			Currency:     "",
+		},
+	)
 }
 
 // ListNotes returns the household's notes and the actor's private ones, only those with q
 // in the title or body (in any case) when q is not blank
-func (s *DefaultService) ListNotes(ctx context.Context, actor Membership, q string) ([]dbqueries.ListNotesRow, error) {
+func (s *DefaultService) ListNotes(
+	ctx context.Context,
+	actor Membership,
+	q string,
+) ([]dbqueries.ListNotesRow, error) {
 	return s.db.ListNotes(ctx, dbqueries.ListNotesParams{
 		HouseholdID: actor.HouseholdID,
 		UserID:      actor.UserID,
@@ -158,8 +211,13 @@ func (s *DefaultService) ListNotes(ctx context.Context, actor Membership, q stri
 	})
 }
 
-// GetNote returns [g.ErrorNotFound] if the note is not in the actor's household or is someone else's private one
-func (s *DefaultService) GetNote(ctx context.Context, actor Membership, noteID pgtype.UUID) (Note, error) {
+// GetNote returns [g.ErrorNotFound] if the note is not in the actor's household
+// or is someone else's private one
+func (s *DefaultService) GetNote(
+	ctx context.Context,
+	actor Membership,
+	noteID pgtype.UUID,
+) (Note, error) {
 	n, err := s.db.GetNote(ctx, dbqueries.GetNoteParams{
 		ID:          noteID,
 		HouseholdID: actor.HouseholdID,
@@ -169,7 +227,13 @@ func (s *DefaultService) GetNote(ctx context.Context, actor Membership, noteID p
 }
 
 // UpdateNote overwrites the note, last write wins, images as in [DefaultService.CreateNote]
-func (s *DefaultService) UpdateNote(ctx context.Context, actor Membership, noteID pgtype.UUID, in NoteInput, images []Upload) error {
+func (s *DefaultService) UpdateNote(
+	ctx context.Context,
+	actor Membership,
+	noteID pgtype.UUID,
+	in NoteInput,
+	images []Upload,
+) error {
 	in, visibility, err := in.clean()
 	if err != nil {
 		return err
@@ -190,7 +254,14 @@ func (s *DefaultService) UpdateNote(ctx context.Context, actor Membership, noteI
 			return err
 		}
 		// a member cannot make a note private, so the note's own visibility is the one that counts
-		n, err := q.GetNote(ctx, dbqueries.GetNoteParams{ID: noteID, HouseholdID: actor.HouseholdID, UserID: actor.UserID})
+		n, err := q.GetNote(
+			ctx,
+			dbqueries.GetNoteParams{
+				ID:          noteID,
+				HouseholdID: actor.HouseholdID,
+				UserID:      actor.UserID,
+			},
+		)
 		if err != nil {
 			return err
 		}
@@ -205,7 +276,12 @@ func (s *DefaultService) UpdateNote(ctx context.Context, actor Membership, noteI
 	return err
 }
 
-func (s *DefaultService) SetNotePinned(ctx context.Context, actor Membership, noteID pgtype.UUID, pinned bool) error {
+func (s *DefaultService) SetNotePinned(
+	ctx context.Context,
+	actor Membership,
+	noteID pgtype.UUID,
+	pinned bool,
+) error {
 	return rowsAffected(s.db.SetNotePinned(ctx, dbqueries.SetNotePinnedParams{
 		Pinned:      pinned,
 		ID:          noteID,
@@ -214,10 +290,22 @@ func (s *DefaultService) SetNotePinned(ctx context.Context, actor Membership, no
 	}))
 }
 
-// DeleteNote returns [g.ErrorNotFound] unless the actor wrote the note or is an owner and the note is shared
-func (s *DefaultService) DeleteNote(ctx context.Context, actor Membership, noteID pgtype.UUID) error {
+// DeleteNote returns [g.ErrorNotFound] unless the actor wrote the note
+// or is an owner and the note is shared
+func (s *DefaultService) DeleteNote(
+	ctx context.Context,
+	actor Membership,
+	noteID pgtype.UUID,
+) error {
 	return s.inTx(ctx, func(q *dbqueries.Queries) error {
-		n, err := q.GetNote(ctx, dbqueries.GetNoteParams{ID: noteID, HouseholdID: actor.HouseholdID, UserID: actor.UserID})
+		n, err := q.GetNote(
+			ctx,
+			dbqueries.GetNoteParams{
+				ID:          noteID,
+				HouseholdID: actor.HouseholdID,
+				UserID:      actor.UserID,
+			},
+		)
 		if err != nil {
 			return noRowsAs(err, g.ErrorNotFound)
 		}

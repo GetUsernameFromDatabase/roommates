@@ -5,6 +5,9 @@ import (
 	"context"
 	"io/fs"
 	"net/http"
+	"strings"
+	"time"
+
 	g "roommates/internal/config"
 	"roommates/internal/events"
 	"roommates/internal/handlers"
@@ -17,8 +20,6 @@ import (
 	"roommates/internal/storage"
 	"roommates/web/assets"
 	"roommates/web/renderer"
-	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -225,8 +226,13 @@ func initRoutes(r *gin.Engine, h *handlers.DefaultHandler, service *services.Def
 	}
 }
 
-// accountRoutes are the account forms of the settings page, at [routes.Settings] and [routes.HouseholdSettings]
-func accountRoutes(settings *gin.RouterGroup, h *handlers.DefaultHandler, mwAuthLimit, mwEmailLimit gin.HandlerFunc) {
+// accountRoutes are the account forms of the settings page,
+// at [routes.Settings] and [routes.HouseholdSettings]
+func accountRoutes(
+	settings *gin.RouterGroup,
+	h *handlers.DefaultHandler,
+	mwAuthLimit, mwEmailLimit gin.HandlerFunc,
+) {
 	settings.POST(routes.AccountAvatar, h.SetAvatar)
 	settings.POST(routes.AccountAvatarDelete, h.RemoveAvatar)
 	settings.POST(routes.AccountUsername, h.ChangeUsername)
@@ -311,7 +317,10 @@ func cacheHeaders(c *gin.Context, name string) {
 
 // InitGinEngine runs the background loops until ctx is done,
 // main waits on the returned service's pending pushes before closing dbpool
-func InitGinEngine(ctx context.Context, dbpool *pgxpool.Pool) (*gin.Engine, *services.DefaultService) {
+func InitGinEngine(
+	ctx context.Context,
+	dbpool *pgxpool.Pool,
+) (*gin.Engine, *services.DefaultService) {
 	var r *gin.Engine
 	if g.IsDevelopment() {
 		r = gin.Default()
@@ -334,7 +343,9 @@ func InitGinEngine(ctx context.Context, dbpool *pgxpool.Pool) (*gin.Engine, *ser
 	case "flyio":
 		r.TrustedPlatform = gin.PlatformFlyIO
 	default:
-		log.Fatal().Str("value", platform).Msg(g.EVK_TrustedPlatform.String() + " must be cloudflare, flyio or unset")
+		log.Fatal().
+			Str("value", platform).
+			Msg(g.EVK_TrustedPlatform.String() + " must be cloudflare, flyio or unset")
 	}
 	renderer.ReplaceGinRenderer(r)
 

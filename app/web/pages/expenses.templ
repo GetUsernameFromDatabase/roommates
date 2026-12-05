@@ -388,7 +388,7 @@ templ expenseForm(members []dbqueries.ListActiveMembersRow, f expenseFrame, in s
 		<form action={ action } method="post" hx-boost="true" data-expense-split={ f.PayerID.String() } class="till-paper space-y-4">
 			// the shopping items this expense paid for
 			if in.ListID.Valid {
-				<input type="hidden" name="list" value={ in.ListID.String() }/>
+				<input type="hidden" name={ routes.ParamList } value={ in.ListID.String() }/>
 			}
 			if in.ItemID.Valid {
 				<input type="hidden" name="item" value={ in.ItemID.String() }/>
@@ -539,7 +539,7 @@ templ expenseFieldError(name, errorField, message string) {
 templ ExpensePage(actor services.Membership, e services.Expense, uploadError string) {
 	{{ isPayer := e.Expense.PayerID == actor.UserID }}
 	@appShell(e.Expense.Title, &HouseholdNav{HouseholdID: actor.HouseholdID, Section: SectionExpenses}) {
-		@doorplateHeader(routes.URL(routes.Expenses, actor.HouseholdID),utils.T(ctx, locales.LK_ExpensesBack), e.Expense.Title)
+		@doorplateHeader(routes.URL(routes.Expenses, actor.HouseholdID), utils.T(ctx, locales.LK_ExpensesBack), e.Expense.Title)
 		<div class="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
 			<section class="till-slip" aria-labelledby="shares-title">
 				<div class="till-paper">
@@ -592,14 +592,14 @@ templ ExpensePage(actor services.Membership, e services.Expense, uploadError str
 					</p>
 				</div>
 			</section>
-			@attachedFilesTill(actor, routes.URL(routes.Expense, actor.HouseholdID, e.Expense.ID),e.Files, locales.LK_ExpensesReceiptHint, uploadError)
+			@attachedFilesTill(actor, routes.URL(routes.Expense, actor.HouseholdID, e.Expense.ID), e.Files, locales.LK_ExpensesReceiptHint, uploadError)
 		</div>
 		<div class="flex flex-wrap gap-2">
-			@button.Button(button.Props{Href: routes.URL(routes.ExpenseNew, actor.HouseholdID) + "?from=" + routes.ShortUUID(e.Expense.ID),Variant: button.VariantSecondary, Size: button.SizeLg}) {
+			@button.Button(button.Props{Href: routes.URL(routes.ExpenseNew, actor.HouseholdID) + "?from=" + routes.ShortUUID(e.Expense.ID), Variant: button.VariantSecondary, Size: button.SizeLg}) {
 				@components.T(locales.LK_ExpensesCopy)
 			}
 			if isPayer {
-				@button.Button(button.Props{Href: routes.URL(routes.ExpenseEdit, actor.HouseholdID, e.Expense.ID),Variant: button.VariantSecondary, Size: button.SizeLg}) {
+				@button.Button(button.Props{Href: routes.URL(routes.ExpenseEdit, actor.HouseholdID, e.Expense.ID), Variant: button.VariantSecondary, Size: button.SizeLg}) {
 					@components.T(locales.LK_ExpensesEdit)
 				}
 			}

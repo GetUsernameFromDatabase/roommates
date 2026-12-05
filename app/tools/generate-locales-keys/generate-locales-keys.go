@@ -171,8 +171,9 @@ func flattenYAML(node any, path []string, out map[string]string) {
 	}
 }
 
-// isPlural is a mapping like {one: …, other: …}: it has "other" and only the forms ctxi18n picks from,
-// so a list of choices that happens to include "other" ({cash, card, other}) keeps its own keys
+// isPlural is a mapping like {one: …, other: …}: it has "other" and only the forms ctxi18n picks
+// from, so a list of choices that happens to include "other" ({cash, card, other})
+// keeps its own keys
 func isPlural(m map[string]any) bool {
 	if _, ok := m["other"]; !ok {
 		return false

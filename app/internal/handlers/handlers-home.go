@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+
 	g "roommates/internal/config"
 	"roommates/internal/models"
 	"roommates/internal/routes"
@@ -24,7 +25,12 @@ func (h *DefaultHandler) PageHome(ctx *gin.Context) {
 	if ctx.Request.Method == http.MethodPost {
 		_ = ctx.ShouldBind(&model)
 		if isValid, _ := model.IsValid(); isValid {
-			householdID, err := h.service.CreateHousehold(ctx, userID, model.Name, ctx.PostForm("time_zone"))
+			householdID, err := h.service.CreateHousehold(
+				ctx,
+				userID,
+				model.Name,
+				ctx.PostForm("time_zone"),
+			)
 			if err != nil {
 				InternalError(ctx, err)
 				return
@@ -57,7 +63,13 @@ func (h *DefaultHandler) PageSettings(ctx *gin.Context) {
 func settingsPath(ctx *gin.Context) (string, *pages.HouseholdNav) {
 	if m, ok := ctx.Get(g.GinKeyMembership); ok {
 		id := m.(services.Membership).HouseholdID
-		return routes.URL(routes.HouseholdSettings, id), &pages.HouseholdNav{HouseholdID: id, Section: pages.SectionSettings}
+		return routes.URL(
+			routes.HouseholdSettings,
+			id,
+		), &pages.HouseholdNav{
+			HouseholdID: id,
+			Section:     pages.SectionSettings,
+		}
 	}
 	return routes.Settings, nil
 }
@@ -103,7 +115,25 @@ func (h *DefaultHandler) renderSettings(ctx *gin.Context, status int, errorMessa
 			InternalError(ctx, err)
 			return
 		}
-		member = &pages.SettingsMember{Actor: actor, Household: household, ShowPayment: show, Notifications: notifications}
+		member = &pages.SettingsMember{
+			Actor:         actor,
+			Household:     household,
+			ShowPayment:   show,
+			Notifications: notifications,
+		}
 	}
-	RenderTemplStatus(ctx, status, pages.Settings(h.service.PushPublicKey(), nav, path, user, errorMessage, payment, member, export))
+	RenderTemplStatus(
+		ctx,
+		status,
+		pages.Settings(
+			h.service.PushPublicKey(),
+			nav,
+			path,
+			user,
+			errorMessage,
+			payment,
+			member,
+			export,
+		),
+	)
 }

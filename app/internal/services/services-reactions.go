@@ -3,10 +3,11 @@ package services
 import (
 	"context"
 	"errors"
-	g "roommates/internal/config"
-	"roommates/internal/db/dbqueries"
 	"unicode"
 	"unicode/utf8"
+
+	g "roommates/internal/config"
+	"roommates/internal/db/dbqueries"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -31,7 +32,8 @@ type Reaction struct {
 // validReaction is the trust boundary for the emoji of a reaction: a short run of symbols,
 // not text, so a form cannot store words or markup in its place
 func validReaction(s string) bool {
-	if s == "" || len(s) > maxReactionBytes || !utf8.ValidString(s) || utf8.RuneCountInString(s) > maxReactionRunes {
+	if s == "" || len(s) > maxReactionBytes || !utf8.ValidString(s) ||
+		utf8.RuneCountInString(s) > maxReactionRunes {
 		return false
 	}
 	symbol := false
@@ -51,19 +53,30 @@ func validReaction(s string) bool {
 // ToggleReaction removes the actor's emoji from the message, or adds it when it is not there,
 // [g.ErrorInvalidInput] unless emoji is a short run of symbols,
 // [g.ErrorNotFound] when the message is not (or no longer) in the actor's household
-func (s *DefaultService) ToggleReaction(ctx context.Context, actor Membership, messageID pgtype.UUID, emoji string) error {
+func (s *DefaultService) ToggleReaction(
+	ctx context.Context,
+	actor Membership,
+	messageID pgtype.UUID,
+	emoji string,
+) error {
 	if !validReaction(emoji) {
 		return g.ErrorInvalidInput
 	}
 	err := s.inTx(ctx, func(q *dbqueries.Queries) error {
 		n, err := q.DeleteReaction(ctx, dbqueries.DeleteReactionParams{
-			MessageID: messageID, HouseholdID: actor.HouseholdID, UserID: actor.UserID, Emoji: emoji,
+			MessageID:   messageID,
+			HouseholdID: actor.HouseholdID,
+			UserID:      actor.UserID,
+			Emoji:       emoji,
 		})
 		if err != nil || n > 0 {
 			return err
 		}
 		return q.InsertReaction(ctx, dbqueries.InsertReactionParams{
-			MessageID: messageID, HouseholdID: actor.HouseholdID, UserID: actor.UserID, Emoji: emoji,
+			MessageID:   messageID,
+			HouseholdID: actor.HouseholdID,
+			UserID:      actor.UserID,
+			Emoji:       emoji,
 		})
 	})
 	var pgErr *pgconn.PgError
@@ -75,7 +88,11 @@ func (s *DefaultService) ToggleReaction(ctx context.Context, actor Membership, m
 }
 
 // groupReactions sets the Reactions of the messages from rows, which come in the order given
-func groupReactions(messages []Message, rows []dbqueries.ListMessageReactionsRow, viewer pgtype.UUID) {
+func groupReactions(
+	messages []Message,
+	rows []dbqueries.ListMessageReactionsRow,
+	viewer pgtype.UUID,
+) {
 	index := make(map[pgtype.UUID]map[string]int, len(messages))
 	byID := make(map[pgtype.UUID]*Message, len(messages))
 	for i := range messages {
@@ -93,7 +110,10 @@ func groupReactions(messages []Message, rows []dbqueries.ListMessageReactionsRow
 		if !ok {
 			i = len(m.Reactions)
 			index[r.MessageID][r.Emoji] = i
-			m.Reactions = append(m.Reactions, Reaction{Emoji: r.Emoji, Count: 0, Mine: false, Names: nil})
+			m.Reactions = append(
+				m.Reactions,
+				Reaction{Emoji: r.Emoji, Count: 0, Mine: false, Names: nil},
+			)
 		}
 		re := &m.Reactions[i]
 		re.Count++

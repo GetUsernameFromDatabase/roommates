@@ -56,8 +56,18 @@ func TestDataExport(t *testing.T) {
 	none := pgtype.UUID{}
 
 	in := ExpenseInput{
-		Title: "Rent", Amount: "10", Category: "rent", IncurredOn: "2026-10-01", Custom: false,
-		Members: []pgtype.UUID{ownerM.UserID, memberM.UserID}, Shares: nil, ListID: pgtype.UUID{}, ItemID: pgtype.UUID{},
+		Title:      "Rent",
+		Amount:     "10",
+		Category:   "rent",
+		IncurredOn: "2026-10-01",
+		Custom:     false,
+		Members: []pgtype.UUID{
+			ownerM.UserID,
+			memberM.UserID,
+		},
+		Shares: nil,
+		ListID: pgtype.UUID{},
+		ItemID: pgtype.UUID{},
 	}
 	if _, err := s.CreateExpense(ctx, ownerM, in); err != nil {
 		t.Fatal(err)
@@ -68,12 +78,31 @@ func TestDataExport(t *testing.T) {
 	if err := s.PostMessage(ctx, ownerM, "the owner's words", none, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CreateNote(ctx, memberM, NoteInput{Title: "Secret diary", BodyMD: "", Private: true}, nil); err != nil {
+	if _, err := s.CreateNote(
+		ctx,
+		memberM,
+		NoteInput{Title: "Secret diary", BodyMD: "", Private: true},
+		nil,
+	); err != nil {
 		t.Fatal(err)
 	}
-	target := FileTarget{NoteID: none, ListID: none, ShoppingItemID: none, ExpenseID: none, MessageID: none, EventID: none}
+	target := FileTarget{
+		NoteID:         none,
+		ListID:         none,
+		ShoppingItemID: none,
+		ExpenseID:      none,
+		MessageID:      none,
+		EventID:        none,
+	}
 	body := []byte("the lease text")
-	if _, err := s.UploadFile(ctx, memberM, target, "lease.txt", bytes.NewReader(body), int64(len(body))); err != nil {
+	if _, err := s.UploadFile(
+		ctx,
+		memberM,
+		target,
+		"lease.txt",
+		bytes.NewReader(body),
+		int64(len(body)),
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -114,7 +143,8 @@ func TestDataExport(t *testing.T) {
 			t.Fatal(err)
 		}
 		b, _ := io.ReadAll(rc)
-		rc.Close() //nolint:errcheck,gosec // read only
+		//nolint:errcheck,gosec // read only
+		rc.Close()
 		entries[f.Name] = string(b)
 	}
 	if !strings.Contains(entries["account.json"], `"household": "Flat"`) {
@@ -134,7 +164,14 @@ func TestDataExport(t *testing.T) {
 		t.Errorf("uploaded file = %q, want %q", got, body)
 	}
 
-	if _, _, _, err := s.OpenDataExport(ctx, strangerM.UserID, st.ID); !errors.Is(err, g.ErrorNotFound) {
+	if _, _, _, err := s.OpenDataExport(
+		ctx,
+		strangerM.UserID,
+		st.ID,
+	); !errors.Is(
+		err,
+		g.ErrorNotFound,
+	) {
 		t.Errorf("another user opening the export: %v, want not found", err)
 	}
 
@@ -143,14 +180,22 @@ func TestDataExport(t *testing.T) {
 		st.ID, time.Now().Add(-g.DataExportValidFor-time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, _, err := s.OpenDataExport(ctx, memberM.UserID, st.ID); !errors.Is(err, g.ErrorNotFound) {
+	if _, _, _, err := s.OpenDataExport(
+		ctx,
+		memberM.UserID,
+		st.ID,
+	); !errors.Is(
+		err,
+		g.ErrorNotFound,
+	) {
 		t.Errorf("opening an expired export: %v, want not found", err)
 	}
 	if err := s.PurgeExpiredExports(ctx); err != nil {
 		t.Fatal(err)
 	}
 	var left, queued int
-	if err := s.pool.QueryRow(ctx, "SELECT count(*) FROM data_exports WHERE id = $1", st.ID).Scan(&left); err != nil {
+	if err := s.pool.QueryRow(ctx, "SELECT count(*) FROM data_exports WHERE id = $1", st.ID).
+		Scan(&left); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.pool.QueryRow(ctx, "SELECT count(*) FROM file_purges WHERE object_key = $1",
@@ -169,8 +214,14 @@ func TestDataExportFailureDoesNotBlock(t *testing.T) {
 	// a file whose object cannot be read, so the owner's export can never be built
 	missing := "missing/" + ownerM.UserID.String()
 	s.store.(*fakeStore).failKey = missing
-	if _, err := s.pool.Exec(ctx, `INSERT INTO files (household_id, uploader_id, object_key, name, mime, size_bytes)
-		VALUES ($1, $2, $3, 'gone.txt', 'text/plain', 1)`, ownerM.HouseholdID, ownerM.UserID, missing); err != nil {
+	if _, err := s.pool.Exec(
+		ctx,
+		`INSERT INTO files (household_id, uploader_id, object_key, name, mime, size_bytes)
+		VALUES ($1, $2, $3, 'gone.txt', 'text/plain', 1)`,
+		ownerM.HouseholdID,
+		ownerM.UserID,
+		missing,
+	); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.RequestDataExport(ctx, ownerM.UserID, "en"); err != nil {

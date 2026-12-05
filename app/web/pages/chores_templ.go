@@ -2004,9 +2004,9 @@ func choreFields(members []dbqueries.ListActiveMembersRow, f ChoreForm, id strin
 			})
 			// a manual chore may be nobody's, for the others the rota decides
 			if in.Rotation == g.RotationManual {
-				items = append(items, selectcomp.ItemData{Value: "none", Label: utils.T(ctx, locales.LK_ChoresTurnNone)})
+				items = append(items, selectcomp.ItemData{Value: optionNone, Label: utils.T(ctx, locales.LK_ChoresTurnNone)})
 			}
-			assignee := utils.IfElse(in.Assignee.Valid, in.Assignee.String(), "none")
+			assignee := utils.IfElse(in.Assignee.Valid, in.Assignee.String(), optionNone)
 			if !in.Assignee.Valid && in.Rotation != g.RotationManual && len(members) > 0 {
 				assignee = members[0].UserID.String()
 			}
@@ -2134,7 +2134,7 @@ func choreFieldError(id, name string, f ChoreForm) templ.Component {
 			var templ_7745c5c3_Var84 string
 			templ_7745c5c3_Var84, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id + "-" + name + "-error").Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/pages/chores.templ`, Line: 438, Col: 38}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/pages/chores.templ`, Line: 437, Col: 38}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var84)
 			if templ_7745c5c3_Err != nil {

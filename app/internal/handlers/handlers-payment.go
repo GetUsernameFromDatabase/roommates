@@ -43,7 +43,10 @@ func (h *DefaultHandler) SetPaymentDetails(ctx *gin.Context) {
 			InternalError(ctx, showErr)
 			return
 		}
-		RenderTempl(ctx, pages.PaymentSection(path, d, show, "", utils.T(c, locales.LK_CommonSaved)))
+		RenderTempl(
+			ctx,
+			pages.PaymentSection(path, d, show, "", utils.T(c, locales.LK_CommonSaved)),
+		)
 	case errors.As(err, &fieldErr):
 		if !IsRequestHTMX(ctx) {
 			ctx.Redirect(http.StatusSeeOther, path)
@@ -59,8 +62,17 @@ func (h *DefaultHandler) SetPaymentDetails(ctx *gin.Context) {
 			return
 		}
 		// what was typed stays in the fields
-		RenderTemplStatus(ctx, http.StatusUnprocessableEntity,
-			pages.PaymentSection(path, services.PaymentDetails{Name: name, IBAN: iban}, show, msg, ""))
+		RenderTemplStatus(
+			ctx,
+			http.StatusUnprocessableEntity,
+			pages.PaymentSection(
+				path,
+				services.PaymentDetails{Name: name, IBAN: iban},
+				show,
+				msg,
+				"",
+			),
+		)
 	default:
 		InternalError(ctx, err)
 	}

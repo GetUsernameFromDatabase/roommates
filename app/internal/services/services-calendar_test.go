@@ -25,10 +25,24 @@ func calDay(s string) time.Time {
 
 func testEvent(start, end string) dbqueries.Event {
 	return dbqueries.Event{
-		ID: uid(9), HouseholdID: uid(8), Title: "e", Location: "", Notes: "",
-		StartDate: dateOf(calDay(start)), StartTime: pgtype.Time{}, EndDate: dateOf(calDay(end)), EndTime: pgtype.Time{},
-		Every: nil, EveryUnit: nil, Weekdays: nil, RepeatUntil: pgtype.Date{}, RemindMinutes: nil,
-		DetachedFrom: pgtype.UUID{}, DetachedOn: pgtype.Date{}, CreatedBy: uid(1), CreatedAt: pgtype.Timestamptz{},
+		ID:            uid(9),
+		HouseholdID:   uid(8),
+		Title:         "e",
+		Location:      "",
+		Notes:         "",
+		StartDate:     dateOf(calDay(start)),
+		StartTime:     pgtype.Time{},
+		EndDate:       dateOf(calDay(end)),
+		EndTime:       pgtype.Time{},
+		Every:         nil,
+		EveryUnit:     nil,
+		Weekdays:      nil,
+		RepeatUntil:   pgtype.Date{},
+		RemindMinutes: nil,
+		DetachedFrom:  pgtype.UUID{},
+		DetachedOn:    pgtype.Date{},
+		CreatedBy:     uid(1),
+		CreatedAt:     pgtype.Timestamptz{},
 	}
 }
 
@@ -46,7 +60,8 @@ func mustClock(s string) pgtype.Time {
 }
 
 func TestEventOccurrences(t *testing.T) {
-	monThu := weekdayBit(time.Monday) | weekdayBit(time.Thursday) // the 16th of November 2026 is a Monday
+	// the 16th of November 2026 is a Monday
+	monThu := weekdayBit(time.Monday) | weekdayBit(time.Thursday)
 	weekdays := func(e dbqueries.Event, mask int16) dbqueries.Event { e.Weekdays = &mask; return e }
 	until := func(e dbqueries.Event, d string) dbqueries.Event { e.RepeatUntil = dateOf(calDay(d)); return e }
 	day, week, month := g.ChoreUnitDay, g.ChoreUnitWeek, g.ChoreUnitMonth
@@ -112,12 +127,23 @@ func TestEventTimes(t *testing.T) {
 	// summer time starts on 2027-03-28 at 03:00, the wall clock stays, the instant moves
 	e := repeating(testEvent("2027-03-21", "2027-03-21"), 1, g.ChoreUnitWeek)
 	e.StartTime, e.EndTime = mustClock("10:00"), mustClock("11:30")
-	winter, summer := occurrenceOf(e, calDay("2027-03-21"), loc, Membership{}, nil), occurrenceOf(e, calDay("2027-03-28"), loc, Membership{}, nil)
-	if winter.Start.UTC().Hour() != 8 || summer.Start.UTC().Hour() != 7 || summer.End.Sub(summer.Start) != 90*time.Minute || summer.StartClock != "10:00" || summer.EndClock != "11:30" {
+	winter := occurrenceOf(e, calDay("2027-03-21"), loc, Membership{}, nil)
+	summer := occurrenceOf(e, calDay("2027-03-28"), loc, Membership{}, nil)
+	if winter.Start.UTC().Hour() != 8 || summer.Start.UTC().Hour() != 7 ||
+		summer.End.Sub(summer.Start) != 90*time.Minute ||
+		summer.StartClock != "10:00" ||
+		summer.EndClock != "11:30" {
 		t.Fatalf("DST: got %v - %v and %v - %v", winter.Start, winter.End, summer.Start, summer.End)
 	}
 	allDay := testEvent("2027-03-28", "2027-03-29")
-	if o := occurrenceOf(allDay, calDay("2027-03-28"), loc, Membership{}, nil); !o.AllDay || o.End.Sub(o.Start) != 47*time.Hour || o.EndOn != calDay("2027-03-29") {
+	if o := occurrenceOf(
+		allDay,
+		calDay("2027-03-28"),
+		loc,
+		Membership{},
+		nil,
+	); !o.AllDay || o.End.Sub(o.Start) != 47*time.Hour ||
+		o.EndOn != calDay("2027-03-29") {
 		t.Fatalf("all-day: got %+v", o)
 	}
 	remind := func(e dbqueries.Event, minutes int16, on string) string {
@@ -138,7 +164,14 @@ func TestEventTimes(t *testing.T) {
 	}
 	// 03:30 does not exist that night, it is what time.Date makes of it
 	e.StartTime, e.EndTime = mustClock("03:30"), pgtype.Time{}
-	if o := occurrenceOf(e, calDay("2027-03-28"), loc, Membership{}, nil); !o.Start.Equal(time.Date(2027, 3, 28, 3, 30, 0, 0, loc)) || !o.End.Equal(o.Start) {
+	if o := occurrenceOf(
+		e,
+		calDay("2027-03-28"),
+		loc,
+		Membership{},
+		nil,
+	); !o.Start.Equal(time.Date(2027, 3, 28, 3, 30, 0, 0, loc)) ||
+		!o.End.Equal(o.Start) {
 		t.Fatalf("skipped wall clock: got %v", o.Start)
 	}
 	if got := clockOf(mustClock(" 9:05 ")); got != "09:05" {
@@ -148,31 +181,72 @@ func TestEventTimes(t *testing.T) {
 
 func TestEventClean(t *testing.T) {
 	a, b, stranger := uid(1), uid(2), uid(3)
-	active := []dbqueries.ListActiveMembersRow{{UserID: a, Username: "a", AvatarKey: nil, Role: g.RoleOwner, JoinedAt: pgtype.Timestamptz{}}, {UserID: b, Username: "b", AvatarKey: nil, Role: g.RoleMember, JoinedAt: pgtype.Timestamptz{}}}
+	active := []dbqueries.ListActiveMembersRow{
+		{
+			UserID:    a,
+			Username:  "a",
+			AvatarKey: nil,
+			Role:      g.RoleOwner,
+			JoinedAt:  pgtype.Timestamptz{},
+		},
+		{
+			UserID:    b,
+			Username:  "b",
+			AvatarKey: nil,
+			Role:      g.RoleMember,
+			JoinedAt:  pgtype.Timestamptz{},
+		},
+	}
 	hour := g.RemindHour
 	ok := func() EventInput {
-		return EventInput{Title: " Dinner ", Location: " Home ", Notes: "", StartDate: "2026-11-18", AllDay: false, StartTime: "19:00", EndDate: "", EndTime: "21:00",
-			Unit: "", Every: 0, Weekdays: nil, RepeatUntil: "2026-12-01", Remind: &hour, Members: []pgtype.UUID{a}}
+		return EventInput{
+			Title:       " Dinner ",
+			Location:    " Home ",
+			Notes:       "",
+			StartDate:   "2026-11-18",
+			AllDay:      false,
+			StartTime:   "19:00",
+			EndDate:     "",
+			EndTime:     "21:00",
+			Unit:        "",
+			Every:       0,
+			Weekdays:    nil,
+			RepeatUntil: "2026-12-01",
+			Remind:      &hour,
+			Members:     []pgtype.UUID{a},
+		}
 	}
 	f, err := ok().clean(active)
-	if err != nil || f.title != "Dinner" || f.location != "Home" || !f.start.Equal(calDay("2026-11-18")) || !f.end.Equal(f.start) ||
-		clockOf(f.startTime) != "19:00" || clockOf(f.endTime) != "21:00" || f.repeats() || f.until.Valid || *f.remind != 60 {
+	if err != nil || f.title != "Dinner" || f.location != "Home" ||
+		!f.start.Equal(calDay("2026-11-18")) || !f.end.Equal(f.start) ||
+		clockOf(f.startTime) != "19:00" ||
+		clockOf(f.endTime) != "21:00" ||
+		f.repeats() ||
+		f.until.Valid ||
+		*f.remind != 60 {
 		t.Fatalf("ok: got %+v %v", f, err)
 	}
 	// a weekdays series starts on its first ticked day, the 18th is a Wednesday
 	in := ok()
-	in.Unit, in.Weekdays, in.EndDate = g.ChoreUnitWeekdays, []time.Weekday{time.Monday, time.Friday}, "2026-11-19"
+	in.Unit, in.Weekdays, in.EndDate = g.ChoreUnitWeekdays, []time.Weekday{
+		time.Monday,
+		time.Friday,
+	}, "2026-11-19"
 	if f, err = in.clean(active); err == nil {
 		err = f.settle()
 	}
-	if err != nil || !f.start.Equal(calDay("2026-11-20")) || !f.end.Equal(calDay("2026-11-21")) || *f.weekdays != weekdayBit(time.Monday)|weekdayBit(time.Friday) || !f.until.Valid {
+	if err != nil || !f.start.Equal(calDay("2026-11-20")) || !f.end.Equal(calDay("2026-11-21")) ||
+		*f.weekdays != weekdayBit(time.Monday)|weekdayBit(time.Friday) ||
+		!f.until.Valid {
 		t.Fatalf("weekdays: got %+v %v", f, err)
 	}
 	in = ok()
 	in.AllDay, in.StartTime, in.EndTime, in.EndDate = true, "x", "y", "2026-11-20"
 	dayBefore := g.RemindDayBefore
 	in.Remind = &dayBefore
-	if f, err = in.clean(active); err != nil || f.startTime.Valid || f.endTime.Valid || !f.end.Equal(calDay("2026-11-20")) {
+	f, err = in.clean(active)
+	if err != nil || f.startTime.Valid || f.endTime.Valid ||
+		!f.end.Equal(calDay("2026-11-20")) {
 		t.Fatalf("all-day: got %+v %v", f, err)
 	}
 	in = ok()
@@ -257,8 +331,22 @@ func TestEventClean(t *testing.T) {
 }
 
 func eventInput(title string, start time.Time) EventInput {
-	return EventInput{Title: title, Location: "", Notes: "", StartDate: start.Format(time.DateOnly), AllDay: true, StartTime: "", EndDate: "", EndTime: "",
-		Unit: "", Every: 0, Weekdays: nil, RepeatUntil: "", Remind: nil, Members: nil}
+	return EventInput{
+		Title:       title,
+		Location:    "",
+		Notes:       "",
+		StartDate:   start.Format(time.DateOnly),
+		AllDay:      true,
+		StartTime:   "",
+		EndDate:     "",
+		EndTime:     "",
+		Unit:        "",
+		Every:       0,
+		Weekdays:    nil,
+		RepeatUntil: "",
+		Remind:      nil,
+		Members:     nil,
+	}
 }
 
 func dailyEvent(title string, start time.Time) EventInput {
@@ -268,7 +356,14 @@ func dailyEvent(title string, start time.Time) EventInput {
 }
 
 func eventTarget(id pgtype.UUID) FileTarget {
-	return FileTarget{NoteID: pgtype.UUID{}, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: id}
+	return FileTarget{
+		NoteID:         pgtype.UUID{},
+		ListID:         pgtype.UUID{},
+		ShoppingItemID: pgtype.UUID{},
+		ExpenseID:      pgtype.UUID{},
+		MessageID:      pgtype.UUID{},
+		EventID:        id,
+	}
 }
 
 func mustCreateEvent(t *testing.T, s *DefaultService, actor Membership, in EventInput) pgtype.UUID {
@@ -281,7 +376,13 @@ func mustCreateEvent(t *testing.T, s *DefaultService, actor Membership, in Event
 }
 
 // calendarEvents is the events of the n days from from, a day's titles joined by +
-func calendarEvents(t *testing.T, s *DefaultService, actor Membership, from time.Time, n int) ([]string, []CalendarItem) {
+func calendarEvents(
+	t *testing.T,
+	s *DefaultService,
+	actor Membership,
+	from time.Time,
+	n int,
+) ([]string, []CalendarItem) {
 	t.Helper()
 	items, err := s.ListCalendar(t.Context(), actor, from, from.AddDate(0, 0, n))
 	if err != nil {
@@ -299,7 +400,14 @@ func calendarEvents(t *testing.T, s *DefaultService, actor Membership, from time
 	return days, events
 }
 
-func wantCalendar(t *testing.T, s *DefaultService, actor Membership, from time.Time, step string, want ...string) []CalendarItem {
+func wantCalendar(
+	t *testing.T,
+	s *DefaultService,
+	actor Membership,
+	from time.Time,
+	step string,
+	want ...string,
+) []CalendarItem {
 	t.Helper()
 	got, events := calendarEvents(t, s, actor, from, len(want))
 	if !slices.Equal(got, want) {
@@ -318,7 +426,13 @@ func eventOn(items []CalendarItem, d time.Time, title string) pgtype.UUID {
 	return pgtype.UUID{}
 }
 
-func mustOccurrence(t *testing.T, s *DefaultService, actor Membership, id pgtype.UUID, on time.Time) EventDetail {
+func mustOccurrence(
+	t *testing.T,
+	s *DefaultService,
+	actor Membership,
+	id pgtype.UUID,
+	on time.Time,
+) EventDetail {
 	t.Helper()
 	d, err := s.GetOccurrence(t.Context(), actor, id, on)
 	if err != nil {
@@ -339,7 +453,14 @@ func TestEventScopes(t *testing.T) {
 	in := dailyEvent("Yoga", day(0))
 	in.Members = []pgtype.UUID{memberM.UserID}
 	id := mustCreateEvent(t, s, ownerM, in)
-	if _, err := s.UploadFile(ctx, ownerM, eventTarget(id), "plan.txt", strings.NewReader("plan"), 4); err != nil {
+	if _, err := s.UploadFile(
+		ctx,
+		ownerM,
+		eventTarget(id),
+		"plan.txt",
+		strings.NewReader("plan"),
+		4,
+	); err != nil {
 		t.Fatal(err)
 	}
 	wantCalendar(t, s, ownerM, day(0), "created", "Yoga", "Yoga", "Yoga", "Yoga", "Yoga")
@@ -350,13 +471,31 @@ func TestEventScopes(t *testing.T) {
 	if err := s.UpdateEvent(ctx, ownerM, id, day(1), EventScopeThis, edit); err != nil {
 		t.Fatal(err)
 	}
-	items := wantCalendar(t, s, ownerM, day(0), "edited this", "Yoga", "Yoga late", "Yoga", "Yoga", "Yoga")
+	items := wantCalendar(
+		t,
+		s,
+		ownerM,
+		day(0),
+		"edited this",
+		"Yoga",
+		"Yoga late",
+		"Yoga",
+		"Yoga",
+		"Yoga",
+	)
 	late := eventOn(items, day(1), "Yoga late")
 	d := mustOccurrence(t, s, memberM, late, day(1))
-	if !d.Detached || d.Repeats || d.CanEdit || len(d.Files) != 1 || len(d.Members) != 1 || d.Members[0].UserID != memberM.UserID || d.Input.Unit != "" {
+	if !d.Detached || d.Repeats || d.CanEdit || len(d.Files) != 1 || len(d.Members) != 1 ||
+		d.Members[0].UserID != memberM.UserID ||
+		d.Input.Unit != "" {
 		t.Fatalf("detached: got %+v", d)
 	}
-	wantErr(t, "detached repeats", s.UpdateEvent(ctx, ownerM, late, day(1), EventScopeAll, dailyEvent("Yoga late", day(1))), FieldError{Field: FieldEventSchedule})
+	wantErr(
+		t,
+		"detached repeats",
+		s.UpdateEvent(ctx, ownerM, late, day(1), EventScopeAll, dailyEvent("Yoga late", day(1))),
+		FieldError{Field: FieldEventSchedule},
+	)
 	_, err = s.GetOccurrence(ctx, ownerM, id, day(1))
 	wantErr(t, "edited day of the series", err, g.ErrorNotFound)
 
@@ -367,7 +506,12 @@ func TestEventScopes(t *testing.T) {
 		}
 	}
 	wantCalendar(t, s, ownerM, day(0), "deleted this", "Yoga", "Yoga late", "", "Yoga", "")
-	wantErr(t, "cancelled day", s.DeleteEvent(ctx, ownerM, id, day(2), EventScopeThis), g.ErrorNotFound)
+	wantErr(
+		t,
+		"cancelled day",
+		s.DeleteEvent(ctx, ownerM, id, day(2), EventScopeThis),
+		g.ErrorNotFound,
+	)
 
 	// following with the same rule and day: a new series, the cancelled day stays cancelled
 	edit = in
@@ -375,13 +519,33 @@ func TestEventScopes(t *testing.T) {
 	if err := s.UpdateEvent(ctx, ownerM, id, day(3), EventScopeFollowing, edit); err != nil {
 		t.Fatal(err)
 	}
-	items = wantCalendar(t, s, ownerM, day(0), "edited following", "Yoga", "Yoga late", "", "Pilates", "", "Pilates")
+	items = wantCalendar(
+		t,
+		s,
+		ownerM,
+		day(0),
+		"edited following",
+		"Yoga",
+		"Yoga late",
+		"",
+		"Pilates",
+		"",
+		"Pilates",
+	)
 	pilates := eventOn(items, day(3), "Pilates")
-	if d := mustOccurrence(t, s, ownerM, pilates, day(3)); pilates == id || len(d.Files) != 1 || !d.Repeats || d.Input.RepeatUntil != "" {
+	if d := mustOccurrence(
+		t,
+		s,
+		ownerM,
+		pilates,
+		day(3),
+	); pilates == id || len(d.Files) != 1 || !d.Repeats ||
+		d.Input.RepeatUntil != "" {
 		t.Fatalf("following: got %+v", d)
 	}
-	if d := mustOccurrence(t, s, ownerM, id, day(0)); d.Input.RepeatUntil != day(2).Format(time.DateOnly) {
-		t.Fatalf("ended series: got %+v", d.Input)
+	ended := mustOccurrence(t, s, ownerM, id, day(0))
+	if ended.Input.RepeatUntil != day(2).Format(time.DateOnly) {
+		t.Fatalf("ended series: got %+v", ended.Input)
 	}
 
 	// all with a new rule drops the series' cancelled and alone-edited days
@@ -427,13 +591,28 @@ func TestEventRights(t *testing.T) {
 	in := dailyEvent("Party", today)
 	id := mustCreateEvent(t, s, memberM, in)
 
-	wantErr(t, "third edits", s.UpdateEvent(ctx, thirdM, id, today, EventScopeAll, in), g.ErrorForbidden)
-	wantErr(t, "third deletes", s.DeleteEvent(ctx, thirdM, id, today, EventScopeThis), g.ErrorForbidden)
+	wantErr(
+		t,
+		"third edits",
+		s.UpdateEvent(ctx, thirdM, id, today, EventScopeAll, in),
+		g.ErrorForbidden,
+	)
+	wantErr(
+		t,
+		"third deletes",
+		s.DeleteEvent(ctx, thirdM, id, today, EventScopeThis),
+		g.ErrorForbidden,
+	)
 	_, err = s.UploadFile(ctx, thirdM, eventTarget(id), "x.txt", strings.NewReader("x"), 1)
 	wantErr(t, "third uploads", err, g.ErrorForbidden)
 	_, err = s.GetOccurrence(ctx, strangerM, id, today)
 	wantErr(t, "stranger reads", err, g.ErrorNotFound)
-	wantErr(t, "stranger edits", s.UpdateEvent(ctx, strangerM, id, today, EventScopeAll, in), g.ErrorNotFound)
+	wantErr(
+		t,
+		"stranger edits",
+		s.UpdateEvent(ctx, strangerM, id, today, EventScopeAll, in),
+		g.ErrorNotFound,
+	)
 	wantErr(t, "bad scope", s.DeleteEvent(ctx, memberM, id, today, "some"), g.ErrorInvalidInput)
 	if d := mustOccurrence(t, s, thirdM, id, time.Time{}); d.CanEdit || !d.On.Equal(today) {
 		t.Fatalf("third reads the first occurrence: got %+v", d.Occurrence)
@@ -442,12 +621,21 @@ func TestEventRights(t *testing.T) {
 	// an owner edits anyone's, the copy is still the creator's
 	edit := in
 	edit.Title, edit.StartDate = "Party later", today.AddDate(0, 0, 1).Format(time.DateOnly)
-	if err := s.UpdateEvent(ctx, ownerM, id, today.AddDate(0, 0, 1), EventScopeThis, edit); err != nil {
+	if err := s.UpdateEvent(
+		ctx,
+		ownerM,
+		id,
+		today.AddDate(0, 0, 1),
+		EventScopeThis,
+		edit,
+	); err != nil {
 		t.Fatal(err)
 	}
 	_, items := calendarEvents(t, s, ownerM, today, 2)
 	copyID := eventOn(items, today.AddDate(0, 0, 1), "Party later")
-	if !mustOccurrence(t, s, memberM, copyID, time.Time{}).CanEdit || mustOccurrence(t, s, thirdM, copyID, time.Time{}).CanEdit || !mustOccurrence(t, s, ownerM, id, today).CanEdit {
+	if !mustOccurrence(t, s, memberM, copyID, time.Time{}).CanEdit ||
+		mustOccurrence(t, s, thirdM, copyID, time.Time{}).CanEdit ||
+		!mustOccurrence(t, s, ownerM, id, today).CanEdit {
 		t.Fatal("rights of the copy")
 	}
 	if err := s.DeleteEvent(ctx, memberM, id, today, EventScopeAll); err != nil {
@@ -466,11 +654,25 @@ func TestEventOfLeaver(t *testing.T) {
 		t.Fatal(err)
 	}
 	theirs, shared := dailyEvent("Yoga", today), eventInput("Dinner", today)
-	theirs.Members, shared.Members = []pgtype.UUID{memberM.UserID}, []pgtype.UUID{ownerM.UserID, memberM.UserID}
+	theirs.Members, shared.Members = []pgtype.UUID{
+		memberM.UserID,
+	}, []pgtype.UUID{
+		ownerM.UserID,
+		memberM.UserID,
+	}
 	yoga := mustCreateEvent(t, s, memberM, theirs)
 	edit := theirs
-	edit.Title, edit.StartDate, edit.Unit, edit.Members = "Yoga late", today.AddDate(0, 0, 1).Format(time.DateOnly), "", shared.Members
-	if err := s.UpdateEvent(ctx, memberM, yoga, today.AddDate(0, 0, 1), EventScopeThis, edit); err != nil {
+	edit.Title, edit.StartDate, edit.Unit, edit.Members = "Yoga late", today.AddDate(0, 0, 1).
+		Format(time.DateOnly),
+		"", shared.Members
+	if err := s.UpdateEvent(
+		ctx,
+		memberM,
+		yoga,
+		today.AddDate(0, 0, 1),
+		EventScopeThis,
+		edit,
+	); err != nil {
 		t.Fatal(err)
 	}
 	dinner := mustCreateEvent(t, s, memberM, shared)
@@ -479,7 +681,14 @@ func TestEventOfLeaver(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantCalendar(t, s, ownerM, today, "after leaving", "Dinner+Party", "Yoga late", "")
-	if d := mustOccurrence(t, s, ownerM, dinner, today); len(d.Members) != 1 || d.Members[0].UserID != ownerM.UserID {
+	if d := mustOccurrence(
+		t,
+		s,
+		ownerM,
+		dinner,
+		today,
+	); len(d.Members) != 1 ||
+		d.Members[0].UserID != ownerM.UserID {
 		t.Fatalf("shared event: got %+v", d.Members)
 	}
 }
@@ -494,14 +703,19 @@ func TestCalendarOverdueRecurring(t *testing.T) {
 		t.Fatal(err)
 	}
 	// weekly from two weeks ago, due a week ago
-	if _, err := s.CreateRecurring(ctx, ownerM, recurringInput("Rent", daysAgo(14), ownerM.UserID)); err != nil {
+	if _, err := s.CreateRecurring(
+		ctx,
+		ownerM,
+		recurringInput("Rent", daysAgo(14), ownerM.UserID),
+	); err != nil {
 		t.Fatal(err)
 	}
 	items, err := s.ListCalendar(ctx, ownerM, today, today.AddDate(0, 0, 1))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(items) != 1 || items[0].Kind != CalendarKindRecurring || !items[0].Date.Equal(today) || !items[0].Overdue {
+	if len(items) != 1 || items[0].Kind != CalendarKindRecurring || !items[0].Date.Equal(today) ||
+		!items[0].Overdue {
 		t.Fatalf("got %+v, want Rent overdue on %v", items, today)
 	}
 }
@@ -533,22 +747,49 @@ func TestEventCap(t *testing.T) {
 		t.Fatal(err)
 	}
 	// one below the cap, and an ended series that does not count
-	if _, err := s.pool.Exec(ctx, `INSERT INTO events (household_id, title, start_date, end_date, created_by)
-		SELECT $1, 'e', $2::date, $2::date, $3 FROM generate_series(1, $4)`, ownerM.HouseholdID, dateOf(today), ownerM.UserID, g.MaxUpcomingEvents-1); err != nil {
+	if _, err := s.pool.Exec(
+		ctx,
+		`INSERT INTO events (household_id, title, start_date, end_date, created_by)
+		SELECT $1, 'e', $2::date, $2::date, $3 FROM generate_series(1, $4)`,
+		ownerM.HouseholdID,
+		dateOf(today),
+		ownerM.UserID,
+		g.MaxUpcomingEvents-1,
+	); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.pool.Exec(ctx, `INSERT INTO events (household_id, title, start_date, end_date, every, every_unit, repeat_until, created_by)
-		VALUES ($1, 'ended', $2::date - 30, $2::date - 30, 1, 'day', $2::date - 1, $3)`, ownerM.HouseholdID, dateOf(today), ownerM.UserID); err != nil {
+	if _, err := s.pool.Exec(
+		ctx,
+		`INSERT INTO events (household_id, title, start_date, end_date, every, every_unit, repeat_until, created_by)
+		VALUES ($1, 'ended', $2::date - 30, $2::date - 30, 1, 'day', $2::date - 1, $3)`,
+		ownerM.HouseholdID,
+		dateOf(today),
+		ownerM.UserID,
+	); err != nil {
 		t.Fatal(err)
 	}
 	id := mustCreateEvent(t, s, ownerM, dailyEvent("Last", today))
 	_, err = s.CreateEvent(ctx, ownerM, eventInput("Over", today.AddDate(0, 0, -1)))
 	wantErr(t, "over the cap", err, ErrorTooManyEvents)
 	// edits never fail on the cap
-	if err := s.UpdateEvent(ctx, ownerM, id, today.AddDate(0, 0, 1), EventScopeThis, eventInput("Moved", today.AddDate(0, 0, 1))); err != nil {
+	if err := s.UpdateEvent(
+		ctx,
+		ownerM,
+		id,
+		today.AddDate(0, 0, 1),
+		EventScopeThis,
+		eventInput("Moved", today.AddDate(0, 0, 1)),
+	); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.UpdateEvent(ctx, ownerM, id, today.AddDate(0, 0, 2), EventScopeFollowing, dailyEvent("Split", today.AddDate(0, 0, 2))); err != nil {
+	if err := s.UpdateEvent(
+		ctx,
+		ownerM,
+		id,
+		today.AddDate(0, 0, 2),
+		EventScopeFollowing,
+		dailyEvent("Split", today.AddDate(0, 0, 2)),
+	); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -559,7 +800,14 @@ func TestNotifyCalendarDue(t *testing.T) {
 	ctx := t.Context()
 	ownerM, memberM, _ := newTestHousehold(t, s)
 	device := subscribeTestDevice(t, s, ownerM.UserID, "en")
-	if err := s.UpdateHousehold(ctx, ownerM, "Flat", ownerM.Currency, "Europe/Tallinn", 7); err != nil {
+	if err := s.UpdateHousehold(
+		ctx,
+		ownerM,
+		"Flat",
+		ownerM.Currency,
+		"Europe/Tallinn",
+		7,
+	); err != nil {
 		t.Fatal(err)
 	}
 	loc, err := time.LoadLocation("Europe/Tallinn")
@@ -601,7 +849,8 @@ func TestNotifyCalendarDue(t *testing.T) {
 	notify("too early", at(8, 59), 0)
 	got := notify("due", at(9, 1), 1)
 	on := tomorrow.Format(time.DateOnly)
-	if got[0].msg.URL != routes.URL(routes.CalendarEvent, ownerM.HouseholdID, dentist)+"?on="+on || got[0].msg.Tag != "event-"+dentist.String()+"-"+on {
+	if got[0].msg.URL != routes.URL(routes.CalendarEvent, ownerM.HouseholdID, dentist)+"?on="+on ||
+		got[0].msg.Tag != "event-"+dentist.String()+"-"+on {
 		t.Fatalf("push: got %+v", got[0].msg)
 	}
 	notify("claimed", at(9, 2), 0)

@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+
 	"roommates/internal/services"
 	"roommates/web/pages"
 
@@ -22,5 +23,9 @@ func (h *DefaultHandler) PageActivity(ctx *gin.Context) {
 		InternalError(ctx, err)
 		return
 	}
-	RenderTemplStatus(ctx, http.StatusOK, pages.ActivityPage(actor, rows, len(rows) == services.ActivityPageSize))
+	RenderTemplStatus(
+		ctx,
+		http.StatusOK,
+		pages.ActivityPage(actor, rows, len(rows) == services.ActivityPageSize),
+	)
 }

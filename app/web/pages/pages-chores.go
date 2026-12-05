@@ -12,7 +12,7 @@ import (
 	"roommates/internal/services"
 	"roommates/internal/utils"
 	"roommates/web/components/icon"
-	"roommates/web/components/select"
+	selectcomp "roommates/web/components/select"
 
 	"github.com/a-h/templ"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -31,7 +31,13 @@ type ChoreForm struct {
 
 // choreWeek is the weekdays in the order the form shows them
 var choreWeek = []time.Weekday{
-	time.Monday, time.Tuesday, time.Wednesday, time.Thursday, time.Friday, time.Saturday, time.Sunday,
+	time.Monday,
+	time.Tuesday,
+	time.Wednesday,
+	time.Thursday,
+	time.Friday,
+	time.Saturday,
+	time.Sunday,
 }
 
 var choreWeekdayLong = map[time.Weekday]locales.LK{
@@ -69,9 +75,12 @@ var choreUnitKeys = map[string]locales.LK{
 }
 
 var choreRotationKeys = map[string][2]locales.LK{
-	g.RotationFixed:       {locales.LK_ChoresRotationFixed, locales.LK_ChoresRotationFixedHint},
-	g.RotationLeastRecent: {locales.LK_ChoresRotationLeastRecent, locales.LK_ChoresRotationLeastRecentHint},
-	g.RotationManual:      {locales.LK_ChoresRotationManual, locales.LK_ChoresRotationManualHint},
+	g.RotationFixed: {locales.LK_ChoresRotationFixed, locales.LK_ChoresRotationFixedHint},
+	g.RotationLeastRecent: {
+		locales.LK_ChoresRotationLeastRecent,
+		locales.LK_ChoresRotationLeastRecentHint,
+	},
+	g.RotationManual: {locales.LK_ChoresRotationManual, locales.LK_ChoresRotationManualHint},
 }
 
 // choreDay is the calendar day of t, so a due date and the household's today compare by day
@@ -81,7 +90,10 @@ func choreDay(t time.Time) time.Time {
 
 // choreDoneItems are the days a Done can count for, "Fri 4.12" with "(extra)" on a day before the
 // turn's, and the one picked by default, none for a chore with no choice
-func choreDoneItems(ctx context.Context, c services.Chore) (items []selectcomp.ItemData, def string) {
+func choreDoneItems(
+	ctx context.Context,
+	c services.Chore,
+) (items []selectcomp.ItemData, def string) {
 	days, defDay := c.DoneDays()
 	if len(days) < 2 {
 		return nil, ""
@@ -149,14 +161,20 @@ func choreTurn(ctx context.Context, actor services.Membership, c services.Chore)
 	return utils.T(ctx, locales.LK_ChoresTurn, utils.MemberName(ctx, c.AssigneeName))
 }
 
-// choreCanPass says whether the viewer can hand their own turn on: not in a manual chore or a rota of one
+// choreCanPass says whether the viewer can hand their own turn on:
+// not in a manual chore or a rota of one
 func choreCanPass(actor services.Membership, c services.Chore) bool {
 	return c.AssigneeID == actor.UserID && c.Rotation != g.RotationManual && len(c.Members) > 1
 }
 
-// choreCanTake says whether the viewer can make the turn theirs: it is someone else's or nobody's and they are in the rota
+// choreCanTake says whether the viewer can make the turn theirs:
+// it is someone else's or nobody's and they are in the rota
 func choreCanTake(actor services.Membership, c services.Chore) bool {
-	return c.AssigneeID != actor.UserID && slices.ContainsFunc(c.Members, func(m services.ChoreMember) bool { return m.UserID == actor.UserID })
+	return c.AssigneeID != actor.UserID &&
+		slices.ContainsFunc(
+			c.Members,
+			func(m services.ChoreMember) bool { return m.UserID == actor.UserID },
+		)
 }
 
 // choreLogLine is "Mari did it", for another's turn "Mari did it for Jaan"; when it was done is
@@ -166,7 +184,12 @@ func choreLogLine(ctx context.Context, e services.ChoreLogEntry) string {
 	assignee := utils.MemberName(ctx, e.AssigneeName)
 	switch {
 	case e.Kind == g.ChorePassed && e.NextAssigneeName != "":
-		return utils.T(ctx, locales.LK_ChoresLogPassedTo, who, utils.MemberName(ctx, e.NextAssigneeName))
+		return utils.T(
+			ctx,
+			locales.LK_ChoresLogPassedTo,
+			who,
+			utils.MemberName(ctx, e.NextAssigneeName),
+		)
 	case e.Kind == g.ChorePassed:
 		return utils.T(ctx, locales.LK_ChoresLogPassed, who)
 	case e.Kind == g.ChoreTaken && e.AssigneeName != "":
@@ -175,7 +198,13 @@ func choreLogLine(ctx context.Context, e services.ChoreLogEntry) string {
 		return utils.T(ctx, locales.LK_ChoresLogTaken, who)
 	// a skip names the date it dropped
 	case e.Kind == g.ChoreSkipped && e.ForOther:
-		return utils.T(ctx, locales.LK_ChoresLogSkippedFor, who, assignee, utils.FormatDate(ctx, e.Due))
+		return utils.T(
+			ctx,
+			locales.LK_ChoresLogSkippedFor,
+			who,
+			assignee,
+			utils.FormatDate(ctx, e.Due),
+		)
 	case e.Kind == g.ChoreSkipped:
 		return utils.T(ctx, locales.LK_ChoresLogSkipped, who, utils.FormatDate(ctx, e.Due))
 	case e.ForOther:
@@ -186,7 +215,11 @@ func choreLogLine(ctx context.Context, e services.ChoreLogEntry) string {
 
 // choreLogIcon marks the kind of a history entry, done in the primary colour so the work stands out
 func choreLogIcon(kind string) templ.Component {
-	props := icon.Props{Size: 16, Class: "mt-0.5 shrink-0 text-muted-foreground", Attributes: templ.Attributes{"aria-hidden": "true"}}
+	props := icon.Props{
+		Size:       16,
+		Class:      "mt-0.5 shrink-0 text-muted-foreground",
+		Attributes: templ.Attributes{"aria-hidden": "true"},
+	}
 	switch kind {
 	case g.ChoreSkipped:
 		return icon.CalendarX(props)
@@ -223,7 +256,10 @@ func choreMemberPicked(in services.ChoreInput, userID pgtype.UUID) bool {
 
 // choreMemberOrder is the rota in its order and then the other members, the form posts the
 // ticked ones in this order, so saving keeps the order set with the arrows
-func choreMemberOrder(in services.ChoreInput, members []dbqueries.ListActiveMembersRow) []dbqueries.ListActiveMembersRow {
+func choreMemberOrder(
+	in services.ChoreInput,
+	members []dbqueries.ListActiveMembersRow,
+) []dbqueries.ListActiveMembersRow {
 	pos := func(m dbqueries.ListActiveMembersRow) int {
 		if i := slices.Index(in.Members, m.UserID); i >= 0 {
 			return i
@@ -231,7 +267,10 @@ func choreMemberOrder(in services.ChoreInput, members []dbqueries.ListActiveMemb
 		return len(in.Members)
 	}
 	out := slices.Clone(members)
-	slices.SortStableFunc(out, func(a, b dbqueries.ListActiveMembersRow) int { return pos(a) - pos(b) })
+	slices.SortStableFunc(
+		out,
+		func(a, b dbqueries.ListActiveMembersRow) int { return pos(a) - pos(b) },
+	)
 	return out
 }
 

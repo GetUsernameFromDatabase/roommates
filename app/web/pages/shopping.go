@@ -4,7 +4,8 @@ import "github.com/a-h/templ"
 
 var shoppingReuseScript = templ.NewOnceHandle()
 
-// shoppingBuyAgainShown is how many of the old items show as buttons, all of them are suggested while typing
+// shoppingBuyAgainShown is how many of the old items show as buttons,
+// all of them are suggested while typing
 const shoppingBuyAgainShown = 8
 
 // padInputClass writes on the pad's line, the line shows the focus (.pad-add)

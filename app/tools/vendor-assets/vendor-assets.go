@@ -3,7 +3,7 @@
 //
 //	go run ./tools/vendor-assets               download missing or changed files
 //	go run ./tools/vendor-assets --check       list packages with a newer version, exit 1 if any
-//	go run ./tools/vendor-assets --update [pkg...]  move packages (all if none named) to their latest version
+//	go run ./tools/vendor-assets --update [pkg...]  move packages (all if none named) to latest
 //
 // web/assets/vendor.lock.json keeps the sha256 of every file for the pinned
 // version, a download that does not match fails, changing a version (by hand
@@ -14,6 +14,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -58,7 +59,11 @@ type lockedPkg struct {
 }
 
 func main() {
-	dir := flag.String("dir", "web/assets", "directory with vendor.json, destination paths are relative to it")
+	dir := flag.String(
+		"dir",
+		"web/assets",
+		"directory with vendor.json, destination paths are relative to it",
+	)
 	check := flag.Bool("check", false, "list packages with a newer version, exit 1 if any")
 	update := flag.Bool("update", false, "move the named packages, or all, to their latest version")
 	flag.Parse()
@@ -183,8 +188,14 @@ func syncAll(dir string, m manifest, l lock) error {
 			}
 			sum := sha256Hex(body)
 			if want != "" && sum != want {
-				return fmt.Errorf("%s@%s/%s: sha256 %s does not match the lock (%s), change the version to re-lock",
-					name, p.Version, src, sum, want)
+				return fmt.Errorf(
+					"%s@%s/%s: sha256 %s does not match the lock (%s), change the version to re-lock",
+					name,
+					p.Version,
+					src,
+					sum,
+					want,
+				)
 			}
 			if err := writeAtomic(dst, body); err != nil {
 				return err
@@ -225,11 +236,16 @@ func latestVersion(name string) (string, error) {
 }
 
 func download(url string) ([]byte, error) {
-	resp, err := client.Get(url)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close() //nolint:errcheck // the body is fully read or the request failed
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	//nolint:errcheck // the body is fully read or the request failed
+	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("GET %s: %s", url, resp.Status)
 	}

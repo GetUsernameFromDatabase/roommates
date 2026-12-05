@@ -2,6 +2,7 @@ package utils
 
 import (
 	"context"
+
 	"roommates/internal/db/dbqueries"
 )
 

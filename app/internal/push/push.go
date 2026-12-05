@@ -10,11 +10,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	g "roommates/internal/config"
-	"roommates/internal/logger"
 	"slices"
 	"strings"
 	"time"
+
+	g "roommates/internal/config"
+	"roommates/internal/logger"
 
 	webpush "github.com/SherClockHolmes/webpush-go"
 )
@@ -77,13 +78,19 @@ func New() Pusher {
 		missing = append(missing, g.EVK_VAPIDPrivateKey.String())
 	}
 	if len(missing) > 0 {
-		panic(strings.Join(missing, " and ") + " must be set, generate both with `go run ./tools/vapid-keys` from app/")
+		names := strings.Join(missing, " and ")
+		panic(names + " must be set, generate both with `go run ./tools/vapid-keys` from app/")
 	}
 	return &WebPusher{
 		publicKey:  publicKey,
 		privateKey: privateKey,
 		subject:    g.EVK_VAPIDSubject.Get(g.GetAppBaseURL()),
-		client:     &http.Client{Transport: nil, CheckRedirect: nil, Jar: nil, Timeout: 30 * time.Second},
+		client: &http.Client{
+			Transport:     nil,
+			CheckRedirect: nil,
+			Jar:           nil,
+			Timeout:       30 * time.Second,
+		},
 	}
 }
 
@@ -91,7 +98,12 @@ func New() Pusher {
 type LogPusher struct{}
 
 func (LogPusher) Send(_ context.Context, sub Subscription, msg Message) error {
-	log.Info().Str("endpoint", sub.Endpoint).Str("title", msg.Title).Str("body", msg.Body).Str("url", msg.URL).Msg("push not sent")
+	log.Info().
+		Str("endpoint", sub.Endpoint).
+		Str("title", msg.Title).
+		Str("body", msg.Body).
+		Str("url", msg.URL).
+		Msg("push not sent")
 	return nil
 }
 
@@ -111,7 +123,10 @@ func (p *WebPusher) Send(ctx context.Context, sub Subscription, msg Message) err
 	if err != nil {
 		return err
 	}
-	s := &webpush.Subscription{Endpoint: sub.Endpoint, Keys: webpush.Keys{Auth: sub.Keys.Auth, P256dh: sub.Keys.P256dh}}
+	s := &webpush.Subscription{
+		Endpoint: sub.Endpoint,
+		Keys:     webpush.Keys{Auth: sub.Keys.Auth, P256dh: sub.Keys.P256dh},
+	}
 	res, err := webpush.SendNotificationWithContext(ctx, payload, s, &webpush.Options{
 		HTTPClient:      p.client,
 		Subscriber:      p.subject,

@@ -47,7 +47,8 @@ func TestNotificationSettings(t *testing.T) {
 	if err := s.SetNotification(ctx, ownerM, g.NotifyChat, false); err != nil {
 		t.Fatal(err)
 	}
-	if notificationOn(t, s, ownerM, g.NotifyChat) || !notificationOn(t, s, ownerM, g.NotifyMoney) || !notificationOn(t, s, memberM, g.NotifyChat) {
+	if notificationOn(t, s, ownerM, g.NotifyChat) || !notificationOn(t, s, ownerM, g.NotifyMoney) ||
+		!notificationOn(t, s, memberM, g.NotifyChat) {
 		t.Fatal("only the owner's chat is off")
 	}
 	if err := s.PostMessage(ctx, memberM, "hi", pgtype.UUID{}, nil, nil); err != nil {
@@ -55,8 +56,18 @@ func TestNotificationSettings(t *testing.T) {
 	}
 	wantPushes(t, "muted chat", takePushes(s))
 	if _, err := s.CreateExpense(ctx, memberM, ExpenseInput{
-		Title: "Rent", Amount: "10", Category: "rent", IncurredOn: "2026-10-01", Custom: false,
-		Members: []pgtype.UUID{ownerM.UserID, memberM.UserID}, Shares: nil, ListID: pgtype.UUID{}, ItemID: pgtype.UUID{},
+		Title:      "Rent",
+		Amount:     "10",
+		Category:   "rent",
+		IncurredOn: "2026-10-01",
+		Custom:     false,
+		Members: []pgtype.UUID{
+			ownerM.UserID,
+			memberM.UserID,
+		},
+		Shares: nil,
+		ListID: pgtype.UUID{},
+		ItemID: pgtype.UUID{},
 	}); err != nil {
 		t.Fatal(err)
 	}

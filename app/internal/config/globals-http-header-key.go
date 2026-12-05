@@ -24,6 +24,7 @@ const (
 
 const (
 	HHK_AcceptLanguage HTTPHeaderKey = "Accept-Language"
+	HHK_CacheControl   HTTPHeaderKey = "Cache-Control"
 )
 
 // https://gin-gonic.com/en/docs/middleware/security-headers/#what-each-header-protects-against

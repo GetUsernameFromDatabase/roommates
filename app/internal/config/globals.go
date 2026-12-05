@@ -43,7 +43,14 @@ const (
 )
 
 // NotifyKinds are the notification kinds in the order the settings show them
-var NotifyKinds = []string{NotifyChat, NotifyMoney, NotifyRecurring, NotifyChores, NotifyCalendar, NotifyHousehold}
+var NotifyKinds = []string{
+	NotifyChat,
+	NotifyMoney,
+	NotifyRecurring,
+	NotifyChores,
+	NotifyCalendar,
+	NotifyHousehold,
+}
 
 // events.remind_minutes values, the table CHECKs these; an all-day event takes only
 // RemindAtStart (its day) and RemindDayBefore, both at the household's reminder hour
@@ -92,7 +99,8 @@ const (
 	ChoreTaken   = "taken"
 )
 
-// HouseholdPurgeAfter is how long a deleted household stays restorable (read-only) before it is purged
+// HouseholdPurgeAfter is how long a deleted household stays restorable (read-only)
+// before it is purged
 const HouseholdPurgeAfter = 30 * 24 * time.Hour
 
 // AccountEraseAfter is how long a deleted account can be restored by signing in before it is erased
@@ -167,24 +175,50 @@ const (
 
 // ActivityGroup is the group (and so the retention) of each activity kind
 var ActivityGroup = map[string]string{
-	ActExpenseAdded: ActivityMoney, ActExpenseEdited: ActivityMoney, ActExpenseDeleted: ActivityMoney,
-	ActSharePaid: ActivityMoney, ActShareUnpaid: ActivityMoney,
-	ActSettlementRequested: ActivityMoney, ActSettlementConfirmed: ActivityMoney, ActSettlementDeclined: ActivityMoney,
-	ActRecurringAdded: ActivityMoney, ActRecurringEdited: ActivityMoney, ActRecurringDeleted: ActivityMoney, ActRecurringSkipped: ActivityMoney,
-	ActListCreated: ActivityShopping, ActListRenamed: ActivityShopping, ActListDeleted: ActivityShopping,
-	ActItemBought: ActivityShopping, ActItemsCleared: ActivityShopping,
-	ActNoteCreated: ActivityNotes, ActNoteEdited: ActivityNotes, ActNoteDeleted: ActivityNotes,
-	ActFileUploaded: ActivityNotes, ActFileRemoved: ActivityNotes,
-	ActMemberJoined: ActivityMembers, ActMemberLeft: ActivityMembers, ActMemberRemoved: ActivityMembers,
-	ActMemberPromoted: ActivityMembers, ActOwnershipTransferred: ActivityMembers, ActSteppedDown: ActivityMembers,
-	ActHouseholdRenamed: ActivityMembers, ActCurrencyChanged: ActivityMembers,
-	ActHouseholdDeleted: ActivityMembers, ActHouseholdRestored: ActivityMembers,
-	ActChoreAdded: ActivityChores, ActChoreDeleted: ActivityChores,
-	ActChoreDone: ActivityChores, ActChoreSkipped: ActivityChores, ActChorePassed: ActivityChores, ActChoreTaken: ActivityChores,
-	ActEventAdded: ActivityCalendar, ActEventDeleted: ActivityCalendar,
+	ActExpenseAdded:         ActivityMoney,
+	ActExpenseEdited:        ActivityMoney,
+	ActExpenseDeleted:       ActivityMoney,
+	ActSharePaid:            ActivityMoney,
+	ActShareUnpaid:          ActivityMoney,
+	ActSettlementRequested:  ActivityMoney,
+	ActSettlementConfirmed:  ActivityMoney,
+	ActSettlementDeclined:   ActivityMoney,
+	ActRecurringAdded:       ActivityMoney,
+	ActRecurringEdited:      ActivityMoney,
+	ActRecurringDeleted:     ActivityMoney,
+	ActRecurringSkipped:     ActivityMoney,
+	ActListCreated:          ActivityShopping,
+	ActListRenamed:          ActivityShopping,
+	ActListDeleted:          ActivityShopping,
+	ActItemBought:           ActivityShopping,
+	ActItemsCleared:         ActivityShopping,
+	ActNoteCreated:          ActivityNotes,
+	ActNoteEdited:           ActivityNotes,
+	ActNoteDeleted:          ActivityNotes,
+	ActFileUploaded:         ActivityNotes,
+	ActFileRemoved:          ActivityNotes,
+	ActMemberJoined:         ActivityMembers,
+	ActMemberLeft:           ActivityMembers,
+	ActMemberRemoved:        ActivityMembers,
+	ActMemberPromoted:       ActivityMembers,
+	ActOwnershipTransferred: ActivityMembers,
+	ActSteppedDown:          ActivityMembers,
+	ActHouseholdRenamed:     ActivityMembers,
+	ActCurrencyChanged:      ActivityMembers,
+	ActHouseholdDeleted:     ActivityMembers,
+	ActHouseholdRestored:    ActivityMembers,
+	ActChoreAdded:           ActivityChores,
+	ActChoreDeleted:         ActivityChores,
+	ActChoreDone:            ActivityChores,
+	ActChoreSkipped:         ActivityChores,
+	ActChorePassed:          ActivityChores,
+	ActChoreTaken:           ActivityChores,
+	ActEventAdded:           ActivityCalendar,
+	ActEventDeleted:         ActivityCalendar,
 }
 
-// ExpenseCategories are the rows of the expense_categories table, which expenses and shopping lists reference
+// ExpenseCategories are the rows of the expense_categories table,
+// which expenses and shopping lists reference
 var ExpenseCategories = []string{"groceries", "utilities", "rent", "household", "other"}
 
 // keys of values set on [gin.Context] by middleware

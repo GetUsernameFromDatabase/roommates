@@ -341,7 +341,7 @@ templ eventNew(actor services.Membership, members []dbqueries.ListActiveMembersR
 // the form and the summary are swapped together, #event-main, after a save
 templ EventPage(actor services.Membership, d services.EventDetail, members []dbqueries.ListActiveMembersRow, f EventForm, fileError string) {
 	@appShell(d.Title, &HouseholdNav{HouseholdID: actor.HouseholdID, Section: SectionCalendar}) {
-		@doorplateHeader(routes.URL(routes.Calendar, actor.HouseholdID),utils.T(ctx, locales.LK_CalendarTitle), d.Title)
+		@doorplateHeader(routes.URL(routes.Calendar, actor.HouseholdID), utils.T(ctx, locales.LK_CalendarTitle), d.Title)
 		<div id="event-main" class="flex flex-col gap-8">
 			@eventSummary(d)
 			if d.CanEdit {
@@ -350,7 +350,7 @@ templ EventPage(actor services.Membership, d services.EventDetail, members []dbq
 			}
 		</div>
 		if d.CanEdit {
-			@attachedFiles(actor, routes.URL(routes.CalendarEvent, actor.HouseholdID, d.EventID),d.Files, "", fileError)
+			@attachedFiles(actor, routes.URL(routes.CalendarEvent, actor.HouseholdID, d.EventID), d.Files, "", fileError)
 		} else if len(d.Files) > 0 {
 			<section class={ utils.CN(sheetClass, "space-y-3") } aria-labelledby="attachments-title">
 				<h2 id="attachments-title" class="text-xl font-semibold">
@@ -579,7 +579,7 @@ templ eventFields(members []dbqueries.ListActiveMembersRow, f EventForm, id stri
 				fieldAttrs(services.FieldEventSchedule, templ.Attributes{}), id+"-"+services.FieldEventSchedule+"-error",
 				utils.IfElse(f.Field == services.FieldEventSchedule, f.Message, ""), eventUntil(id, f))
 		} else {
-			<input type="hidden" name="schedule" value="none"/>
+			<input type="hidden" name="schedule" value={ optionNone }/>
 		}
 		@field.Field() {
 			@field.Label(field.LabelProps{For: id + "-remind-timed-trigger"}) {
@@ -587,7 +587,7 @@ templ eventFields(members []dbqueries.ListActiveMembersRow, f EventForm, id stri
 			}
 			<div class="group-has-[input[name=all\_day]:checked]/ev:hidden">
 				{{
-					timed := []selectcomp.ItemData{{Value: "none", Label: utils.T(ctx, locales.LK_CalendarRemindNone)}}
+					timed := []selectcomp.ItemData{{Value: optionNone, Label: utils.T(ctx, locales.LK_CalendarRemindNone)}}
 					for _, m := range g.RemindTimed {
 						timed = append(timed, selectcomp.ItemData{Value: strconv.Itoa(m), Label: calendarRemindLabel(ctx, false, m)})
 					}
@@ -596,7 +596,7 @@ templ eventFields(members []dbqueries.ListActiveMembersRow, f EventForm, id stri
 			</div>
 			<div class="hidden group-has-[input[name=all\_day]:checked]/ev:block">
 				{{
-					allDay := []selectcomp.ItemData{{Value: "none", Label: utils.T(ctx, locales.LK_CalendarRemindNone)}}
+					allDay := []selectcomp.ItemData{{Value: optionNone, Label: utils.T(ctx, locales.LK_CalendarRemindNone)}}
 					for _, m := range g.RemindAllDay {
 						allDay = append(allDay, selectcomp.ItemData{Value: strconv.Itoa(m), Label: calendarRemindLabel(ctx, true, m)})
 					}

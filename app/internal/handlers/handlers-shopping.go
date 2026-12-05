@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"net/http"
+
 	g "roommates/internal/config"
 	"roommates/internal/locales"
 	"roommates/internal/routes"
@@ -17,10 +18,22 @@ import (
 // CreateShoppingList opens the new list, an invalid name shows on the household page
 func (h *DefaultHandler) CreateShoppingList(ctx *gin.Context) {
 	actor := membershipFromContext(ctx)
-	listID, err := h.service.CreateShoppingList(ctx, actor, ctx.PostForm("name"), ctx.PostForm("category"))
+	listID, err := h.service.CreateShoppingList(
+		ctx,
+		actor,
+		ctx.PostForm("name"),
+		ctx.PostForm("category"),
+	)
 	if errors.Is(err, g.ErrorInvalidInput) {
-		h.renderShopping(ctx, http.StatusUnprocessableEntity,
-			utils.T(ctx.Request.Context(), locales.LK_ShoppingNameLength, services.MaxShoppingListNameLength))
+		h.renderShopping(
+			ctx,
+			http.StatusUnprocessableEntity,
+			utils.T(
+				ctx.Request.Context(),
+				locales.LK_ShoppingNameLength,
+				services.MaxShoppingListNameLength,
+			),
+		)
 		return
 	}
 	if err != nil {
@@ -39,7 +52,12 @@ func (h *DefaultHandler) PageShoppingList(ctx *gin.Context) {
 	h.renderShoppingList(ctx, http.StatusOK, listID, listForm{})
 }
 
-func (h *DefaultHandler) renderShoppingList(ctx *gin.Context, status int, listID pgtype.UUID, form listForm) {
+func (h *DefaultHandler) renderShoppingList(
+	ctx *gin.Context,
+	status int,
+	listID pgtype.UUID,
+	form listForm,
+) {
 	actor := membershipFromContext(ctx)
 	list, err := h.service.GetShoppingList(ctx, actor, listID)
 	if errors.Is(err, g.ErrorNotFound) {
@@ -51,7 +69,18 @@ func (h *DefaultHandler) renderShoppingList(ctx *gin.Context, status int, listID
 		InternalError(ctx, err)
 		return
 	}
-	RenderTemplStatus(ctx, status, pages.ShoppingList(actor, list, form.errorMessage, form.itemText, form.itemQty, form.categorySaved))
+	RenderTemplStatus(
+		ctx,
+		status,
+		pages.ShoppingList(
+			actor,
+			list,
+			form.errorMessage,
+			form.itemText,
+			form.itemQty,
+			form.categorySaved,
+		),
+	)
 }
 
 // listForm is what [DefaultHandler.renderShoppingList] shows besides the list itself
@@ -144,7 +173,11 @@ func (h *DefaultHandler) RenameShoppingList(ctx *gin.Context) {
 		stay(ctx, routes.URL(routes.ShoppingList, actor.HouseholdID, listID))
 	case errors.Is(err, g.ErrorInvalidInput):
 		h.renderShoppingList(ctx, http.StatusUnprocessableEntity, listID, listForm{
-			errorMessage:  utils.T(ctx.Request.Context(), locales.LK_ShoppingNameLength, services.MaxShoppingListNameLength),
+			errorMessage: utils.T(
+				ctx.Request.Context(),
+				locales.LK_ShoppingNameLength,
+				services.MaxShoppingListNameLength,
+			),
 			itemText:      "",
 			itemQty:       "",
 			categorySaved: false,
@@ -166,7 +199,13 @@ func (h *DefaultHandler) SetShoppingListCategory(ctx *gin.Context) {
 
 func (h *DefaultHandler) AddShoppingItem(ctx *gin.Context) {
 	h.shoppingAction(ctx, listForm{}, func(actor services.Membership, listID pgtype.UUID) error {
-		return h.service.AddShoppingItem(ctx, actor, listID, ctx.PostForm("text"), ctx.PostForm("qty"))
+		return h.service.AddShoppingItem(
+			ctx,
+			actor,
+			listID,
+			ctx.PostForm("text"),
+			ctx.PostForm("qty"),
+		)
 	})
 }
 
@@ -179,13 +218,25 @@ func (h *DefaultHandler) ClearCheckedShoppingItems(ctx *gin.Context) {
 // SetShoppingItemClaim takes the wanted state, not a toggle, so a stale page cannot undo others
 func (h *DefaultHandler) SetShoppingItemClaim(ctx *gin.Context) {
 	h.shoppingItemAction(ctx, func(actor services.Membership, listID, itemID pgtype.UUID) error {
-		return h.service.SetShoppingItemClaim(ctx, actor, listID, itemID, ctx.PostForm("claim") == "1")
+		return h.service.SetShoppingItemClaim(
+			ctx,
+			actor,
+			listID,
+			itemID,
+			ctx.PostForm("claim") == "1",
+		)
 	})
 }
 
 func (h *DefaultHandler) SetShoppingItemChecked(ctx *gin.Context) {
 	h.shoppingItemAction(ctx, func(actor services.Membership, listID, itemID pgtype.UUID) error {
-		return h.service.SetShoppingItemChecked(ctx, actor, listID, itemID, ctx.PostForm("checked") == "1")
+		return h.service.SetShoppingItemChecked(
+			ctx,
+			actor,
+			listID,
+			itemID,
+			ctx.PostForm("checked") == "1",
+		)
 	})
 }
 

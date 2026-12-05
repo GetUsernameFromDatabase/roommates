@@ -42,12 +42,22 @@ func (d DataExportStatus) Ready() bool { return d.ID.Valid && !d.ReadyAt.IsZero(
 
 // RequestDataExport queues a ZIP of the user's data, nothing while one is pending,
 // otherwise their older exports are deleted; lang is the language of the email
-func (s *DefaultService) RequestDataExport(ctx context.Context, userID pgtype.UUID, lang string) error {
-	return s.db.RequestDataExport(ctx, dbqueries.RequestDataExportParams{UserID: userID, Lang: lang})
+func (s *DefaultService) RequestDataExport(
+	ctx context.Context,
+	userID pgtype.UUID,
+	lang string,
+) error {
+	return s.db.RequestDataExport(
+		ctx,
+		dbqueries.RequestDataExportParams{UserID: userID, Lang: lang},
+	)
 }
 
 // GetDataExportStatus is the user's newest export for the settings page
-func (s *DefaultService) GetDataExportStatus(ctx context.Context, userID pgtype.UUID) (DataExportStatus, error) {
+func (s *DefaultService) GetDataExportStatus(
+	ctx context.Context,
+	userID pgtype.UUID,
+) (DataExportStatus, error) {
 	none := DataExportStatus{ID: pgtype.UUID{}, ReadyAt: time.Time{}, ExpiresAt: time.Time{}}
 	row, err := s.db.GetLatestDataExport(ctx, userID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -68,7 +78,10 @@ func (s *DefaultService) GetDataExportStatus(ctx context.Context, userID pgtype.
 
 // OpenDataExport is the user's own ready, unexpired export, [g.ErrorNotFound] otherwise;
 // the caller closes the contents
-func (s *DefaultService) OpenDataExport(ctx context.Context, userID, exportID pgtype.UUID) (io.ReadCloser, int64, time.Time, error) {
+func (s *DefaultService) OpenDataExport(
+	ctx context.Context,
+	userID, exportID pgtype.UUID,
+) (io.ReadCloser, int64, time.Time, error) {
 	row, err := s.db.GetReadyDataExport(ctx, dbqueries.GetReadyDataExportParams{
 		ID:         exportID,
 		UserID:     userID,
@@ -113,8 +126,10 @@ func (s *DefaultService) BuildPendingExports(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(f.Name()) //nolint:errcheck // a temp file
-	defer f.Close()           //nolint:errcheck // closed or failed already
+	//nolint:errcheck // a temp file
+	defer os.Remove(f.Name())
+	//nolint:errcheck // closed or failed already
+	defer f.Close()
 	if err := s.writeDataExport(lctx, row.UserID, f); err != nil {
 		return err
 	}
@@ -129,7 +144,10 @@ func (s *DefaultService) BuildPendingExports(ctx context.Context) error {
 	if err := s.store.Put(ctx, key, f, size, "application/zip"); err != nil {
 		return err
 	}
-	readyAt, err := s.db.SetDataExportReady(ctx, dbqueries.SetDataExportReadyParams{ObjectKey: &key, SizeBytes: &size, ID: row.ID})
+	readyAt, err := s.db.SetDataExportReady(
+		ctx,
+		dbqueries.SetDataExportReadyParams{ObjectKey: &key, SizeBytes: &size, ID: row.ID},
+	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// purged or erased while it was built, nothing points to the object any more
 		return s.store.Delete(ctx, key)
@@ -153,7 +171,11 @@ func (s *DefaultService) BuildPendingExports(ctx context.Context) error {
 
 // writeDataExport writes the ZIP of what userID wrote or took part in to w, other people
 // only appear by name; ctx gives the language of "Former member"
-func (s *DefaultService) writeDataExport(ctx context.Context, userID pgtype.UUID, w io.Writer) error {
+func (s *DefaultService) writeDataExport(
+	ctx context.Context,
+	userID pgtype.UUID,
+	w io.Writer,
+) error {
 	account, err := s.db.GetDataExportAccount(ctx, userID)
 	if err != nil {
 		return err
@@ -163,7 +185,11 @@ func (s *DefaultService) writeDataExport(ctx context.Context, userID pgtype.UUID
 		return err
 	}
 	z := zip.NewWriter(w)
-	if err := zipJSON(z, "account.json", map[string]any{"profile": account, "memberships": memberships}); err != nil {
+	if err := zipJSON(
+		z,
+		"account.json",
+		map[string]any{"profile": account, "memberships": memberships},
+	); err != nil {
 		return err
 	}
 	for _, m := range memberships {
@@ -186,42 +212,71 @@ type exportFile struct {
 }
 
 // writeHouseholdExport adds households/<dir>.json and the user's files under files/<dir>/
-func (s *DefaultService) writeHouseholdExport(ctx context.Context, z *zip.Writer, dir string, householdID, userID pgtype.UUID) error {
-	expenses, err := s.db.ListDataExportExpenses(ctx, dbqueries.ListDataExportExpensesParams{UserID: userID, HouseholdID: householdID})
+func (s *DefaultService) writeHouseholdExport(
+	ctx context.Context,
+	z *zip.Writer,
+	dir string,
+	householdID, userID pgtype.UUID,
+) error {
+	expenses, err := s.db.ListDataExportExpenses(
+		ctx,
+		dbqueries.ListDataExportExpensesParams{UserID: userID, HouseholdID: householdID},
+	)
 	if err != nil {
 		return err
 	}
 	for i := range expenses {
 		expenses[i].PayerName = utils.MemberName(ctx, expenses[i].PayerName)
 	}
-	settlements, err := s.db.ListDataExportSettlements(ctx, dbqueries.ListDataExportSettlementsParams{UserID: userID, HouseholdID: householdID})
+	settlements, err := s.db.ListDataExportSettlements(
+		ctx,
+		dbqueries.ListDataExportSettlementsParams{UserID: userID, HouseholdID: householdID},
+	)
 	if err != nil {
 		return err
 	}
 	for i := range settlements {
 		settlements[i].CounterpartyName = utils.MemberName(ctx, settlements[i].CounterpartyName)
 	}
-	messages, err := s.db.ListDataExportMessages(ctx, dbqueries.ListDataExportMessagesParams{HouseholdID: householdID, UserID: userID})
+	messages, err := s.db.ListDataExportMessages(
+		ctx,
+		dbqueries.ListDataExportMessagesParams{HouseholdID: householdID, UserID: userID},
+	)
 	if err != nil {
 		return err
 	}
-	notes, err := s.db.ListDataExportNotes(ctx, dbqueries.ListDataExportNotesParams{HouseholdID: householdID, UserID: userID})
+	notes, err := s.db.ListDataExportNotes(
+		ctx,
+		dbqueries.ListDataExportNotesParams{HouseholdID: householdID, UserID: userID},
+	)
 	if err != nil {
 		return err
 	}
-	shopping, err := s.db.ListDataExportShoppingItems(ctx, dbqueries.ListDataExportShoppingItemsParams{HouseholdID: householdID, UserID: userID})
+	shopping, err := s.db.ListDataExportShoppingItems(
+		ctx,
+		dbqueries.ListDataExportShoppingItemsParams{HouseholdID: householdID, UserID: userID},
+	)
 	if err != nil {
 		return err
 	}
-	chores, err := s.db.ListDataExportChoreLog(ctx, dbqueries.ListDataExportChoreLogParams{HouseholdID: householdID, UserID: userID})
+	chores, err := s.db.ListDataExportChoreLog(
+		ctx,
+		dbqueries.ListDataExportChoreLogParams{HouseholdID: householdID, UserID: userID},
+	)
 	if err != nil {
 		return err
 	}
-	events, err := s.db.ListDataExportEvents(ctx, dbqueries.ListDataExportEventsParams{HouseholdID: householdID, UserID: userID})
+	events, err := s.db.ListDataExportEvents(
+		ctx,
+		dbqueries.ListDataExportEventsParams{HouseholdID: householdID, UserID: userID},
+	)
 	if err != nil {
 		return err
 	}
-	rows, err := s.db.ListDataExportFiles(ctx, dbqueries.ListDataExportFilesParams{HouseholdID: householdID, UserID: userID})
+	rows, err := s.db.ListDataExportFiles(
+		ctx,
+		dbqueries.ListDataExportFilesParams{HouseholdID: householdID, UserID: userID},
+	)
 	if err != nil {
 		return err
 	}
@@ -229,7 +284,13 @@ func (s *DefaultService) writeHouseholdExport(ctx context.Context, z *zip.Writer
 	taken := map[string]bool{}
 	for i, f := range rows {
 		path := "files/" + dir + "/" + uniqueZipName(zipName(f.Name), taken)
-		files[i] = exportFile{Name: f.Name, Mime: f.Mime, SizeBytes: f.SizeBytes, CreatedAt: f.CreatedAt, Path: path}
+		files[i] = exportFile{
+			Name:      f.Name,
+			Mime:      f.Mime,
+			SizeBytes: f.SizeBytes,
+			CreatedAt: f.CreatedAt,
+			Path:      path,
+		}
 	}
 	if err := zipJSON(z, "households/"+dir+".json", map[string]any{
 		"expenses":       expenses,
@@ -256,7 +317,8 @@ func (s *DefaultService) zipObject(ctx context.Context, z *zip.Writer, name, key
 	if err != nil {
 		return err
 	}
-	defer r.Close() //nolint:errcheck // read only
+	//nolint:errcheck // read only
+	defer r.Close()
 	w, err := z.Create(name)
 	if err != nil {
 		return err

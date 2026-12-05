@@ -3,12 +3,13 @@ package handlers
 import (
 	"errors"
 	"net/http"
+	"time"
+
 	g "roommates/internal/config"
 	"roommates/internal/routes"
 	"roommates/internal/services"
 	"roommates/internal/utils"
 	"roommates/web/pages"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -54,14 +55,24 @@ func (h *DefaultHandler) PageEditRecurring(ctx *gin.Context) {
 	h.renderRecurringEditor(ctx, http.StatusOK, r, r.Input(), "", "")
 }
 
-func (h *DefaultHandler) renderRecurringEditor(ctx *gin.Context, status int, r services.RecurringRow, in services.RecurringInput, errorMessage, errorField string) {
+func (h *DefaultHandler) renderRecurringEditor(
+	ctx *gin.Context,
+	status int,
+	r services.RecurringRow,
+	in services.RecurringInput,
+	errorMessage, errorField string,
+) {
 	actor := membershipFromContext(ctx)
 	members, err := h.service.ListMembers(ctx, actor)
 	if err != nil {
 		InternalError(ctx, err)
 		return
 	}
-	RenderTemplStatus(ctx, status, pages.RecurringEditor(actor, members, r, in, errorMessage, errorField))
+	RenderTemplStatus(
+		ctx,
+		status,
+		pages.RecurringEditor(actor, members, r, in, errorMessage, errorField),
+	)
 }
 
 // UpdateRecurring saves the schedule form and goes back to the list
@@ -71,7 +82,11 @@ func (h *DefaultHandler) UpdateRecurring(ctx *gin.Context) {
 		return
 	}
 	actor := membershipFromContext(ctx)
-	in := services.RecurringInput{ExpenseInput: h.expenseFromForm(ctx), Interval: ctx.PostForm("repeat"), ShownDue: ctx.PostForm("shown_due")}
+	in := services.RecurringInput{
+		ExpenseInput: h.expenseFromForm(ctx),
+		Interval:     ctx.PostForm("repeat"),
+		ShownDue:     ctx.PostForm("shown_due"),
+	}
 	err := h.service.UpdateRecurring(ctx, actor, r.ID, in)
 	switch {
 	case err == nil:
@@ -111,7 +126,13 @@ func (h *DefaultHandler) SkipRecurring(ctx *gin.Context) {
 	if day, err := time.Parse(time.DateOnly, ctx.PostForm("due")); err == nil {
 		due = pgtype.Date{Time: day, InfinityModifier: pgtype.Finite, Valid: true}
 	}
-	if err := h.service.SkipRecurring(ctx, actor, recurringID, due); err != nil && !errors.Is(err, g.ErrorInvalidInput) {
+	if err := h.service.SkipRecurring(
+		ctx,
+		actor,
+		recurringID,
+		due,
+	); err != nil &&
+		!errors.Is(err, g.ErrorInvalidInput) {
 		pageError(ctx, err)
 		return
 	}

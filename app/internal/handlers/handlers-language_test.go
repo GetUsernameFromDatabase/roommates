@@ -4,10 +4,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	g "roommates/internal/config"
-	"roommates/internal/routes"
 	"strings"
 	"testing"
+
+	g "roommates/internal/config"
+	"roommates/internal/routes"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/cookie"
@@ -37,7 +38,11 @@ func TestSetLanguage(t *testing.T) {
 			r.POST(routes.Language, (&DefaultHandler{}).SetLanguage)
 
 			form := url.Values{"language": {c.language}, g.QueryNext: {routes.Login}}
-			req := httptest.NewRequest(http.MethodPost, routes.Language, strings.NewReader(form.Encode()))
+			req := httptest.NewRequest(
+				http.MethodPost,
+				routes.Language,
+				strings.NewReader(form.Encode()),
+			)
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			if c.htmx {
 				req.Header.Set(g.HHK_HXRequest.String(), "true")

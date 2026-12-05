@@ -8,9 +8,10 @@ import (
 	"net/mail"
 	"net/url"
 	"os"
-	"roommates/internal/validators"
 	"strconv"
 	"strings"
+
+	"roommates/internal/validators"
 
 	"github.com/gin-gonic/gin"
 )
@@ -22,10 +23,12 @@ type EnvironmentVariableKey string
 
 // REQUIRED env key for postgreSQL database
 const (
-	EVK_DatabaseHost     EnvironmentVariableKey = "DATABASE_HOST"
-	EVK_DatabasePort     EnvironmentVariableKey = "DATABASE_PORT"
-	EVK_DatabaseName     EnvironmentVariableKey = "POSTGRES_DB"
-	EVK_DatabaseUser     EnvironmentVariableKey = "POSTGRES_USER"
+	EVK_DatabaseHost EnvironmentVariableKey = "DATABASE_HOST"
+	EVK_DatabasePort EnvironmentVariableKey = "DATABASE_PORT"
+	EVK_DatabaseName EnvironmentVariableKey = "POSTGRES_DB"
+	EVK_DatabaseUser EnvironmentVariableKey = "POSTGRES_USER"
+	// the name of an environment variable, not a credential
+	//nolint:gosec
 	EVK_DatabasePassword EnvironmentVariableKey = "POSTGRES_PASSWORD"
 	// pgxpool pool_max_conns, defaults to 10
 	EVK_DatabaseMaxConns EnvironmentVariableKey = "DATABASE_MAX_CONNS"
@@ -83,6 +86,8 @@ const (
 	// the app's own key, limited to the bucket, made by deploy/rustfs/app-key.sh;
 	// the root keys S3_ACCESS_KEY / S3_SECRET_KEY are for rustfs and backup only
 	EVK_AppS3AccessKey EnvironmentVariableKey = "APP_S3_ACCESS_KEY"
+	// the name of an environment variable, not a credential
+	//nolint:gosec
 	EVK_AppS3SecretKey EnvironmentVariableKey = "APP_S3_SECRET_KEY"
 	// defaults to us-east-1, RustFS ignores it
 	EVK_S3Region EnvironmentVariableKey = "S3_REGION"
@@ -102,7 +107,10 @@ const (
 // in development it defaults to https://localhost:[EVK_ServerPort]
 func GetAppBaseURL() string {
 	if IsDevelopment() {
-		return strings.TrimSuffix(EVK_AppBaseURL.Get("https://localhost:"+EVK_ServerPort.Get("8080")), "/")
+		return strings.TrimSuffix(
+			EVK_AppBaseURL.Get("https://localhost:"+EVK_ServerPort.Get("8080")),
+			"/",
+		)
 	}
 	return strings.TrimSuffix(EVK_AppBaseURL.MustGet(), "/")
 }
@@ -165,8 +173,12 @@ func CheckPublicEnv() error {
 	// providers refuse a sender outside a verified domain, compose falls back to noreply@localhost
 	from, err := mail.ParseAddress(EVK_SMTPFrom.Get(""))
 	if err != nil || strings.HasSuffix(from.Address, "@localhost") {
-		return fmt.Errorf("%s must be an address on your verified mail domain when %s is set, got %q",
-			EVK_SMTPFrom, EVK_TrustedPlatform, EVK_SMTPFrom.Get(""))
+		return fmt.Errorf(
+			"%s must be an address on your verified mail domain when %s is set, got %q",
+			EVK_SMTPFrom,
+			EVK_TrustedPlatform,
+			EVK_SMTPFrom.Get(""),
+		)
 	}
 	return nil
 }

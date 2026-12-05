@@ -462,8 +462,8 @@ templ noteToolButton(command, value, icon string, label locales.LK, key string) 
 	}
 	@tooltip.Tooltip() {
 		@button.Button(button.Props{
-			Variant:    button.VariantGhost,
-			Class:      "h-11 w-11 shrink-0 px-0 aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-[0_2px_0_var(--door-frame)]",
+			Variant: button.VariantGhost,
+			Class:   "h-11 w-11 shrink-0 px-0 aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-[0_2px_0_var(--door-frame)]",
 			// the trigger's id comes from the Tooltip around it, so it is read in here
 			Attributes: utils.MergeAttributes(tooltip.Trigger(ctx), attrs),
 		}) {

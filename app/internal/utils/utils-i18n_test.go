@@ -1,9 +1,10 @@
 package utils
 
 import (
-	"roommates/internal/locales"
 	"strings"
 	"testing"
+
+	"roommates/internal/locales"
 
 	"github.com/invopop/ctxi18n"
 )
@@ -20,7 +21,13 @@ func TestTUnescapesTextButNotArgs(t *testing.T) {
 		t.Fatalf("text newlines must be real, the username kept as is: %q", body)
 	}
 
-	if got := T(ctx, locales.LK_ActivityMemberJoinedYou, "Mari", "", "Someone"); got != "You joined the household" {
+	if got := T(
+		ctx,
+		locales.LK_ActivityMemberJoinedYou,
+		"Mari",
+		"",
+		"Someone",
+	); got != "You joined the household" {
 		t.Errorf("a text without verbs must ignore its args, got %q", got)
 	}
 

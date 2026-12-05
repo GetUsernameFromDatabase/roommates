@@ -80,12 +80,27 @@ func TestSplitEqual(t *testing.T) {
 func TestExpenseCleanField(t *testing.T) {
 	a, b := testUUID(1), testUUID(2)
 	member := func(id pgtype.UUID) dbqueries.ListActiveMembersRow {
-		return dbqueries.ListActiveMembersRow{UserID: id, Username: "", AvatarKey: nil, Role: "", JoinedAt: pgtype.Timestamptz{}}
+		return dbqueries.ListActiveMembersRow{
+			UserID:    id,
+			Username:  "",
+			AvatarKey: nil,
+			Role:      "",
+			JoinedAt:  pgtype.Timestamptz{},
+		}
 	}
 	members := []dbqueries.ListActiveMembersRow{member(a), member(b)}
 	valid := func() ExpenseInput {
-		return ExpenseInput{Title: "Milk", Amount: "10", Category: g.ExpenseCategories[0], IncurredOn: "2026-11-19",
-			Custom: false, Members: []pgtype.UUID{a, b}, Shares: map[pgtype.UUID]string{}, ListID: pgtype.UUID{}, ItemID: pgtype.UUID{}}
+		return ExpenseInput{
+			Title:      "Milk",
+			Amount:     "10",
+			Category:   g.ExpenseCategories[0],
+			IncurredOn: "2026-11-19",
+			Custom:     false,
+			Members:    []pgtype.UUID{a, b},
+			Shares:     map[pgtype.UUID]string{},
+			ListID:     pgtype.UUID{},
+			ItemID:     pgtype.UUID{},
+		}
 	}
 	for _, tc := range []struct {
 		name  string
@@ -119,9 +134,20 @@ func TestExpenseCleanField(t *testing.T) {
 func TestNetDebts(t *testing.T) {
 	a, b, c := testUUID(1), testUUID(2), testUUID(3)
 	row := func(from, to pgtype.UUID, cents int64) dbqueries.ListDebtItemsRow {
-		return dbqueries.ListDebtItemsRow{FromUser: from, FromName: from.String(), ToUser: to, ToName: to.String(),
-			ExpenseID: pgtype.UUID{}, Title: "", OnDate: pgtype.Date{}, AmountCents: cents,
-			Method: nil, Note: "", FromEdit: false, EditExpenseID: pgtype.UUID{}}
+		return dbqueries.ListDebtItemsRow{
+			FromUser:      from,
+			FromName:      from.String(),
+			ToUser:        to,
+			ToName:        to.String(),
+			ExpenseID:     pgtype.UUID{},
+			Title:         "",
+			OnDate:        pgtype.Date{},
+			AmountCents:   cents,
+			Method:        nil,
+			Note:          "",
+			FromEdit:      false,
+			EditExpenseID: pgtype.UUID{},
+		}
 	}
 	got := netDebts([]dbqueries.ListDebtItemsRow{
 		row(a, b, 500), row(b, a, 200), // a owes b 300
@@ -194,7 +220,8 @@ func TestExpenses(t *testing.T) {
 	if e.Expense.Title != "Electricity" || e.Expense.AmountCents != 1001 || len(e.Shares) != 2 {
 		t.Fatalf("expense = %+v", e)
 	}
-	if in := e.CopyInput([]pgtype.UUID{ownerM.UserID, memberM.UserID}); in.Custom || len(in.Members) != 2 {
+	in := e.CopyInput([]pgtype.UUID{ownerM.UserID, memberM.UserID})
+	if in.Custom || len(in.Members) != 2 {
 		t.Errorf("copy of an equal split = %+v", in)
 	}
 	_, err = s.GetExpense(ctx, strangerM, expenseID)
@@ -215,15 +242,29 @@ func TestExpenses(t *testing.T) {
 		}
 	}
 	wantDebt("after expense", 500)
-	if debts, _ := s.Debts(ctx, memberM); len(debts[0].Items) != 1 || debts[0].Items[0].Row.Title != "Electricity" || debts[0].Items[0].Row.ExpenseID != expenseID {
+	if debts, _ := s.Debts(
+		ctx,
+		memberM,
+	); len(debts[0].Items) != 1 || debts[0].Items[0].Row.Title != "Electricity" ||
+		debts[0].Items[0].Row.ExpenseID != expenseID {
 		t.Fatalf("breakdown = %+v", debts[0].Items)
 	}
 
 	wantErr(t, "member leaves owing", s.Leave(ctx, memberM), g.ErrorBalanceNotZero)
-	wantErr(t, "owner removes debtor", s.RemoveMember(ctx, ownerM, memberM.UserID), g.ErrorBalanceNotZero)
+	wantErr(
+		t,
+		"owner removes debtor",
+		s.RemoveMember(ctx, ownerM, memberM.UserID),
+		g.ErrorBalanceNotZero,
+	)
 
 	// only the payer marks a share paid
-	wantErr(t, "debtor marks own share", s.SetExpenseSharePaid(ctx, memberM, expenseID, memberM.UserID, true), g.ErrorNotFound)
+	wantErr(
+		t,
+		"debtor marks own share",
+		s.SetExpenseSharePaid(ctx, memberM, expenseID, memberM.UserID, true),
+		g.ErrorNotFound,
+	)
 	if err := s.SetExpenseSharePaid(ctx, ownerM, expenseID, memberM.UserID, true); err != nil {
 		t.Fatal(err)
 	}
@@ -234,16 +275,49 @@ func TestExpenses(t *testing.T) {
 	wantDebt("share unpaid again", 500)
 
 	// a settlement counts once the receiver confirms it
-	wantErr(t, "settle with self", s.CreateSettlement(ctx, memberM, memberM.UserID, "1", "cash", ""), g.ErrorInvalidInput)
-	wantErr(t, "settle with stranger", s.CreateSettlement(ctx, memberM, strangerM.UserID, "1", "cash", ""), g.ErrorInvalidInput)
+	wantErr(
+		t,
+		"settle with self",
+		s.CreateSettlement(ctx, memberM, memberM.UserID, "1", "cash", ""),
+		g.ErrorInvalidInput,
+	)
+	wantErr(
+		t,
+		"settle with stranger",
+		s.CreateSettlement(ctx, memberM, strangerM.UserID, "1", "cash", ""),
+		g.ErrorInvalidInput,
+	)
 	var fe FieldError
-	if err := s.CreateSettlement(ctx, memberM, ownerM.UserID, "1", "cheque", ""); !errors.As(err, &fe) || fe.Field != FieldMethod {
+	if err := s.CreateSettlement(
+		ctx,
+		memberM,
+		ownerM.UserID,
+		"1",
+		"cheque",
+		"",
+	); !errors.As(err, &fe) ||
+		fe.Field != FieldMethod {
 		t.Fatalf("unknown method: %v", err)
 	}
-	if err := s.CreateSettlement(ctx, memberM, ownerM.UserID, "1", "cash", strings.Repeat("x", MaxSettlementNoteLength+1)); !errors.As(err, &fe) || fe.Field != FieldNote {
+	if err := s.CreateSettlement(
+		ctx,
+		memberM,
+		ownerM.UserID,
+		"1",
+		"cash",
+		strings.Repeat("x", MaxSettlementNoteLength+1),
+	); !errors.As(err, &fe) ||
+		fe.Field != FieldNote {
 		t.Fatalf("long note: %v", err)
 	}
-	if err := s.CreateSettlement(ctx, memberM, ownerM.UserID, "3", "transfer", " rent "); err != nil {
+	if err := s.CreateSettlement(
+		ctx,
+		memberM,
+		ownerM.UserID,
+		"3",
+		"transfer",
+		" rent ",
+	); err != nil {
 		t.Fatal(err)
 	}
 	wantDebt("pending settlement", 500)
@@ -251,16 +325,27 @@ func TestExpenses(t *testing.T) {
 	if err != nil || len(pending) != 1 {
 		t.Fatalf("pending = %+v, %v", pending, err)
 	}
-	if p := pending[0]; p.Method == nil || *p.Method != "transfer" || p.Note != "rent" || p.Currency != ownerM.Currency {
+	if p := pending[0]; p.Method == nil || *p.Method != "transfer" || p.Note != "rent" ||
+		p.Currency != ownerM.Currency {
 		t.Fatalf("pending settlement = %+v", p)
 	}
 	wantErr(t, "sender confirms", s.ConfirmSettlement(ctx, memberM, pending[0].ID), g.ErrorNotFound)
-	wantErr(t, "stranger rejects", s.DeleteSettlement(ctx, strangerM, pending[0].ID), g.ErrorNotFound)
+	wantErr(
+		t,
+		"stranger rejects",
+		s.DeleteSettlement(ctx, strangerM, pending[0].ID),
+		g.ErrorNotFound,
+	)
 	if err := s.ConfirmSettlement(ctx, ownerM, pending[0].ID); err != nil {
 		t.Fatal(err)
 	}
 	wantDebt("confirmed settlement", 200)
-	wantErr(t, "confirmed cannot be deleted", s.DeleteSettlement(ctx, memberM, pending[0].ID), g.ErrorNotFound)
+	wantErr(
+		t,
+		"confirmed cannot be deleted",
+		s.DeleteSettlement(ctx, memberM, pending[0].ID),
+		g.ErrorNotFound,
+	)
 
 	// overpaying flips the debt
 	if err := s.CreateSettlement(ctx, memberM, ownerM.UserID, "2,50", "cash", ""); err != nil {
@@ -287,41 +372,85 @@ func TestExpenses(t *testing.T) {
 	wantDebt("settled up", 0)
 
 	// files attach to an expense and go with it
-	onExpense := FileTarget{NoteID: pgtype.UUID{}, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pizzaID, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}}
+	onExpense := FileTarget{
+		NoteID:         pgtype.UUID{},
+		ListID:         pgtype.UUID{},
+		ShoppingItemID: pgtype.UUID{},
+		ExpenseID:      pizzaID,
+		MessageID:      pgtype.UUID{},
+		EventID:        pgtype.UUID{},
+	}
 	_, err = s.UploadFile(ctx, strangerM, onExpense, "bill.txt", strings.NewReader("bill"), 4)
 	wantErr(t, "stranger attaches", err, g.ErrorNotFound)
-	if _, err := s.UploadFile(ctx, memberM, onExpense, "bill.txt", strings.NewReader("bill"), 4); err != nil {
+	if _, err := s.UploadFile(
+		ctx,
+		memberM,
+		onExpense,
+		"bill.txt",
+		strings.NewReader("bill"),
+		4,
+	); err != nil {
 		t.Fatal(err)
 	}
 	pizza, err := s.GetExpense(ctx, ownerM, pizzaID)
 	// one share is an equal split between one person
-	if in := pizza.CopyInput([]pgtype.UUID{ownerM.UserID, memberM.UserID}); err != nil || len(pizza.Files) != 1 || in.Custom || !slices.Equal(in.Members, []pgtype.UUID{memberM.UserID}) {
+	pizzaIn := pizza.CopyInput([]pgtype.UUID{ownerM.UserID, memberM.UserID})
+	if err != nil || len(pizza.Files) != 1 || pizzaIn.Custom ||
+		!slices.Equal(pizzaIn.Members, []pgtype.UUID{memberM.UserID}) {
 		t.Fatalf("pizza = %+v, %v", pizza, err)
 	}
-	wantErr(t, "member deletes payer's expense", s.DeleteExpense(ctx, memberM, pizzaID), g.ErrorNotFound)
+	wantErr(
+		t,
+		"member deletes payer's expense",
+		s.DeleteExpense(ctx, memberM, pizzaID),
+		g.ErrorNotFound,
+	)
 	if err := s.DeleteExpense(ctx, ownerM, pizzaID); err != nil {
 		t.Fatal(err)
 	}
 	files, _ := s.ListFiles(ctx, ownerM, FileFilter{})
-	if slices.ContainsFunc(files, func(f dbqueries.ListFilesRow) bool { return f.ExpenseID == pizzaID }) {
+	if slices.ContainsFunc(
+		files,
+		func(f dbqueries.ListFilesRow) bool { return f.ExpenseID == pizzaID },
+	) {
 		t.Error("file of a deleted expense is still listed")
 	}
 
-	// files can stay when their expense goes: only what it alone holds is kept, and a refused delete keeps nothing
+	// files can stay when their expense goes: only what it alone holds is kept,
+	// and a refused delete keeps nothing
 	keepingID, err := s.CreateExpense(ctx, ownerM, custom)
 	if err != nil {
 		t.Fatal(err)
 	}
-	onKeeping := FileTarget{NoteID: pgtype.UUID{}, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: keepingID, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}}
+	onKeeping := FileTarget{
+		NoteID:         pgtype.UUID{},
+		ListID:         pgtype.UUID{},
+		ShoppingItemID: pgtype.UUID{},
+		ExpenseID:      keepingID,
+		MessageID:      pgtype.UUID{},
+		EventID:        pgtype.UUID{},
+	}
 	alone, err := s.UploadFile(ctx, memberM, onKeeping, "alone.txt", strings.NewReader("bill"), 4)
 	if err != nil {
 		t.Fatal(err)
 	}
-	noteID, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Bills", BodyMD: "", Private: false}, nil)
+	noteID, err := s.CreateNote(
+		ctx,
+		ownerM,
+		NoteInput{Title: "Bills", BodyMD: "", Private: false},
+		nil,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	onNote := FileTarget{NoteID: noteID, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}}
+	onNote := FileTarget{
+		NoteID:         noteID,
+		ListID:         pgtype.UUID{},
+		ShoppingItemID: pgtype.UUID{},
+		ExpenseID:      pgtype.UUID{},
+		MessageID:      pgtype.UUID{},
+		EventID:        pgtype.UUID{},
+	}
 	both, err := s.UploadFile(ctx, ownerM, onNote, "both.txt", strings.NewReader("bill"), 4)
 	if err != nil {
 		t.Fatal(err)
@@ -329,7 +458,12 @@ func TestExpenses(t *testing.T) {
 	if err := s.AttachFile(ctx, ownerM, onKeeping, both); err != nil {
 		t.Fatal(err)
 	}
-	wantErr(t, "member deletes keeping files", s.DeleteExpenseKeepingFiles(ctx, memberM, keepingID), g.ErrorNotFound)
+	wantErr(
+		t,
+		"member deletes keeping files",
+		s.DeleteExpenseKeepingFiles(ctx, memberM, keepingID),
+		g.ErrorNotFound,
+	)
 	if f, err := s.GetFile(ctx, ownerM, alone); err != nil || f.Kept {
 		t.Fatalf("after the refused delete %+v, %v", f, err)
 	}
@@ -357,7 +491,12 @@ func TestExpenses(t *testing.T) {
 	if err := s.CreateSettlement(ctx, memberM, ownerM.UserID, "1", "cash", ""); err != nil {
 		t.Fatal(err)
 	}
-	wantErr(t, "member leaves with a pending settlement", s.Leave(ctx, memberM), g.ErrorBalanceNotZero)
+	wantErr(
+		t,
+		"member leaves with a pending settlement",
+		s.Leave(ctx, memberM),
+		g.ErrorBalanceNotZero,
+	)
 	pending, _ = s.ListPendingSettlements(ctx, memberM)
 	if err := s.DeleteSettlement(ctx, memberM, pending[0].ID); err != nil {
 		t.Fatal(err)
@@ -367,8 +506,18 @@ func TestExpenses(t *testing.T) {
 	}
 
 	// the settled balance of a former member does not change anymore
-	wantErr(t, "unpay former member's share", s.SetExpenseSharePaid(ctx, ownerM, expenseID, memberM.UserID, false), g.ErrorNotFound)
-	wantErr(t, "delete expense former member shared", s.DeleteExpense(ctx, ownerM, expenseID), g.ErrorNotFound)
+	wantErr(
+		t,
+		"unpay former member's share",
+		s.SetExpenseSharePaid(ctx, ownerM, expenseID, memberM.UserID, false),
+		g.ErrorNotFound,
+	)
+	wantErr(
+		t,
+		"delete expense former member shared",
+		s.DeleteExpense(ctx, ownerM, expenseID),
+		g.ErrorNotFound,
+	)
 	wantDebt("after leaving", 0)
 }
 
@@ -470,7 +619,8 @@ func TestConfirmWaitsForMarkInFlight(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck // no-op after commit
+	//nolint:errcheck // no-op after commit
+	defer tx.Rollback(ctx)
 	q := s.db.WithTx(tx)
 	sh, err := q.GetShareToMark(ctx, dbqueries.GetShareToMarkParams{
 		ExpenseID:   newer,
@@ -494,13 +644,23 @@ func TestConfirmWaitsForMarkInFlight(t *testing.T) {
 		if time.Now().After(deadline) {
 			t.Fatal("the confirm never waited for the mark")
 		}
-		if err := s.pool.QueryRow(ctx,
-			"SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1::int = ANY(pg_blocking_pids(pid)))", markPID,
+		if err := s.pool.QueryRow(
+			ctx,
+			"SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1::int = ANY(pg_blocking_pids(pid)))",
+			markPID,
 		).Scan(&blocked); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := payShare(ctx, q, ownerM.HouseholdID, newer, memberM.UserID, ownerM.UserID, sh.AmountCents); err != nil {
+	if _, err := payShare(
+		ctx,
+		q,
+		ownerM.HouseholdID,
+		newer,
+		memberM.UserID,
+		ownerM.UserID,
+		sh.AmountCents,
+	); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -560,7 +720,13 @@ func TestExpenseWaitsForLeave(t *testing.T) {
 func TestCopyInputFormOrder(t *testing.T) {
 	a, b, c := testUUID(1), testUUID(2), testUUID(3)
 	share := func(id pgtype.UUID, cents int64) dbqueries.ListExpenseSharesRow {
-		return dbqueries.ListExpenseSharesRow{UserID: id, Username: id.String(), AmountCents: cents, PaidAt: pgtype.Timestamptz{}, Active: true}
+		return dbqueries.ListExpenseSharesRow{
+			UserID:      id,
+			Username:    id.String(),
+			AmountCents: cents,
+			PaidAt:      pgtype.Timestamptz{},
+			Active:      true,
+		}
 	}
 	for _, tc := range []struct {
 		order  []pgtype.UUID
@@ -574,8 +740,16 @@ func TestCopyInputFormOrder(t *testing.T) {
 		{[]pgtype.UUID{a, c}, []dbqueries.ListExpenseSharesRow{share(a, 300), share(c, 701)}, true},
 	} {
 		e := Expense{
-			Expense: dbqueries.GetExpenseRow{ID: testUUID(9), Category: "other", Title: "Bill", AmountCents: 1001, Currency: "EUR",
-				IncurredOn: pgtype.Date{}, PayerID: b, PayerName: "b"},
+			Expense: dbqueries.GetExpenseRow{
+				ID:          testUUID(9),
+				Category:    "other",
+				Title:       "Bill",
+				AmountCents: 1001,
+				Currency:    "EUR",
+				IncurredOn:  pgtype.Date{},
+				PayerID:     b,
+				PayerName:   "b",
+			},
 			Shares: tc.shares,
 			Files:  nil,
 		}
@@ -631,8 +805,18 @@ func TestExpenseFilter(t *testing.T) {
 	want("default", ExpenseFilter{Query: "", Show: ""}, "Rent April")
 	want("unknown show is the default", ExpenseFilter{Query: "", Show: "x"}, "Rent April")
 	want("search stays in unpaid", ExpenseFilter{Query: " rent ", Show: ""}, "Rent April")
-	want("all", ExpenseFilter{Query: "", Show: ExpenseShowAll}, "Own lunch", "Rent April", "Rent March")
-	want("search all in any case", ExpenseFilter{Query: "rENT m", Show: ExpenseShowAll}, "Rent March")
+	want(
+		"all",
+		ExpenseFilter{Query: "", Show: ExpenseShowAll},
+		"Own lunch",
+		"Rent April",
+		"Rent March",
+	)
+	want(
+		"search all in any case",
+		ExpenseFilter{Query: "rENT m", Show: ExpenseShowAll},
+		"Rent March",
+	)
 	want("no match", ExpenseFilter{Query: "water", Show: ExpenseShowAll})
 }
 
@@ -655,7 +839,12 @@ func TestExpenseFilterLeftMember(t *testing.T) {
 	if o, err := s.GetExpensesOverview(ctx, ownerM, unpaid); err != nil || len(o.Expenses) != 0 {
 		t.Fatalf("after leaving = %+v, %v", o.Expenses, err)
 	}
-	if o, err := s.GetExpensesOverview(ctx, ownerM, ExpenseFilter{Query: "", Show: ExpenseShowAll}); err != nil || len(o.Expenses) != 2 {
+	if o, err := s.GetExpensesOverview(
+		ctx,
+		ownerM,
+		ExpenseFilter{Query: "", Show: ExpenseShowAll},
+	); err != nil ||
+		len(o.Expenses) != 2 {
 		t.Fatalf("all after leaving = %+v, %v", o.Expenses, err)
 	}
 }
@@ -675,7 +864,12 @@ func TestSettlementCoversShares(t *testing.T) {
 		t.Fatalf("debt = %+v, credit %d", d, d.Credit())
 	}
 
-	wantErr(t, "stranger marks", s.SetExpenseSharePaid(ctx, strangerM, first, memberM.UserID, true), g.ErrorNotFound)
+	wantErr(
+		t,
+		"stranger marks",
+		s.SetExpenseSharePaid(ctx, strangerM, first, memberM.UserID, true),
+		g.ErrorNotFound,
+	)
 	if err := s.SetExpenseSharePaid(ctx, memberM, first, memberM.UserID, true); err != nil {
 		t.Fatal(err)
 	}
@@ -685,10 +879,20 @@ func TestSettlementCoversShares(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantDebt("marking twice spends once", 1000)
-	wantErr(t, "only 5 left of the payment", s.SetExpenseSharePaid(ctx, memberM, second, memberM.UserID, true), g.ErrorNotFound)
+	wantErr(
+		t,
+		"only 5 left of the payment",
+		s.SetExpenseSharePaid(ctx, memberM, second, memberM.UserID, true),
+		g.ErrorNotFound,
+	)
 	wantPaid("the refused mark changes nothing", second, false)
 	wantDebt("the refused mark changes nothing", 1000)
-	wantErr(t, "debtor unmarks", s.SetExpenseSharePaid(ctx, memberM, first, memberM.UserID, false), g.ErrorNotFound)
+	wantErr(
+		t,
+		"debtor unmarks",
+		s.SetExpenseSharePaid(ctx, memberM, first, memberM.UserID, false),
+		g.ErrorNotFound,
+	)
 
 	if err := s.SetExpenseSharePaid(ctx, ownerM, first, memberM.UserID, false); err != nil {
 		t.Fatal(err)
@@ -703,10 +907,20 @@ func TestSettlementCoversShares(t *testing.T) {
 	wantDebt("paid in full", 0)
 	wantPaid("paid in full", first, true)
 	wantPaid("paid in full", second, true)
-	if o, err := s.GetExpensesOverview(ctx, ownerM, ExpenseFilter{Query: "", Show: ""}); err != nil || len(o.Expenses) != 0 || !o.HasExpenses {
+	if o, err := s.GetExpensesOverview(
+		ctx,
+		ownerM,
+		ExpenseFilter{Query: "", Show: ""},
+	); err != nil || len(o.Expenses) != 0 ||
+		!o.HasExpenses {
 		t.Fatalf("all paid, default overview = %+v, %v", o, err)
 	}
-	if o, err := s.GetExpensesOverview(ctx, ownerM, ExpenseFilter{Query: "", Show: ExpenseShowAll}); err != nil || len(o.Expenses) != 2 || !o.Expenses[0].FullyPaid {
+	if o, err := s.GetExpensesOverview(
+		ctx,
+		ownerM,
+		ExpenseFilter{Query: "", Show: ExpenseShowAll},
+	); err != nil || len(o.Expenses) != 2 ||
+		!o.Expenses[0].FullyPaid {
 		t.Fatalf("overview of all = %+v, %v", o, err)
 	}
 

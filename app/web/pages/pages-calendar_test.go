@@ -1,9 +1,10 @@
 package pages
 
 import (
-	"roommates/internal/services"
 	"testing"
 	"time"
+
+	"roommates/internal/services"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -34,8 +35,21 @@ func TestCalendarGrid(t *testing.T) {
 func TestCalendarAgendaMonths(t *testing.T) {
 	item := func(m time.Month, d int) services.CalendarItem {
 		on := time.Date(2026, m, d, 0, 0, 0, 0, time.UTC)
-		return services.CalendarItem{Kind: services.CalendarKindEvent, Date: on, Title: "", Location: "", AllDay: true, Clock: "", EndClock: "",
-			ID: pgtype.UUID{}, On: on, AssigneeName: "", AmountCents: 0, Overdue: false, Done: false}
+		return services.CalendarItem{
+			Kind:         services.CalendarKindEvent,
+			Date:         on,
+			Title:        "",
+			Location:     "",
+			AllDay:       true,
+			Clock:        "",
+			EndClock:     "",
+			ID:           pgtype.UUID{},
+			On:           on,
+			AssigneeName: "",
+			AmountCents:  0,
+			Overdue:      false,
+			Done:         false,
+		}
 	}
 	items := []services.CalendarItem{item(11, 28), item(11, 30), item(12, 2)}
 	headings := func(last time.Time) []bool {
@@ -50,7 +64,8 @@ func TestCalendarAgendaMonths(t *testing.T) {
 		t.Errorf("first block: %v", got)
 	}
 	// a block after one that showed November does not name it again
-	if got := headings(time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)); len(got) != 2 || got[0] || !got[1] {
+	got := headings(time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC))
+	if len(got) != 2 || got[0] || !got[1] {
 		t.Errorf("after November: %v", got)
 	}
 	// after a block that ended in October, November is named

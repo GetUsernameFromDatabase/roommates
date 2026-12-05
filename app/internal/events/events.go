@@ -7,11 +7,12 @@ package events
 
 import (
 	"context"
-	"roommates/internal/logger"
-	"roommates/internal/utils"
 	"strings"
 	"sync"
 	"time"
+
+	"roommates/internal/logger"
+	"roommates/internal/utils"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -22,7 +23,8 @@ var log = logger.Main.With().Str("package", "events").Logger()
 // Channel is the Postgres notification channel of the household triggers
 const Channel = "household_events"
 
-// topics sent by the notify_household triggers of the initial migration, and TopicRead by the chat service
+// topics sent by the notify_household triggers of the initial migration,
+// and TopicRead by the chat service
 const (
 	TopicShopping = "shopping"
 	TopicNotes    = "notes"
@@ -37,7 +39,17 @@ const (
 )
 
 // Topics are all topics, sent when events may have been missed
-var Topics = []string{TopicShopping, TopicNotes, TopicFiles, TopicExpenses, TopicPeople, TopicChat, TopicChores, TopicCalendar, TopicRead}
+var Topics = []string{
+	TopicShopping,
+	TopicNotes,
+	TopicFiles,
+	TopicExpenses,
+	TopicPeople,
+	TopicChat,
+	TopicChores,
+	TopicCalendar,
+	TopicRead,
+}
 
 // subscriberBuffer is how many topics wait for a slow subscriber, more are dropped,
 // the page refetches on the next one anyway
@@ -50,7 +62,11 @@ type Hub struct {
 }
 
 func NewHub() *Hub {
-	return &Hub{mu: sync.Mutex{}, subs: map[pgtype.UUID]map[chan string]struct{}{}, stopped: make(chan struct{})}
+	return &Hub{
+		mu:      sync.Mutex{},
+		subs:    map[pgtype.UUID]map[chan string]struct{}{},
+		stopped: make(chan struct{}),
+	}
 }
 
 // Stopped is closed once [Hub.Run] returns, so streams end on shutdown

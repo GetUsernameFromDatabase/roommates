@@ -64,7 +64,11 @@ func Thumbnail(r io.ReadSeeker, maxSide int) ([]byte, error) {
 
 	var buf bytes.Buffer
 	//exhaustruct:ignore
-	if err := jpeg.Encode(&buf, orient(dst, orientation), &jpeg.Options{Quality: jpegQuality}); err != nil {
+	if err := jpeg.Encode(
+		&buf,
+		orient(dst, orientation),
+		&jpeg.Options{Quality: jpegQuality},
+	); err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil

@@ -9,7 +9,14 @@ import (
 func TestBuildMessage(t *testing.T) {
 	from := &mail.Address{Name: "Roommates", Address: "noreply@example.com"}
 
-	raw, err := buildMessage(from, Message{To: "a@example.com", Subject: "Kinnita e-post", Body: "Tere õde\nhttps://x/y?token=abc"})
+	raw, err := buildMessage(
+		from,
+		Message{
+			To:      "a@example.com",
+			Subject: "Kinnita e-post",
+			Body:    "Tere õde\nhttps://x/y?token=abc",
+		},
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +31,10 @@ func TestBuildMessage(t *testing.T) {
 		t.Error("Message-ID should use the From domain")
 	}
 
-	_, err = buildMessage(from, Message{To: "a@example.com\r\nBcc: b@example.com", Subject: "x", Body: "x"})
+	_, err = buildMessage(
+		from,
+		Message{To: "a@example.com\r\nBcc: b@example.com", Subject: "x", Body: "x"},
+	)
 	if err == nil {
 		t.Error("newline in To must be rejected")
 	}

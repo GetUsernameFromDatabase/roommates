@@ -5,6 +5,10 @@ import (
 	"crypto/rand"
 	"errors"
 	"net/url"
+	"slices"
+	"strings"
+	"time"
+
 	g "roommates/internal/config"
 	"roommates/internal/db/dbqueries"
 	"roommates/internal/locales"
@@ -12,9 +16,6 @@ import (
 	"roommates/internal/push"
 	"roommates/internal/routes"
 	"roommates/internal/utils"
-	"slices"
-	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -44,8 +45,8 @@ func newInviteCode() string {
 // a whole pasted invite link is accepted too
 func NormalizeInviteCode(code string) string {
 	code = strings.TrimSpace(code)
-	if u, err := url.Parse(code); err == nil && u.Query().Has("code") {
-		code = u.Query().Get("code")
+	if u, err := url.Parse(code); err == nil && u.Query().Has(routes.ParamInviteCode) {
+		code = u.Query().Get(routes.ParamInviteCode)
 	}
 	return strings.ToUpper(strings.TrimSpace(code))
 }
@@ -56,7 +57,8 @@ func (s *DefaultService) inTx(ctx context.Context, fn func(q *dbqueries.Queries)
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck // no-op after commit
+	//nolint:errcheck // no-op after commit
+	defer tx.Rollback(ctx)
 
 	if err := fn(s.db.WithTx(tx)); err != nil {
 		return err
@@ -75,7 +77,11 @@ func noRowsAs(err, as error) error {
 
 // CreateHousehold creates a household with userID as its owner, in timeZone (the creator's
 // browser's) when that is one of [HouseholdSettings.TimeZones], else in the column's default
-func (s *DefaultService) CreateHousehold(ctx context.Context, userID pgtype.UUID, name, timeZone string) (pgtype.UUID, error) {
+func (s *DefaultService) CreateHousehold(
+	ctx context.Context,
+	userID pgtype.UUID,
+	name, timeZone string,
+) (pgtype.UUID, error) {
 	var householdID pgtype.UUID
 	err := s.inTx(ctx, func(q *dbqueries.Queries) error {
 		var err error
@@ -89,7 +95,10 @@ func (s *DefaultService) CreateHousehold(ctx context.Context, userID pgtype.UUID
 		if ok, err := q.IsTimeZone(ctx, timeZone); err != nil {
 			return err
 		} else if ok {
-			if err := q.SetHouseholdTimeZone(ctx, dbqueries.SetHouseholdTimeZoneParams{ID: householdID, TimeZone: timeZone}); err != nil {
+			if err := q.SetHouseholdTimeZone(
+				ctx,
+				dbqueries.SetHouseholdTimeZoneParams{ID: householdID, TimeZone: timeZone},
+			); err != nil {
 				return err
 			}
 		}
@@ -102,12 +111,18 @@ func (s *DefaultService) CreateHousehold(ctx context.Context, userID pgtype.UUID
 	return householdID, err
 }
 
-func (s *DefaultService) ListHouseholds(ctx context.Context, userID pgtype.UUID) ([]dbqueries.ListHouseholdsOfUserRow, error) {
+func (s *DefaultService) ListHouseholds(
+	ctx context.Context,
+	userID pgtype.UUID,
+) ([]dbqueries.ListHouseholdsOfUserRow, error) {
 	return s.db.ListHouseholdsOfUser(ctx, userID)
 }
 
 // GetMembership returns [g.ErrorNotFound] if the user is not an active member
-func (s *DefaultService) GetMembership(ctx context.Context, householdID, userID pgtype.UUID) (Membership, error) {
+func (s *DefaultService) GetMembership(
+	ctx context.Context,
+	householdID, userID pgtype.UUID,
+) (Membership, error) {
 	m, err := s.db.GetActiveMembership(ctx, dbqueries.GetActiveMembershipParams{
 		HouseholdID: householdID,
 		UserID:      userID,
@@ -125,7 +140,10 @@ type HouseholdOverview struct {
 	ShoppingLists []dbqueries.ListShoppingListsRow
 }
 
-func (s *DefaultService) GetHouseholdOverview(ctx context.Context, actor Membership) (HouseholdOverview, error) {
+func (s *DefaultService) GetHouseholdOverview(
+	ctx context.Context,
+	actor Membership,
+) (HouseholdOverview, error) {
 	var o HouseholdOverview
 	var err error
 	if o.Household, err = s.db.GetHousehold(ctx, actor.HouseholdID); err != nil {
@@ -178,7 +196,11 @@ func (s *DefaultService) createInvite(ctx context.Context, actor Membership) (st
 	return code, err
 }
 
-func (s *DefaultService) DeleteInvite(ctx context.Context, actor Membership, inviteID pgtype.UUID) error {
+func (s *DefaultService) DeleteInvite(
+	ctx context.Context,
+	actor Membership,
+	inviteID pgtype.UUID,
+) error {
 	if actor.Role != g.RoleOwner {
 		return g.ErrorForbidden
 	}
@@ -189,13 +211,20 @@ func (s *DefaultService) DeleteInvite(ctx context.Context, actor Membership, inv
 }
 
 // GetInvite returns [g.ErrorInviteInvalid] for unknown or expired codes
-func (s *DefaultService) GetInvite(ctx context.Context, code string) (dbqueries.GetInviteByCodeRow, error) {
+func (s *DefaultService) GetInvite(
+	ctx context.Context,
+	code string,
+) (dbqueries.GetInviteByCodeRow, error) {
 	invite, err := s.db.GetInviteByCode(ctx, NormalizeInviteCode(code))
 	return invite, noRowsAs(err, g.ErrorInviteInvalid)
 }
 
 // JoinWithInvite makes userID a member, an existing member keeps their role
-func (s *DefaultService) JoinWithInvite(ctx context.Context, code string, userID pgtype.UUID) (pgtype.UUID, error) {
+func (s *DefaultService) JoinWithInvite(
+	ctx context.Context,
+	code string,
+	userID pgtype.UUID,
+) (pgtype.UUID, error) {
 	code = NormalizeInviteCode(code)
 	var householdID pgtype.UUID
 	var joined Membership
@@ -238,24 +267,47 @@ func (s *DefaultService) JoinWithInvite(ctx context.Context, code string, userID
 		if err != nil {
 			return err
 		}
-		return logActivity(ctx, q, joined, ActivityEntry{Kind: g.ActMemberJoined, SubjectID: pgtype.UUID{}, TargetUserID: pgtype.UUID{}, Title: "", AmountCents: nil, Currency: ""})
+		return logActivity(
+			ctx,
+			q,
+			joined,
+			ActivityEntry{
+				Kind:         g.ActMemberJoined,
+				SubjectID:    pgtype.UUID{},
+				TargetUserID: pgtype.UUID{},
+				Title:        "",
+				AmountCents:  nil,
+				Currency:     "",
+			},
+		)
 	})
 	if err != nil {
 		return pgtype.UUID{}, err
 	}
 	// an existing member joined nobody new
 	if joined.UserID.Valid {
-		s.notifyHousehold(ctx, joined, nil, routes.HouseholdPeople, func(ctx context.Context, _ pgtype.UUID, actorName string) string {
-			return utils.T(ctx, locales.LK_OwnershipPushJoined, actorName)
-		})
+		s.notifyHousehold(
+			ctx,
+			joined,
+			nil,
+			routes.HouseholdPeople,
+			func(ctx context.Context, _ pgtype.UUID, actorName string) string {
+				return utils.T(ctx, locales.LK_OwnershipPushJoined, actorName)
+			},
+		)
 	}
 	return householdID, nil
 }
 
 // notifyHousehold sends a [g.NotifyHousehold] push about a change made by actor to userIDs,
 // or to the other members when nil, the notification opens the household page at the route
-func (s *DefaultService) notifyHousehold(ctx context.Context, actor Membership, userIDs []pgtype.UUID, route string,
-	body func(ctx context.Context, userID pgtype.UUID, actorName string) string) {
+func (s *DefaultService) notifyHousehold(
+	ctx context.Context,
+	actor Membership,
+	userIDs []pgtype.UUID,
+	route string,
+	body func(ctx context.Context, userID pgtype.UUID, actorName string) string,
+) {
 	if userIDs == nil {
 		var err error
 		if userIDs, err = s.otherMemberIDs(ctx, actor); err != nil {
@@ -264,14 +316,20 @@ func (s *DefaultService) notifyHousehold(ctx context.Context, actor Membership, 
 			return
 		}
 	}
-	s.notifyAsync(ctx, actor, g.NotifyHousehold, userIDs, func(ctx context.Context, userID pgtype.UUID, actorName, household string) push.Message {
-		return push.Message{
-			Title: household,
-			Body:  body(ctx, userID, actorName),
-			URL:   routes.URL(route, actor.HouseholdID),
-			Tag:   "household-" + actor.HouseholdID.String(),
-		}
-	})
+	s.notifyAsync(
+		ctx,
+		actor,
+		g.NotifyHousehold,
+		userIDs,
+		func(ctx context.Context, userID pgtype.UUID, actorName, household string) push.Message {
+			return push.Message{
+				Title: household,
+				Body:  body(ctx, userID, actorName),
+				URL:   routes.URL(route, actor.HouseholdID),
+				Tag:   "household-" + actor.HouseholdID.String(),
+			}
+		},
+	)
 }
 
 // -----------------------------------------------------------------------------
@@ -314,19 +372,42 @@ func leaveTx(ctx context.Context, q *dbqueries.Queries, actor Membership) error 
 	}); err != nil {
 		return err
 	}
-	return logActivity(ctx, q, actor, ActivityEntry{Kind: g.ActMemberLeft, SubjectID: pgtype.UUID{}, TargetUserID: pgtype.UUID{}, Title: "", AmountCents: nil, Currency: ""})
+	return logActivity(
+		ctx,
+		q,
+		actor,
+		ActivityEntry{
+			Kind:         g.ActMemberLeft,
+			SubjectID:    pgtype.UUID{},
+			TargetUserID: pgtype.UUID{},
+			Title:        "",
+			AmountCents:  nil,
+			Currency:     "",
+		},
+	)
 }
 
 // notifyLeft tells the other members that actor left
 func (s *DefaultService) notifyLeft(ctx context.Context, actor Membership) {
-	s.notifyHousehold(ctx, actor, nil, routes.HouseholdPeople, func(ctx context.Context, _ pgtype.UUID, actorName string) string {
-		return utils.T(ctx, locales.LK_OwnershipPushLeft, actorName)
-	})
+	s.notifyHousehold(
+		ctx,
+		actor,
+		nil,
+		routes.HouseholdPeople,
+		func(ctx context.Context, _ pgtype.UUID, actorName string) string {
+			return utils.T(ctx, locales.LK_OwnershipPushLeft, actorName)
+		},
+	)
 }
 
 // ownerActsOnMember checks that actor is an owner and target an active
 // member (not an owner), returns [g.ErrorNotFound] or [g.ErrorForbidden]
-func ownerActsOnMember(ctx context.Context, q *dbqueries.Queries, actor Membership, targetID pgtype.UUID) error {
+func ownerActsOnMember(
+	ctx context.Context,
+	q *dbqueries.Queries,
+	actor Membership,
+	targetID pgtype.UUID,
+) error {
 	if actor.Role != g.RoleOwner {
 		return g.ErrorForbidden
 	}
@@ -361,7 +442,11 @@ func ownerActsOnMember(ctx context.Context, q *dbqueries.Queries, actor Membersh
 // RemoveMember lets an owner remove a member, owners cannot be removed,
 // all invites are revoked so the removed member cannot rejoin with one,
 // see [g.ErrorBalanceNotZero]
-func (s *DefaultService) RemoveMember(ctx context.Context, actor Membership, targetID pgtype.UUID) error {
+func (s *DefaultService) RemoveMember(
+	ctx context.Context,
+	actor Membership,
+	targetID pgtype.UUID,
+) error {
 	err := s.inTx(ctx, func(q *dbqueries.Queries) error {
 		if err := ownerActsOnMember(ctx, q, actor, targetID); err != nil {
 			return err
@@ -378,7 +463,19 @@ func (s *DefaultService) RemoveMember(ctx context.Context, actor Membership, tar
 		}); err != nil {
 			return err
 		}
-		return logActivity(ctx, q, actor, ActivityEntry{Kind: g.ActMemberRemoved, SubjectID: pgtype.UUID{}, TargetUserID: targetID, Title: "", AmountCents: nil, Currency: ""})
+		return logActivity(
+			ctx,
+			q,
+			actor,
+			ActivityEntry{
+				Kind:         g.ActMemberRemoved,
+				SubjectID:    pgtype.UUID{},
+				TargetUserID: targetID,
+				Title:        "",
+				AmountCents:  nil,
+				Currency:     "",
+			},
+		)
 	})
 	if err != nil {
 		return err
@@ -394,23 +491,38 @@ func (s *DefaultService) RemoveMember(ctx context.Context, actor Membership, tar
 		log.Error().Err(err).Msg("could not list members for household push")
 		return nil
 	}
-	s.notifyHousehold(ctx, actor, ids, routes.HouseholdPeople, func(ctx context.Context, _ pgtype.UUID, actorName string) string {
-		return utils.T(ctx, locales.LK_OwnershipPushRemoved, actorName, target.Username)
-	})
+	s.notifyHousehold(
+		ctx,
+		actor,
+		ids,
+		routes.HouseholdPeople,
+		func(ctx context.Context, _ pgtype.UUID, actorName string) string {
+			return utils.T(ctx, locales.LK_OwnershipPushRemoved, actorName, target.Username)
+		},
+	)
 	// the removed member cannot open the household any more, so theirs links home
-	s.notifyAsync(ctx, actor, g.NotifyHousehold, []pgtype.UUID{targetID}, func(ctx context.Context, _ pgtype.UUID, actorName, household string) push.Message {
-		return push.Message{
-			Title: household,
-			Body:  utils.T(ctx, locales.LK_OwnershipPushRemovedYou, actorName),
-			URL:   "/",
-			Tag:   "household-" + actor.HouseholdID.String(),
-		}
-	})
+	s.notifyAsync(
+		ctx,
+		actor,
+		g.NotifyHousehold,
+		[]pgtype.UUID{targetID},
+		func(ctx context.Context, _ pgtype.UUID, actorName, household string) push.Message {
+			return push.Message{
+				Title: household,
+				Body:  utils.T(ctx, locales.LK_OwnershipPushRemovedYou, actorName),
+				URL:   "/",
+				Tag:   "household-" + actor.HouseholdID.String(),
+			}
+		},
+	)
 	return nil
 }
 
 // otherMemberIDs are the active members of actor's household but actor
-func (s *DefaultService) otherMemberIDs(ctx context.Context, actor Membership) ([]pgtype.UUID, error) {
+func (s *DefaultService) otherMemberIDs(
+	ctx context.Context,
+	actor Membership,
+) ([]pgtype.UUID, error) {
 	members, err := s.db.ListActiveMembers(ctx, actor.HouseholdID)
 	ids := []pgtype.UUID{}
 	for _, m := range members {
@@ -422,7 +534,11 @@ func (s *DefaultService) otherMemberIDs(ctx context.Context, actor Membership) (
 }
 
 // PromoteMember lets an owner make a member an owner
-func (s *DefaultService) PromoteMember(ctx context.Context, actor Membership, targetID pgtype.UUID) error {
+func (s *DefaultService) PromoteMember(
+	ctx context.Context,
+	actor Membership,
+	targetID pgtype.UUID,
+) error {
 	err := s.inTx(ctx, func(q *dbqueries.Queries) error {
 		if err := ownerActsOnMember(ctx, q, actor, targetID); err != nil {
 			return err
@@ -434,7 +550,19 @@ func (s *DefaultService) PromoteMember(ctx context.Context, actor Membership, ta
 		}); err != nil {
 			return err
 		}
-		return logActivity(ctx, q, actor, ActivityEntry{Kind: g.ActMemberPromoted, SubjectID: pgtype.UUID{}, TargetUserID: targetID, Title: "", AmountCents: nil, Currency: ""})
+		return logActivity(
+			ctx,
+			q,
+			actor,
+			ActivityEntry{
+				Kind:         g.ActMemberPromoted,
+				SubjectID:    pgtype.UUID{},
+				TargetUserID: targetID,
+				Title:        "",
+				AmountCents:  nil,
+				Currency:     "",
+			},
+		)
 	})
 	if err == nil {
 		s.notifyMadeOwner(ctx, actor, targetID)
@@ -442,15 +570,29 @@ func (s *DefaultService) PromoteMember(ctx context.Context, actor Membership, ta
 	return err
 }
 
-func (s *DefaultService) notifyMadeOwner(ctx context.Context, actor Membership, targetID pgtype.UUID) {
-	s.notifyHousehold(ctx, actor, []pgtype.UUID{targetID}, routes.HouseholdPeople, func(ctx context.Context, _ pgtype.UUID, actorName string) string {
-		return utils.T(ctx, locales.LK_OwnershipPushOwner, actorName)
-	})
+func (s *DefaultService) notifyMadeOwner(
+	ctx context.Context,
+	actor Membership,
+	targetID pgtype.UUID,
+) {
+	s.notifyHousehold(
+		ctx,
+		actor,
+		[]pgtype.UUID{targetID},
+		routes.HouseholdPeople,
+		func(ctx context.Context, _ pgtype.UUID, actorName string) string {
+			return utils.T(ctx, locales.LK_OwnershipPushOwner, actorName)
+		},
+	)
 }
 
 // TransferOwnership makes a member an owner and the actor a member in one go,
 // returns [g.ErrorForbidden] unless an owner hands over to an active member
-func (s *DefaultService) TransferOwnership(ctx context.Context, actor Membership, targetID pgtype.UUID) error {
+func (s *DefaultService) TransferOwnership(
+	ctx context.Context,
+	actor Membership,
+	targetID pgtype.UUID,
+) error {
 	err := s.inTx(ctx, func(q *dbqueries.Queries) error {
 		if err := ownerActsOnMember(ctx, q, actor, targetID); err != nil {
 			return err
@@ -470,7 +612,19 @@ func (s *DefaultService) TransferOwnership(ctx context.Context, actor Membership
 		}); err != nil {
 			return err
 		}
-		return logActivity(ctx, q, actor, ActivityEntry{Kind: g.ActOwnershipTransferred, SubjectID: pgtype.UUID{}, TargetUserID: targetID, Title: "", AmountCents: nil, Currency: ""})
+		return logActivity(
+			ctx,
+			q,
+			actor,
+			ActivityEntry{
+				Kind:         g.ActOwnershipTransferred,
+				SubjectID:    pgtype.UUID{},
+				TargetUserID: targetID,
+				Title:        "",
+				AmountCents:  nil,
+				Currency:     "",
+			},
+		)
 	})
 	if err == nil {
 		s.notifyMadeOwner(ctx, actor, targetID)
@@ -501,7 +655,19 @@ func (s *DefaultService) StepDown(ctx context.Context, actor Membership) error {
 		}); err != nil {
 			return err
 		}
-		return logActivity(ctx, q, actor, ActivityEntry{Kind: g.ActSteppedDown, SubjectID: pgtype.UUID{}, TargetUserID: pgtype.UUID{}, Title: "", AmountCents: nil, Currency: ""})
+		return logActivity(
+			ctx,
+			q,
+			actor,
+			ActivityEntry{
+				Kind:         g.ActSteppedDown,
+				SubjectID:    pgtype.UUID{},
+				TargetUserID: pgtype.UUID{},
+				Title:        "",
+				AmountCents:  nil,
+				Currency:     "",
+			},
+		)
 	})
 }
 
@@ -513,7 +679,11 @@ func PurgeDate(deletedAt pgtype.Timestamptz) time.Time {
 // DeleteHousehold lets an owner delete the household after typing its name, a mismatch is
 // a [FieldError] of [FieldName]; open debts do not stop it, the page warns about them,
 // the household stays read-only and restorable until [PurgeDate], its invites are gone at once
-func (s *DefaultService) DeleteHousehold(ctx context.Context, actor Membership, confirmName string) error {
+func (s *DefaultService) DeleteHousehold(
+	ctx context.Context,
+	actor Membership,
+	confirmName string,
+) error {
 	if actor.Role != g.RoleOwner {
 		return g.ErrorForbidden
 	}
@@ -534,20 +704,46 @@ func (s *DefaultService) DeleteHousehold(ctx context.Context, actor Membership, 
 		if err := q.SoftDeleteHousehold(ctx, actor.HouseholdID); err != nil {
 			return err
 		}
-		return logActivity(ctx, q, actor, ActivityEntry{Kind: g.ActHouseholdDeleted, SubjectID: pgtype.UUID{}, TargetUserID: pgtype.UUID{}, Title: h.Name, AmountCents: nil, Currency: ""})
+		return logActivity(
+			ctx,
+			q,
+			actor,
+			ActivityEntry{
+				Kind:         g.ActHouseholdDeleted,
+				SubjectID:    pgtype.UUID{},
+				TargetUserID: pgtype.UUID{},
+				Title:        h.Name,
+				AmountCents:  nil,
+				Currency:     "",
+			},
+		)
 	})
 	if err == nil {
 		purge := time.Now().Add(g.HouseholdPurgeAfter)
-		s.notifyHousehold(ctx, actor, nil, routes.Household, func(ctx context.Context, _ pgtype.UUID, actorName string) string {
-			return utils.T(ctx, locales.LK_OwnershipPushDeleted, actorName, utils.FormatDate(ctx, purge))
-		})
+		s.notifyHousehold(
+			ctx,
+			actor,
+			nil,
+			routes.Household,
+			func(ctx context.Context, _ pgtype.UUID, actorName string) string {
+				return utils.T(
+					ctx,
+					locales.LK_OwnershipPushDeleted,
+					actorName,
+					utils.FormatDate(ctx, purge),
+				)
+			},
+		)
 	}
 	return err
 }
 
 // RestoreHousehold lets an active owner undo [DefaultService.DeleteHousehold] before it is purged,
 // returns [g.ErrorNotFound] for non-members and [g.ErrorForbidden] for members
-func (s *DefaultService) RestoreHousehold(ctx context.Context, userID, householdID pgtype.UUID) error {
+func (s *DefaultService) RestoreHousehold(
+	ctx context.Context,
+	userID, householdID pgtype.UUID,
+) error {
 	var actor Membership
 	err := s.inTx(ctx, func(q *dbqueries.Queries) error {
 		if err := q.LockHousehold(ctx, householdID); err != nil {
@@ -570,12 +766,30 @@ func (s *DefaultService) RestoreHousehold(ctx context.Context, userID, household
 		if err := q.RestoreHousehold(ctx, householdID); err != nil {
 			return err
 		}
-		return logActivity(ctx, q, actor, ActivityEntry{Kind: g.ActHouseholdRestored, SubjectID: pgtype.UUID{}, TargetUserID: pgtype.UUID{}, Title: "", AmountCents: nil, Currency: ""})
+		return logActivity(
+			ctx,
+			q,
+			actor,
+			ActivityEntry{
+				Kind:         g.ActHouseholdRestored,
+				SubjectID:    pgtype.UUID{},
+				TargetUserID: pgtype.UUID{},
+				Title:        "",
+				AmountCents:  nil,
+				Currency:     "",
+			},
+		)
 	})
 	if err == nil && actor.DeletedAt.Valid {
-		s.notifyHousehold(ctx, actor, nil, routes.Household, func(ctx context.Context, _ pgtype.UUID, actorName string) string {
-			return utils.T(ctx, locales.LK_OwnershipPushRestored, actorName)
-		})
+		s.notifyHousehold(
+			ctx,
+			actor,
+			nil,
+			routes.Household,
+			func(ctx context.Context, _ pgtype.UUID, actorName string) string {
+				return utils.T(ctx, locales.LK_OwnershipPushRestored, actorName)
+			},
+		)
 	}
 	return err
 }
@@ -617,7 +831,10 @@ type HouseholdSettings struct {
 	Debts []Debt
 }
 
-func (s *DefaultService) GetHouseholdSettings(ctx context.Context, actor Membership) (HouseholdSettings, error) {
+func (s *DefaultService) GetHouseholdSettings(
+	ctx context.Context,
+	actor Membership,
+) (HouseholdSettings, error) {
 	h, err := s.db.GetHousehold(ctx, actor.HouseholdID)
 	if err != nil {
 		return HouseholdSettings{}, noRowsAs(err, g.ErrorNotFound)
@@ -631,7 +848,15 @@ func (s *DefaultService) GetHouseholdSettings(ctx context.Context, actor Members
 		return HouseholdSettings{}, err
 	}
 	zones, err := s.db.ListTimeZones(ctx)
-	return HouseholdSettings{Name: h.Name, Currency: h.Currency, TimeZone: h.TimeZone, TimeZones: zones, ReminderHour: int(h.ReminderHour), Settled: settled, Debts: debts}, err
+	return HouseholdSettings{
+		Name:         h.Name,
+		Currency:     h.Currency,
+		TimeZone:     h.TimeZone,
+		TimeZones:    zones,
+		ReminderHour: int(h.ReminderHour),
+		Settled:      settled,
+		Debts:        debts,
+	}, err
 }
 
 // ValidReminderHour is whether h is an hour of the day
@@ -640,7 +865,12 @@ func ValidReminderHour(h int) bool { return h >= 0 && h <= 23 }
 // UpdateHousehold lets an owner rename the household and change its currency, time zone and
 // reminder hour, returns [g.ErrorForbidden] for others, a [FieldError] for a bad field
 // and for a currency change while a debt is open, amounts would change their meaning
-func (s *DefaultService) UpdateHousehold(ctx context.Context, actor Membership, name, currency, timeZone string, reminderHour int) error {
+func (s *DefaultService) UpdateHousehold(
+	ctx context.Context,
+	actor Membership,
+	name, currency, timeZone string,
+	reminderHour int,
+) error {
 	if actor.Role != g.RoleOwner {
 		return g.ErrorForbidden
 	}
@@ -668,12 +898,36 @@ func (s *DefaultService) UpdateHousehold(ctx context.Context, actor Membership, 
 			return noRowsAs(err, g.ErrorNotFound)
 		}
 		if h.Name != name {
-			if err := logActivity(ctx, q, actor, ActivityEntry{Kind: g.ActHouseholdRenamed, SubjectID: pgtype.UUID{}, TargetUserID: pgtype.UUID{}, Title: name, AmountCents: nil, Currency: ""}); err != nil {
+			if err := logActivity(
+				ctx,
+				q,
+				actor,
+				ActivityEntry{
+					Kind:         g.ActHouseholdRenamed,
+					SubjectID:    pgtype.UUID{},
+					TargetUserID: pgtype.UUID{},
+					Title:        name,
+					AmountCents:  nil,
+					Currency:     "",
+				},
+			); err != nil {
 				return err
 			}
 		}
 		if h.Currency != currency {
-			if err := logActivity(ctx, q, actor, ActivityEntry{Kind: g.ActCurrencyChanged, SubjectID: pgtype.UUID{}, TargetUserID: pgtype.UUID{}, Title: currency, AmountCents: nil, Currency: ""}); err != nil {
+			if err := logActivity(
+				ctx,
+				q,
+				actor,
+				ActivityEntry{
+					Kind:         g.ActCurrencyChanged,
+					SubjectID:    pgtype.UUID{},
+					TargetUserID: pgtype.UUID{},
+					Title:        currency,
+					AmountCents:  nil,
+					Currency:     "",
+				},
+			); err != nil {
 				return err
 			}
 			settled, err := householdSettled(ctx, q, actor.HouseholdID)
@@ -688,9 +942,10 @@ func (s *DefaultService) UpdateHousehold(ctx context.Context, actor Membership, 
 			}
 		}
 		return q.UpdateHousehold(ctx, dbqueries.UpdateHouseholdParams{
-			Name:         name,
-			Currency:     currency,
-			TimeZone:     timeZone,
+			Name:     name,
+			Currency: currency,
+			TimeZone: timeZone,
+			//nolint:gosec // reminderHour passed ValidReminderHour
 			ReminderHour: int16(reminderHour),
 			ID:           actor.HouseholdID,
 		})

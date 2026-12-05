@@ -7,11 +7,12 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"syscall"
+
 	g "roommates/internal/config"
 	"roommates/internal/db"
 	"roommates/internal/locales"
 	"roommates/internal/logger"
-	"syscall"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -50,11 +51,16 @@ func main() {
 		ReadTimeout:       g.ReadTimeout,
 		IdleTimeout:       g.IdleTimeout,
 	}
-	ln, err := net.Listen("tcp", serverAddr)
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", serverAddr)
 	if err != nil {
 		log.Fatal().Err(err).Str("addr", serverAddr).Msg("cannot listen")
 	}
-	log.Info().Str("addr", ln.Addr().String()).Str("url", g.GetAppBaseURL()).Bool("tls", r.TrustedPlatform == "").Str("version", version).Msg("listening")
+	log.Info().
+		Str("addr", ln.Addr().String()).
+		Str("url", g.GetAppBaseURL()).
+		Bool("tls", r.TrustedPlatform == "").
+		Str("version", version).
+		Msg("listening")
 	serveErr := make(chan error, 1)
 	go func() {
 		if r.TrustedPlatform != "" {

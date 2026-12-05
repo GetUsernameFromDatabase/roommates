@@ -5,14 +5,15 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	g "roommates/internal/config"
-	"roommates/internal/db/dbqueries"
-	"roommates/internal/models"
-	"roommates/internal/routes"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	g "roommates/internal/config"
+	"roommates/internal/db/dbqueries"
+	"roommates/internal/models"
+	"roommates/internal/routes"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -26,15 +27,22 @@ func setTestPassword(t *testing.T, s *DefaultService, userID pgtype.UUID, passwo
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.db.UpdateUserPassword(t.Context(), dbqueries.UpdateUserPasswordParams{ID: userID, Password: string(hashed)}); err != nil {
+	if err := s.db.UpdateUserPassword(
+		t.Context(),
+		dbqueries.UpdateUserPasswordParams{ID: userID, Password: string(hashed)},
+	); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func addTestSession(t *testing.T, s *DefaultService, userID pgtype.UUID) {
 	t.Helper()
-	if _, err := s.pool.Exec(t.Context(), "INSERT INTO http_sessions (key, data, user_id) VALUES ($1, '', $2)",
-		"key-"+rand.Text(), userID); err != nil {
+	if _, err := s.pool.Exec(
+		t.Context(),
+		"INSERT INTO http_sessions (key, data, user_id) VALUES ($1, '', $2)",
+		"key-"+rand.Text(),
+		userID,
+	); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -59,7 +67,12 @@ func TestChangePassword(t *testing.T) {
 	}
 	changeToken := tokenOf(t, nextEmail(t, s).Body)
 
-	wantErr(t, "wrong current", s.ChangePassword(ctx, userID, "wrong", "New-pass1!"), g.ErrorInvalidCredential)
+	wantErr(
+		t,
+		"wrong current",
+		s.ChangePassword(ctx, userID, "wrong", "New-pass1!"),
+		g.ErrorInvalidCredential,
+	)
 	if n := sessionsOf(t, s, userID); n != 2 {
 		t.Fatalf("a refused change should sign nobody out, %d sessions left", n)
 	}
@@ -83,7 +96,12 @@ func TestChangePassword(t *testing.T) {
 	if n := pushDevicesOf(t, s, otherID); n != 1 {
 		t.Fatalf("other users' devices should stay, %d subscriptions left", n)
 	}
-	wantErr(t, "email change asked for with the old password", s.ConfirmEmailChange(ctx, changeToken), g.ErrorTokenInvalid)
+	wantErr(
+		t,
+		"email change asked for with the old password",
+		s.ConfirmEmailChange(ctx, changeToken),
+		g.ErrorTokenInvalid,
+	)
 }
 
 func TestSignOutEverywhere(t *testing.T) {
@@ -119,9 +137,24 @@ func TestChangeEmail(t *testing.T) {
 	}
 	newEmail := newTestEmail()
 
-	wantErr(t, "wrong password", s.RequestEmailChange(ctx, userID, "wrong", newEmail), g.ErrorInvalidCredential)
-	wantErr(t, "same email", s.RequestEmailChange(ctx, userID, "Pass-word1!", strings.ToUpper(user.Email)), ErrorEmailUnchanged)
-	wantErr(t, "taken email", s.RequestEmailChange(ctx, userID, "Pass-word1!", other.Email), g.ErrorAccountAlreadyExists)
+	wantErr(
+		t,
+		"wrong password",
+		s.RequestEmailChange(ctx, userID, "wrong", newEmail),
+		g.ErrorInvalidCredential,
+	)
+	wantErr(
+		t,
+		"same email",
+		s.RequestEmailChange(ctx, userID, "Pass-word1!", strings.ToUpper(user.Email)),
+		ErrorEmailUnchanged,
+	)
+	wantErr(
+		t,
+		"taken email",
+		s.RequestEmailChange(ctx, userID, "Pass-word1!", other.Email),
+		g.ErrorAccountAlreadyExists,
+	)
 	noEmail(t, s)
 
 	// a reset token is not an email change token
@@ -129,9 +162,19 @@ func TestChangeEmail(t *testing.T) {
 		t.Fatal(err)
 	}
 	resetToken := tokenOf(t, nextEmail(t, s).Body)
-	wantErr(t, "reset token used for change", s.ConfirmEmailChange(ctx, resetToken), g.ErrorTokenInvalid)
+	wantErr(
+		t,
+		"reset token used for change",
+		s.ConfirmEmailChange(ctx, resetToken),
+		g.ErrorTokenInvalid,
+	)
 
-	if err := s.RequestEmailChange(ctx, userID, "Pass-word1!", " "+strings.ToUpper(newEmail)); err != nil {
+	if err := s.RequestEmailChange(
+		ctx,
+		userID,
+		"Pass-word1!",
+		" "+strings.ToUpper(newEmail),
+	); err != nil {
 		t.Fatal(err)
 	}
 	msg := nextEmail(t, s)
@@ -159,7 +202,12 @@ func TestChangeEmail(t *testing.T) {
 	}
 	wantErr(t, "token reused", s.ConfirmEmailChange(ctx, token), g.ErrorTokenInvalid)
 	// the reset link went to the old address
-	wantErr(t, "reset after change", s.CheckPasswordResetToken(ctx, resetToken), g.ErrorTokenInvalid)
+	wantErr(
+		t,
+		"reset after change",
+		s.CheckPasswordResetToken(ctx, resetToken),
+		g.ErrorTokenInvalid,
+	)
 }
 
 // countRows runs a SELECT count(*) query
@@ -174,14 +222,26 @@ func countRows(t *testing.T, s *DefaultService, query string, args ...any) int {
 
 func isDeleted(t *testing.T, s *DefaultService, userID pgtype.UUID) bool {
 	t.Helper()
-	return countRows(t, s, "SELECT count(*) FROM users WHERE id = $1 AND deleted_at IS NOT NULL", userID) == 1
+	return countRows(
+		t,
+		s,
+		"SELECT count(*) FROM users WHERE id = $1 AND deleted_at IS NOT NULL",
+		userID,
+	) == 1
 }
 
 func wantBlocked(t *testing.T, step string, err error, lastOwner, unsettled []string) {
 	t.Helper()
 	var blocked AccountDeleteBlocked
-	if !errors.As(err, &blocked) || !slices.Equal(blocked.LastOwner, lastOwner) || !slices.Equal(blocked.Unsettled, unsettled) {
-		t.Fatalf("%s: got %#v, want last owner %v and unsettled %v", step, err, lastOwner, unsettled)
+	if !errors.As(err, &blocked) || !slices.Equal(blocked.LastOwner, lastOwner) ||
+		!slices.Equal(blocked.Unsettled, unsettled) {
+		t.Fatalf(
+			"%s: got %#v, want last owner %v and unsettled %v",
+			step,
+			err,
+			lastOwner,
+			unsettled,
+		)
 	}
 }
 
@@ -192,22 +252,58 @@ func TestDeleteAccountBlocked(t *testing.T) {
 	setTestPassword(t, s, ownerM.UserID, "Pass-word1!")
 	setTestPassword(t, s, memberM.UserID, "Pass-word1!")
 
-	wantErr(t, "wrong password", s.DeleteAccount(ctx, memberM.UserID, "wrong"), g.ErrorInvalidCredential)
-	wantBlocked(t, "last owner", s.DeleteAccount(ctx, ownerM.UserID, "Pass-word1!"), []string{"Flat"}, nil)
+	wantErr(
+		t,
+		"wrong password",
+		s.DeleteAccount(ctx, memberM.UserID, "wrong"),
+		g.ErrorInvalidCredential,
+	)
+	wantBlocked(
+		t,
+		"last owner",
+		s.DeleteAccount(ctx, ownerM.UserID, "Pass-word1!"),
+		[]string{"Flat"},
+		nil,
+	)
 
 	expense, _, _, _ := settlementHelpers(t, s, ownerM, memberM)
 	expense(ownerM, memberM, "10.00")
-	wantBlocked(t, "open balance", s.DeleteAccount(ctx, memberM.UserID, "Pass-word1!"), nil, []string{"Flat"})
+	wantBlocked(
+		t,
+		"open balance",
+		s.DeleteAccount(ctx, memberM.UserID, "Pass-word1!"),
+		nil,
+		[]string{"Flat"},
+	)
 	// one try names every reason, the owner is owed the 10.00 too
-	wantBlocked(t, "last owner and open balance", s.DeleteAccount(ctx, ownerM.UserID, "Pass-word1!"), []string{"Flat"}, []string{"Flat"})
+	wantBlocked(
+		t,
+		"last owner and open balance",
+		s.DeleteAccount(ctx, ownerM.UserID, "Pass-word1!"),
+		[]string{"Flat"},
+		[]string{"Flat"},
+	)
 
 	// a settlement waiting to be confirmed blocks without any debt
 	owner2M, member2M, _ := newTestHousehold(t, s)
 	setTestPassword(t, s, member2M.UserID, "Pass-word1!")
-	if err := s.CreateSettlement(ctx, member2M, owner2M.UserID, "5.00", "transfer", ""); err != nil {
+	if err := s.CreateSettlement(
+		ctx,
+		member2M,
+		owner2M.UserID,
+		"5.00",
+		"transfer",
+		"",
+	); err != nil {
 		t.Fatal(err)
 	}
-	wantBlocked(t, "pending settlement", s.DeleteAccount(ctx, member2M.UserID, "Pass-word1!"), nil, []string{"Flat"})
+	wantBlocked(
+		t,
+		"pending settlement",
+		s.DeleteAccount(ctx, member2M.UserID, "Pass-word1!"),
+		nil,
+		[]string{"Flat"},
+	)
 
 	// a blocked delete changes nothing
 	for _, m := range []Membership{ownerM, memberM, member2M} {
@@ -231,7 +327,12 @@ func TestDeleteAndRestoreAccount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustCreateChore(t, s, ownerM, everyDayChore("Bins", g.RotationFixed, userID, ownerM.UserID, userID))
+	mustCreateChore(
+		t,
+		s,
+		ownerM,
+		everyDayChore("Bins", g.RotationFixed, userID, ownerM.UserID, userID),
+	)
 	in := eventInput("Party", time.Now())
 	in.Members = []pgtype.UUID{ownerM.UserID, userID}
 	mustCreateEvent(t, s, ownerM, in)
@@ -250,7 +351,13 @@ func TestDeleteAndRestoreAccount(t *testing.T) {
 	_, err = s.GetMembership(ctx, memberM.HouseholdID, userID)
 	wantErr(t, "membership of the shared household", err, g.ErrorNotFound)
 	for _, table := range []string{"event_members", "chore_members"} {
-		if n := countRows(t, s, "SELECT count(*) FROM "+table+" WHERE household_id = $1 AND user_id = $2", memberM.HouseholdID, userID); n != 0 {
+		if n := countRows(
+			t,
+			s,
+			"SELECT count(*) FROM "+table+" WHERE household_id = $1 AND user_id = $2",
+			memberM.HouseholdID,
+			userID,
+		); n != 0 {
 			t.Fatalf("%d %s rows left", n, table)
 		}
 	}
@@ -261,7 +368,12 @@ func TestDeleteAndRestoreAccount(t *testing.T) {
 	if n := sessionsOf(t, s, userID); n != 0 {
 		t.Fatalf("%d sessions left", n)
 	}
-	if n := countRows(t, s, "SELECT count(*) FROM push_subscriptions WHERE user_id = $1", userID); n != 0 {
+	if n := countRows(
+		t,
+		s,
+		"SELECT count(*) FROM push_subscriptions WHERE user_id = $1",
+		userID,
+	); n != 0 {
 		t.Fatalf("%d push subscriptions left", n)
 	}
 	if msg := nextEmail(t, s); msg.To != user.Email {
@@ -286,28 +398,49 @@ func TestEraseDeletedAccounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	private, err := s.CreateNote(ctx, memberM, NoteInput{Title: "Diary", BodyMD: "", Private: true}, nil)
+	private, err := s.CreateNote(
+		ctx,
+		memberM,
+		NoteInput{Title: "Diary", BodyMD: "", Private: true},
+		nil,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	shared, err := s.CreateNote(ctx, memberM, NoteInput{Title: "Wifi", BodyMD: "", Private: false}, nil)
+	shared, err := s.CreateNote(
+		ctx,
+		memberM,
+		NoteInput{Title: "Wifi", BodyMD: "", Private: false},
+		nil,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
 	expense, _, _, _ := settlementHelpers(t, s, ownerM, memberM)
 	expenseID := expense(memberM, ownerM, "10.00")
 	avatarKey := "avatars/" + rand.Text()
-	if err := s.db.SetUserAvatar(ctx, dbqueries.SetUserAvatarParams{ID: userID, AvatarKey: &avatarKey}); err != nil {
+	if err := s.db.SetUserAvatar(
+		ctx,
+		dbqueries.SetUserAvatarParams{ID: userID, AvatarKey: &avatarKey},
+	); err != nil {
 		t.Fatal(err)
 	}
 	addTestSession(t, s, userID)
-	if _, err := s.pool.Exec(ctx, `UPDATE users SET payee_name = 'Me', payee_iban = 'EE00', language = 'en',
-		email_validated = TRUE, deleted_at = now() - interval '31 days' WHERE id = $1`, userID); err != nil {
+	if _, err := s.pool.Exec(
+		ctx,
+		`UPDATE users SET payee_name = 'Me', payee_iban = 'EE00', language = 'en',
+		email_validated = TRUE, deleted_at = now() - interval '31 days' WHERE id = $1`,
+		userID,
+	); err != nil {
 		t.Fatal(err)
 	}
 	// still within the grace period
 	recentID := newTestUser(t, s)
-	if _, err := s.pool.Exec(ctx, "UPDATE users SET deleted_at = now() - interval '29 days' WHERE id = $1", recentID); err != nil {
+	if _, err := s.pool.Exec(
+		ctx,
+		"UPDATE users SET deleted_at = now() - interval '29 days' WHERE id = $1",
+		recentID,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -318,12 +451,27 @@ func TestEraseDeletedAccounts(t *testing.T) {
 	var avatar, payeeName, payeeIBAN, language *string
 	var validated bool
 	if err := s.pool.QueryRow(ctx, `SELECT username, email, password, avatar_key, payee_name, payee_iban, language, email_validated
-		FROM users WHERE id = $1`, userID).Scan(&username, &email, &password, &avatar, &payeeName, &payeeIBAN, &language, &validated); err != nil {
+		FROM users WHERE id = $1`, userID).
+		Scan(&username, &email, &password, &avatar, &payeeName, &payeeIBAN, &language, &validated); err != nil {
 		t.Fatal(err)
 	}
-	if username != "" || email != userID.String()+"@erased.invalid" || password != "" || avatar != nil ||
-		payeeName != nil || payeeIBAN != nil || language != nil || validated {
-		t.Fatalf("not wiped: %q %q %q %v %v %v %v %v", username, email, password, avatar, payeeName, payeeIBAN, language, validated)
+	if username != "" || email != userID.String()+"@erased.invalid" || password != "" ||
+		avatar != nil ||
+		payeeName != nil ||
+		payeeIBAN != nil ||
+		language != nil ||
+		validated {
+		t.Fatalf(
+			"not wiped: %q %q %q %v %v %v %v %v",
+			username,
+			email,
+			password,
+			avatar,
+			payeeName,
+			payeeIBAN,
+			language,
+			validated,
+		)
 	}
 	if recent, err := s.GetUser(ctx, recentID); err != nil || recent.Username != "test" {
 		t.Fatalf("account within the grace period erased: %+v, %v", recent, err)
@@ -339,7 +487,12 @@ func TestEraseDeletedAccounts(t *testing.T) {
 	if _, err := s.GetExpense(ctx, ownerM, expenseID); err != nil {
 		t.Fatalf("expense removed: %v", err)
 	}
-	if n := countRows(t, s, "SELECT count(*) FROM file_purges WHERE object_key = $1", avatarKey); n != 1 {
+	if n := countRows(
+		t,
+		s,
+		"SELECT count(*) FROM file_purges WHERE object_key = $1",
+		avatarKey,
+	); n != 1 {
 		t.Fatal("avatar purge not queued")
 	}
 	if n := sessionsOf(t, s, userID); n != 0 {
@@ -387,7 +540,10 @@ func TestEmailChangeTakenAtConfirm(t *testing.T) {
 	}
 	token := tokenOf(t, nextEmail(t, s).Body)
 	// someone else took the address after the link was sent
-	if err := s.db.UpdateUserEmail(ctx, dbqueries.UpdateUserEmailParams{ID: otherID, Email: newEmail}); err != nil {
+	if err := s.db.UpdateUserEmail(
+		ctx,
+		dbqueries.UpdateUserEmailParams{ID: otherID, Email: newEmail},
+	); err != nil {
 		t.Fatal(err)
 	}
 	wantErr(t, "taken at confirm", s.ConfirmEmailChange(ctx, token), g.ErrorAccountAlreadyExists)

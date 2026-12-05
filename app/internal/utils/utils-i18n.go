@@ -4,8 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"roommates/internal/locales"
 	"strings"
+
+	"roommates/internal/locales"
 
 	"github.com/invopop/ctxi18n/i18n"
 )
@@ -14,7 +15,8 @@ import (
 // which forces key type
 func T(ctx context.Context, key locales.LK, args ...any) string {
 	s := unescapeJSON(i18n.T(ctx, key.String()))
-	// a text that uses none of its args ("You left the household") would get fmt's %!(EXTRA ...) appended
+	// a text that uses none of its args ("You left the household")
+	// would get fmt's %!(EXTRA ...) appended
 	if len(args) == 0 || !strings.Contains(s, "%") {
 		return s
 	}
@@ -24,12 +26,11 @@ func T(ctx context.Context, key locales.LK, args ...any) string {
 // N is a wrapper of [i18n.N]
 // which forces key type
 //
-// i18nMap ([i18n.M]) fills %{name} placeholders when there are no args,
-// otherwise args fill the fmt verbs
-func N(ctx context.Context, key locales.LK, count int, i18nMap i18n.M, args ...any) string {
+// count fills %{count} when there are no args, otherwise args fill the fmt verbs
+func N(ctx context.Context, key locales.LK, count int, args ...any) string {
 	s := unescapeJSON(i18n.N(ctx, key.String(), count))
 	if len(args) == 0 {
-		return i18nMap.Replace(s)
+		return i18n.M{"count": count}.Replace(s)
 	}
 	return fmt.Sprintf(s, args...)
 }

@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"fmt"
+
 	g "roommates/internal/config"
 	"roommates/internal/db/dbqueries"
 
@@ -25,8 +26,14 @@ type ActivityEntry struct {
 }
 
 // logActivity records e as done by actor, callers pass the q of their own transaction so a
-// change and its entry stand or fall together; it is an error for e.Kind not to be in [g.ActivityGroup]
-func logActivity(ctx context.Context, q *dbqueries.Queries, actor Membership, e ActivityEntry) error {
+// change and its entry stand or fall together;
+// it is an error for e.Kind not to be in [g.ActivityGroup]
+func logActivity(
+	ctx context.Context,
+	q *dbqueries.Queries,
+	actor Membership,
+	e ActivityEntry,
+) error {
 	grp, ok := g.ActivityGroup[e.Kind]
 	if !ok {
 		return fmt.Errorf("unknown activity kind %q", e.Kind)
@@ -49,29 +56,63 @@ func logActivity(ctx context.Context, q *dbqueries.Queries, actor Membership, e 
 }
 
 // expenseOf reads the expense a log entry is about, [g.ErrorNotFound] if it is not in the household
-func expenseOf(ctx context.Context, q *dbqueries.Queries, householdID, id pgtype.UUID) (dbqueries.GetExpenseRow, error) {
+func expenseOf(
+	ctx context.Context,
+	q *dbqueries.Queries,
+	householdID, id pgtype.UUID,
+) (dbqueries.GetExpenseRow, error) {
 	e, err := q.GetExpense(ctx, dbqueries.GetExpenseParams{ID: id, HouseholdID: householdID})
 	return e, noRowsAs(err, g.ErrorNotFound)
 }
 
 // listName reads the name of a shopping list, [g.ErrorNotFound] if it is not in the household
-func listName(ctx context.Context, q *dbqueries.Queries, householdID, id pgtype.UUID) (string, error) {
-	l, err := q.GetShoppingList(ctx, dbqueries.GetShoppingListParams{ID: id, HouseholdID: householdID})
+func listName(
+	ctx context.Context,
+	q *dbqueries.Queries,
+	householdID, id pgtype.UUID,
+) (string, error) {
+	l, err := q.GetShoppingList(
+		ctx,
+		dbqueries.GetShoppingListParams{ID: id, HouseholdID: householdID},
+	)
 	return l.Name, noRowsAs(err, g.ErrorNotFound)
 }
 
 // logShare logs that the share of userID in an expense was marked paid or unpaid
-func logShare(ctx context.Context, q *dbqueries.Queries, actor Membership, kind string, expenseID, userID pgtype.UUID, cents int64) error {
+func logShare(
+	ctx context.Context,
+	q *dbqueries.Queries,
+	actor Membership,
+	kind string,
+	expenseID, userID pgtype.UUID,
+	cents int64,
+) error {
 	e, err := expenseOf(ctx, q, actor.HouseholdID, expenseID)
 	if err != nil {
 		return err
 	}
-	return logActivity(ctx, q, actor, ActivityEntry{Kind: kind, SubjectID: expenseID, TargetUserID: userID, Title: e.Title, AmountCents: &cents, Currency: e.Currency})
+	return logActivity(
+		ctx,
+		q,
+		actor,
+		ActivityEntry{
+			Kind:         kind,
+			SubjectID:    expenseID,
+			TargetUserID: userID,
+			Title:        e.Title,
+			AmountCents:  &cents,
+			Currency:     e.Currency,
+		},
+	)
 }
 
 // ListActivity returns [ActivityPageSize] rows of the actor's household, newest first, after before
 // (the first page for a zero Cursor); rows about what the actor may not see are left out
-func (s *DefaultService) ListActivity(ctx context.Context, actor Membership, before Cursor) ([]ActivityRow, error) {
+func (s *DefaultService) ListActivity(
+	ctx context.Context,
+	actor Membership,
+	before Cursor,
+) ([]ActivityRow, error) {
 	return s.db.ListActivity(ctx, dbqueries.ListActivityParams{
 		HouseholdID: actor.HouseholdID,
 		BeforeAt:    before.At,

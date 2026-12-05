@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"net/http"
+
 	g "roommates/internal/config"
 	"roommates/internal/locales"
 	"roommates/internal/routes"
@@ -33,7 +34,8 @@ func (h *DefaultHandler) SetAvatar(ctx *gin.Context) {
 			InternalError(ctx, openErr)
 			return
 		}
-		defer f.Close() //nolint:errcheck // read only
+		//nolint:errcheck // read only
+		defer f.Close()
 		err = h.service.SetAvatar(ctx, userID, f, header.Size)
 	}
 	c := ctx.Request.Context()
@@ -42,7 +44,11 @@ func (h *DefaultHandler) SetAvatar(ctx *gin.Context) {
 		path, _ := settingsPath(ctx)
 		stay(ctx, path)
 	case errors.Is(err, g.ErrorFileTooLarge):
-		h.renderSettings(ctx, http.StatusRequestEntityTooLarge, utils.T(c, locales.LK_FilesTooLarge, services.MaxFileSize>>20))
+		h.renderSettings(
+			ctx,
+			http.StatusRequestEntityTooLarge,
+			utils.T(c, locales.LK_FilesTooLarge, services.MaxFileSize>>20),
+		)
 	case errors.Is(err, g.ErrorInvalidInput):
 		h.renderSettings(ctx, http.StatusUnprocessableEntity, utils.T(c, locales.LK_AvatarInvalid))
 	default:
@@ -86,8 +92,9 @@ func (h *DefaultHandler) DownloadAvatar(ctx *gin.Context) {
 		InternalError(ctx, err)
 		return
 	}
-	defer body.Close() //nolint:errcheck // read only
+	//nolint:errcheck // read only
+	defer body.Close()
 	ctx.DataFromReader(http.StatusOK, -1, "image/jpeg", body, map[string]string{
-		"Cache-Control": g.CachePrivateImmutable,
+		g.HHK_CacheControl.String(): g.CachePrivateImmutable,
 	})
 }

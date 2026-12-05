@@ -4,10 +4,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	g "roommates/internal/config"
-	"roommates/internal/routes"
 	"strings"
 	"testing"
+
+	g "roommates/internal/config"
+	"roommates/internal/routes"
 
 	"github.com/gin-gonic/gin"
 )
@@ -26,7 +27,11 @@ func TestSetAppearance(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			form := url.Values{"theme": {"plain"}, "mode": {"dark"}, g.QueryNext: {routes.Settings}}
-			req := httptest.NewRequest(http.MethodPost, routes.Appearance, strings.NewReader(form.Encode()))
+			req := httptest.NewRequest(
+				http.MethodPost,
+				routes.Appearance,
+				strings.NewReader(form.Encode()),
+			)
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			if c.htmx {
 				req.Header.Set(g.HHK_HXRequest.String(), "true")
@@ -52,7 +57,8 @@ func TestSetAppearance(t *testing.T) {
 			for _, cookie := range res.Cookies() {
 				cookies[cookie.Name] = cookie.Value
 			}
-			if cookies[g.CookieTheme.String()] != "plain" || cookies[g.CookieMode.String()] != "dark" {
+			if cookies[g.CookieTheme.String()] != "plain" ||
+				cookies[g.CookieMode.String()] != "dark" {
 				t.Errorf("cookies = %v, want theme plain and mode dark", cookies)
 			}
 		})

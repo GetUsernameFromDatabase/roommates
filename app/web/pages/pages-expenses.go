@@ -3,14 +3,15 @@ package pages
 import (
 	"context"
 	"net/url"
+	"slices"
+	"strings"
+
 	g "roommates/internal/config"
 	"roommates/internal/db/dbqueries"
 	"roommates/internal/locales"
 	"roommates/internal/routes"
 	"roommates/internal/services"
 	"roommates/internal/utils"
-	"slices"
-	"strings"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -26,7 +27,7 @@ func amountValue(ctx context.Context, s string) string {
 
 // newExpenseURL opens the expense form with title filled in
 func newExpenseURL(householdID, listID, itemID pgtype.UUID) string {
-	q := url.Values{"list": {routes.ShortUUID(listID)}}
+	q := url.Values{routes.ParamList: {routes.ShortUUID(listID)}}
 	if itemID.Valid {
 		q.Set("item", routes.ShortUUID(itemID))
 	}
@@ -117,15 +118,31 @@ func pairPhrase(ctx context.Context, actor services.Membership, fromID pgtype.UU
 }
 
 // paidByLine is "Paid by <payer> on <day>", or by you
-func paidByLine(ctx context.Context, actor services.Membership, payerID pgtype.UUID, payerName string, day pgtype.Date) string {
+func paidByLine(
+	ctx context.Context,
+	actor services.Membership,
+	payerID pgtype.UUID,
+	payerName string,
+	day pgtype.Date,
+) string {
 	if payerID == actor.UserID {
 		return utils.T(ctx, locales.LK_ExpensesPaidByYou, formatDay(ctx, day))
 	}
-	return utils.T(ctx, locales.LK_ExpensesPaidBy, utils.MemberName(ctx, payerName), formatDay(ctx, day))
+	return utils.T(
+		ctx,
+		locales.LK_ExpensesPaidBy,
+		utils.MemberName(ctx, payerName),
+		formatDay(ctx, day),
+	)
 }
 
 // personName is name, or "You" for the actor
-func personName(ctx context.Context, actor services.Membership, id pgtype.UUID, name string) string {
+func personName(
+	ctx context.Context,
+	actor services.Membership,
+	id pgtype.UUID,
+	name string,
+) string {
 	if id == actor.UserID {
 		return utils.T(ctx, locales.LK_ExpensesYou)
 	}

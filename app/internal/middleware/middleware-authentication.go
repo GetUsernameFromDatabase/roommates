@@ -3,6 +3,7 @@ package middleware
 import (
 	"net/http"
 	"net/url"
+
 	g "roommates/internal/config"
 	"roommates/internal/routes"
 	"roommates/internal/sessions"

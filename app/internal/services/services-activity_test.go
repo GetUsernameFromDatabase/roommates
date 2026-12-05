@@ -3,13 +3,14 @@ package services
 import (
 	"bytes"
 	"context"
+	"strings"
+	"testing"
+	"time"
+
 	g "roommates/internal/config"
 	"roommates/internal/db/dbqueries"
 	"roommates/internal/routes"
 	"roommates/internal/utils"
-	"strings"
-	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -17,7 +18,14 @@ import (
 // a cursor goes through a ?before= link unchanged, to the microsecond postgres keeps
 func TestCursorRoundTrip(t *testing.T) {
 	id, _ := utils.ParseUUID("0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b")
-	c := Cursor{At: pgtype.Timestamptz{Time: time.UnixMicro(1732371234567890), Valid: true, InfinityModifier: pgtype.Finite}, ID: id}
+	c := Cursor{
+		At: pgtype.Timestamptz{
+			Time:             time.UnixMicro(1732371234567890),
+			Valid:            true,
+			InfinityModifier: pgtype.Finite,
+		},
+		ID: id,
+	}
 	got, err := ParseCursor(c.String())
 	if err != nil || !got.At.Time.Equal(c.At.Time) || !got.At.Valid || got.ID != c.ID {
 		t.Fatalf("%q -> %+v, %v", c.String(), got, err)
@@ -40,27 +48,56 @@ func TestActivity(t *testing.T) {
 
 	log := func(actor Membership, e ActivityEntry) {
 		t.Helper()
-		if err := s.inTx(ctx, func(q *dbqueries.Queries) error { return logActivity(ctx, q, actor, e) }); err != nil {
+		if err := s.inTx(
+			ctx,
+			func(q *dbqueries.Queries) error { return logActivity(ctx, q, actor, e) },
+		); err != nil {
 			t.Fatal(err)
 		}
 	}
 	err := s.inTx(ctx, func(q *dbqueries.Queries) error {
-		return logActivity(ctx, q, ownerM, ActivityEntry{Kind: "nope", SubjectID: pgtype.UUID{}, TargetUserID: pgtype.UUID{}, Title: "", AmountCents: nil, Currency: ""})
+		return logActivity(
+			ctx,
+			q,
+			ownerM,
+			ActivityEntry{
+				Kind:         "nope",
+				SubjectID:    pgtype.UUID{},
+				TargetUserID: pgtype.UUID{},
+				Title:        "",
+				AmountCents:  nil,
+				Currency:     "",
+			},
+		)
 	})
 	if err == nil {
 		t.Fatal("unknown kind was logged")
 	}
 
 	// round trip with names and amount
-	log(ownerM, ActivityEntry{Kind: g.ActExpenseAdded, SubjectID: pgtype.UUID{}, TargetUserID: memberM.UserID, Title: "Rent", AmountCents: &cents, Currency: "EUR"})
+	log(
+		ownerM,
+		ActivityEntry{
+			Kind:         g.ActExpenseAdded,
+			SubjectID:    pgtype.UUID{},
+			TargetUserID: memberM.UserID,
+			Title:        "Rent",
+			AmountCents:  &cents,
+			Currency:     "EUR",
+		},
+	)
 	rows, err := s.ListActivity(ctx, ownerM, Cursor{})
 	// newest first, after the member's join from newTestHousehold
 	if err != nil || len(rows) != 2 || rows[1].Kind != g.ActMemberJoined {
 		t.Fatalf("rows %+v, %v", rows, err)
 	}
 	r := rows[0]
-	if r.Kind != g.ActExpenseAdded || r.Title != "Rent" || r.AmountCents == nil || *r.AmountCents != cents ||
-		r.Currency == nil || *r.Currency != "EUR" || r.ActorName == nil || r.TargetName == nil || r.ExpenseExists {
+	if r.Kind != g.ActExpenseAdded || r.Title != "Rent" ||
+		r.AmountCents == nil || *r.AmountCents != cents ||
+		r.Currency == nil || *r.Currency != "EUR" ||
+		r.ActorName == nil ||
+		r.TargetName == nil ||
+		r.ExpenseExists {
 		t.Fatalf("row %+v", r)
 	}
 	if rows, err = s.ListActivity(ctx, strangerM, Cursor{}); err != nil || len(rows) != 0 {
@@ -75,9 +112,15 @@ func TestActivity(t *testing.T) {
 		if mins > 48 {
 			mins--
 		}
-		if _, err := s.pool.Exec(ctx, `INSERT INTO activity (household_id, actor_id, grp, kind, title, created_at)
+		if _, err := s.pool.Exec(
+			ctx,
+			`INSERT INTO activity (household_id, actor_id, grp, kind, title, created_at)
 			VALUES ($1, $2, 'notes', $3, 'n', $4)`,
-			ownerM.HouseholdID, ownerM.UserID, g.ActNoteEdited, at.Add(-time.Duration(mins)*time.Minute)); err != nil {
+			ownerM.HouseholdID,
+			ownerM.UserID,
+			g.ActNoteEdited,
+			at.Add(-time.Duration(mins)*time.Minute),
+		); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -92,15 +135,33 @@ func TestActivity(t *testing.T) {
 		t.Fatalf("page 2: %d rows, %v", len(page2), err)
 	}
 	if !page2[0].CreatedAt.Time.Equal(last.CreatedAt.Time) || page2[0].ID == last.ID {
-		t.Fatalf("page 2 starts at %v, not the row that shares the time of page 1's last", page2[0].CreatedAt.Time)
+		t.Fatalf(
+			"page 2 starts at %v, not the row that shares the time of page 1's last",
+			page2[0].CreatedAt.Time,
+		)
 	}
 
 	// a private note's activity is for its author
-	noteID, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Diary", BodyMD: "", Private: true}, nil)
+	noteID, err := s.CreateNote(
+		ctx,
+		ownerM,
+		NoteInput{Title: "Diary", BodyMD: "", Private: true},
+		nil,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	log(ownerM, ActivityEntry{Kind: g.ActNoteCreated, SubjectID: noteID, TargetUserID: pgtype.UUID{}, Title: "Diary", AmountCents: nil, Currency: ""})
+	log(
+		ownerM,
+		ActivityEntry{
+			Kind:         g.ActNoteCreated,
+			SubjectID:    noteID,
+			TargetUserID: pgtype.UUID{},
+			Title:        "Diary",
+			AmountCents:  nil,
+			Currency:     "",
+		},
+	)
 	has := func(actor Membership) bool {
 		t.Helper()
 		rows, err := s.ListActivity(ctx, actor, Cursor{})
@@ -121,8 +182,16 @@ func TestActivity(t *testing.T) {
 	// purge: shopping is kept 30 days, money a year
 	old := time.Now().Add(-40 * 24 * time.Hour)
 	for _, kind := range []string{g.ActItemBought, g.ActExpenseAdded} {
-		if _, err := s.pool.Exec(ctx, `INSERT INTO activity (household_id, actor_id, grp, kind, title, created_at)
-			VALUES ($1, $2, $3, $4, 'old', $5)`, ownerM.HouseholdID, ownerM.UserID, g.ActivityGroup[kind], kind, old); err != nil {
+		if _, err := s.pool.Exec(
+			ctx,
+			`INSERT INTO activity (household_id, actor_id, grp, kind, title, created_at)
+			VALUES ($1, $2, $3, $4, 'old', $5)`,
+			ownerM.HouseholdID,
+			ownerM.UserID,
+			g.ActivityGroup[kind],
+			kind,
+			old,
+		); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -131,7 +200,8 @@ func TestActivity(t *testing.T) {
 	}
 	var shopping, money int
 	if err := s.pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE grp = 'shopping'), count(*) FILTER (WHERE grp = 'money' AND title = 'old')
-		FROM activity WHERE household_id = $1`, ownerM.HouseholdID).Scan(&shopping, &money); err != nil {
+		FROM activity WHERE household_id = $1`, ownerM.HouseholdID).
+		Scan(&shopping, &money); err != nil {
 		t.Fatal(err)
 	}
 	if shopping != 0 || money != 1 {
@@ -153,7 +223,12 @@ func loggedKinds(t *testing.T, s *DefaultService, actor Membership) map[string][
 	return kinds
 }
 
-func wantKinds(t *testing.T, s *DefaultService, actor Membership, want ...string) map[string][]string {
+func wantKinds(
+	t *testing.T,
+	s *DefaultService,
+	actor Membership,
+	want ...string,
+) map[string][]string {
 	t.Helper()
 	kinds := loggedKinds(t, s, actor)
 	for _, k := range want {
@@ -169,8 +244,18 @@ func TestActivityMoney(t *testing.T) {
 	ctx := context.Background()
 	ownerM, memberM, _ := newTestHousehold(t, s)
 	in := ExpenseInput{
-		Title: "Rent", Amount: "10", Category: "rent", IncurredOn: "2026-10-01", Custom: false,
-		Members: []pgtype.UUID{ownerM.UserID, memberM.UserID}, Shares: nil, ListID: pgtype.UUID{}, ItemID: pgtype.UUID{},
+		Title:      "Rent",
+		Amount:     "10",
+		Category:   "rent",
+		IncurredOn: "2026-10-01",
+		Custom:     false,
+		Members: []pgtype.UUID{
+			ownerM.UserID,
+			memberM.UserID,
+		},
+		Shares: nil,
+		ListID: pgtype.UUID{},
+		ItemID: pgtype.UUID{},
 	}
 	id, err := s.CreateExpense(ctx, ownerM, in)
 	if err != nil {
@@ -217,8 +302,19 @@ func TestActivityMoney(t *testing.T) {
 	if err := s.DeleteExpense(ctx, ownerM, id); err != nil {
 		t.Fatal(err)
 	}
-	wantKinds(t, s, ownerM, g.ActExpenseAdded, g.ActExpenseEdited, g.ActSharePaid, g.ActShareUnpaid,
-		g.ActSettlementRequested, g.ActSettlementConfirmed, g.ActSettlementDeclined, g.ActExpenseDeleted)
+	wantKinds(
+		t,
+		s,
+		ownerM,
+		g.ActExpenseAdded,
+		g.ActExpenseEdited,
+		g.ActSharePaid,
+		g.ActShareUnpaid,
+		g.ActSettlementRequested,
+		g.ActSettlementConfirmed,
+		g.ActSettlementDeclined,
+		g.ActExpenseDeleted,
+	)
 }
 
 func TestActivityShopping(t *testing.T) {
@@ -255,7 +351,16 @@ func TestActivityShopping(t *testing.T) {
 	if err := s.DeleteShoppingList(ctx, ownerM, listID); err != nil {
 		t.Fatal(err)
 	}
-	kinds := wantKinds(t, s, ownerM, g.ActListCreated, g.ActListRenamed, g.ActItemBought, g.ActItemsCleared, g.ActListDeleted)
+	kinds := wantKinds(
+		t,
+		s,
+		ownerM,
+		g.ActListCreated,
+		g.ActListRenamed,
+		g.ActItemBought,
+		g.ActItemsCleared,
+		g.ActListDeleted,
+	)
 	if len(kinds[g.ActItemBought]) != 2 {
 		t.Fatalf("bought logged %d times, want 2", len(kinds[g.ActItemBought]))
 	}
@@ -265,24 +370,59 @@ func TestActivityNotes(t *testing.T) {
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, _ := newTestHousehold(t, s)
-	noteID, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Wifi", BodyMD: "", Private: false}, nil)
+	noteID, err := s.CreateNote(
+		ctx,
+		ownerM,
+		NoteInput{Title: "Wifi", BodyMD: "", Private: false},
+		nil,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.UpdateNote(ctx, memberM, noteID, NoteInput{Title: "Wi-Fi", BodyMD: "x", Private: false}, nil); err != nil {
+	if err := s.UpdateNote(
+		ctx,
+		memberM,
+		noteID,
+		NoteInput{Title: "Wi-Fi", BodyMD: "x", Private: false},
+		nil,
+	); err != nil {
 		t.Fatal(err)
 	}
 	// a private note leaves no trace, not even for its author
-	private, err := s.CreateNote(ctx, ownerM, NoteInput{Title: "Diary", BodyMD: "", Private: true}, nil)
+	private, err := s.CreateNote(
+		ctx,
+		ownerM,
+		NoteInput{Title: "Diary", BodyMD: "", Private: true},
+		nil,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.UpdateNote(ctx, ownerM, private, NoteInput{Title: "Diary 2", BodyMD: "", Private: true}, nil); err != nil {
+	if err := s.UpdateNote(
+		ctx,
+		ownerM,
+		private,
+		NoteInput{Title: "Diary 2", BodyMD: "", Private: true},
+		nil,
+	); err != nil {
 		t.Fatal(err)
 	}
 	body := []byte("hello")
-	fileID, err := s.UploadFile(ctx, ownerM, FileTarget{NoteID: pgtype.UUID{}, ListID: pgtype.UUID{}, ShoppingItemID: pgtype.UUID{}, ExpenseID: pgtype.UUID{}, MessageID: pgtype.UUID{}, EventID: pgtype.UUID{}},
-		"hello.txt", bytes.NewReader(body), int64(len(body)))
+	fileID, err := s.UploadFile(
+		ctx,
+		ownerM,
+		FileTarget{
+			NoteID:         pgtype.UUID{},
+			ListID:         pgtype.UUID{},
+			ShoppingItemID: pgtype.UUID{},
+			ExpenseID:      pgtype.UUID{},
+			MessageID:      pgtype.UUID{},
+			EventID:        pgtype.UUID{},
+		},
+		"hello.txt",
+		bytes.NewReader(body),
+		int64(len(body)),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -295,7 +435,16 @@ func TestActivityNotes(t *testing.T) {
 	if err := s.DeleteNote(ctx, ownerM, private); err != nil {
 		t.Fatal(err)
 	}
-	kinds := wantKinds(t, s, ownerM, g.ActNoteCreated, g.ActNoteEdited, g.ActNoteDeleted, g.ActFileUploaded, g.ActFileRemoved)
+	kinds := wantKinds(
+		t,
+		s,
+		ownerM,
+		g.ActNoteCreated,
+		g.ActNoteEdited,
+		g.ActNoteDeleted,
+		g.ActFileUploaded,
+		g.ActFileRemoved,
+	)
 	for _, titles := range kinds {
 		for _, title := range titles {
 			if strings.HasPrefix(title, "Diary") {
@@ -332,6 +481,18 @@ func TestActivityMembers(t *testing.T) {
 	if err := s.RestoreHousehold(ctx, ownerM.UserID, ownerM.HouseholdID); err != nil {
 		t.Fatal(err)
 	}
-	wantKinds(t, s, ownerM, g.ActMemberJoined, g.ActHouseholdRenamed, g.ActCurrencyChanged, g.ActMemberPromoted, g.ActSteppedDown,
-		g.ActOwnershipTransferred, g.ActMemberLeft, g.ActHouseholdDeleted, g.ActHouseholdRestored)
+	wantKinds(
+		t,
+		s,
+		ownerM,
+		g.ActMemberJoined,
+		g.ActHouseholdRenamed,
+		g.ActCurrencyChanged,
+		g.ActMemberPromoted,
+		g.ActSteppedDown,
+		g.ActOwnershipTransferred,
+		g.ActMemberLeft,
+		g.ActHouseholdDeleted,
+		g.ActHouseholdRestored,
+	)
 }
