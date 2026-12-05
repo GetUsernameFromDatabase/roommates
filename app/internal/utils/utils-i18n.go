@@ -14,7 +14,8 @@ import (
 // which forces key type
 func T(ctx context.Context, key locales.LK, args ...any) string {
 	s := unescapeJSON(i18n.T(ctx, key.String()))
-	if len(args) == 0 {
+	// a text that uses none of its args ("You left the household") would get fmt's %!(EXTRA ...) appended
+	if len(args) == 0 || !strings.Contains(s, "%") {
 		return s
 	}
 	return fmt.Sprintf(s, args...)

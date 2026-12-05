@@ -20,7 +20,11 @@ func TestTUnescapesTextButNotArgs(t *testing.T) {
 		t.Fatalf("text newlines must be real, the username kept as is: %q", body)
 	}
 
-	if got := unescapeJSON(`a&b\"c\\d`); got != `a&b"c\d` {
+	if got := T(ctx, locales.LK_ActivityMemberJoinedYou, "Mari", "", "Someone"); got != "You joined the household" {
+		t.Errorf("a text without verbs must ignore its args, got %q", got)
+	}
+
+	if got := unescapeJSON(`a&b\"c\\d`);got != `a&b"c\d` {
 		t.Errorf("unescapeJSON = %q", got)
 	}
 	if got := unescapeJSON(`broken\`); got != `broken\` {
