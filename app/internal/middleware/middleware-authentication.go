@@ -16,6 +16,7 @@ func NewOnlyAuthenticated() gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		s := sessions.FromGinContext(ctx)
 		if s.IsLoggedIn() {
+			s.Refresh()
 			ctx.Next()
 			return
 		}

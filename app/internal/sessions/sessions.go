@@ -42,6 +42,12 @@ var sessionDB *sql.DB
 
 const KeyUserID = "user_id"
 
+// KeyRefreshedAt holds the unix seconds of the last [Session.Refresh] (or [Session.Login])
+const KeyRefreshedAt = "refreshed_at"
+
+// sessionRefreshEvery keeps a session save to once a day, not one write per request
+const sessionRefreshEvery = 24 * time.Hour
+
 // -----------------------------------------------------------------------------
 
 // SessionInfo values all [Session] should have; the username and email are read from the
@@ -86,6 +92,7 @@ func (s *Session) Login(sessionInfo SessionInfo) {
 	s.SessionInfo = sessionInfo
 	s.isSessionInfoValid = true
 	s.Session.Set(KeyUserID, sessionInfo.UserID)
+	s.Session.Set(KeyRefreshedAt, time.Now().Unix())
 	s.Save()
 	// the row is found by user when a password reset signs the user out everywhere
 	gs := s.Session.(gorillaSessionGetter).Session()
@@ -102,6 +109,21 @@ func (s *Session) Login(sessionInfo SessionInfo) {
 	if n, err := res.RowsAffected(); err != nil || n != 1 {
 		panic(fmt.Sprintf("session row not tagged with its user: %d rows, %v", n, err))
 	}
+}
+
+// Refresh saves a signed-in session at most once a day, which moves expires_on in http_sessions
+// and the cookie MaxAge a week ahead of the last activity; pgstore saves an existing session
+// with a plain UPDATE, so a row deleted by sign-out everywhere never comes back
+func (s *Session) Refresh() {
+	if !s.IsLoggedIn() {
+		return
+	}
+	v, _ := s.Session.Get(KeyRefreshedAt).(int64)
+	if time.Since(time.Unix(v, 0)) < sessionRefreshEvery {
+		return
+	}
+	s.Session.Set(KeyRefreshedAt, time.Now().Unix())
+	s.Save()
 }
 
 // Stored reports whether the session is still in the store, sign-out everywhere, a password
