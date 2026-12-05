@@ -36,7 +36,12 @@ func randomUUID(t *testing.T) string {
 }
 
 // newRouteTest is the app's router on the database named in TEST_POSTGRES_DB,
-// signIn registers a user and logs them in through the real route
+// signIn registers a user and logs them in through the real route.
+// Tests that use it stay serial: it uses [testing.T.Setenv],
+// [sessions.NewPostgreSessionStoreHandler] sets the package var sessionDB, and one store
+// shared between tests would race too, because pgstore's New writes to the store on every
+// request (MaxAge). Parallel would need sessionDB off the package var and a store per test,
+// a production refactor to save about a second.
 func newRouteTest(
 	t *testing.T,
 ) (r *gin.Engine, service *services.DefaultService, signIn func(name string) (pgtype.UUID, []*http.Cookie)) {
@@ -84,7 +89,7 @@ func newRouteTest(
 // TestHouseholdRoutesHideFromStrangers walks every route under /h/:householdID, so a route
 // added later without the membership check fails here
 //
-//nolint:paralleltest // newRouteTest sets env and the session store sets a package var
+//nolint:paralleltest // shared session state, see [newRouteTest]
 func TestHouseholdRoutesHideFromStrangers(t *testing.T) {
 	r, service, signIn := newRouteTest(t)
 	memberID, memberCookies := signIn("member")
@@ -139,7 +144,7 @@ func TestHouseholdRoutesHideFromStrangers(t *testing.T) {
 
 // TestDeletedHouseholdIsReadOnly refuses changes to a deleted household while its pages still show
 //
-//nolint:paralleltest // newRouteTest sets env and the session store sets a package var
+//nolint:paralleltest // shared session state, see [newRouteTest]
 func TestDeletedHouseholdIsReadOnly(t *testing.T) {
 	r, service, signIn := newRouteTest(t)
 	ownerID, cookies := signIn("owner")

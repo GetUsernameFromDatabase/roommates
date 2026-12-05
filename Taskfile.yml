@@ -12,6 +12,12 @@ includes:
     flatten: true
 
 tasks:
+  setup:
+    desc: Prepare a fresh clone, download htmx and the fonts, turn on the pre-commit hook (task fmt + task lint)
+    cmds:
+      - task: vendor
+      - git config core.hooksPath .githooks
+
   update:
     desc: Back up, pull, rebuild and restart the server (deploy/update.sh)
     cmds:

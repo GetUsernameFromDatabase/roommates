@@ -1,5 +1,5 @@
 #!/bin/bash
 SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 
-templ fmt $SCRIPT_DIR/..
-cd $SCRIPT_DIR/.. && golangci-lint fmt
+cd $SCRIPT_DIR/.. || exit 1
+go tool templ fmt . && golangci-lint fmt

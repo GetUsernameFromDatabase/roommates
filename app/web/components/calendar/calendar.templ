@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"time"
 
+	"roommates/internal/utils"
 	"roommates/web/components/button"
 	"roommates/web/components/icon"
-	"roommates/internal/utils"
 )
 
 type Day int
@@ -94,8 +94,8 @@ type Props struct {
 	WeekStartsOn        Day
 	Required            *bool
 	// Locale is a BCP 47 tag, the pendant of the date-fns locale's code.
-	Locale        string
-	Dir           string
+	Locale string
+	Dir    string
 	// DateLib is the calendar system, the Gregorian one by default.
 	DateLib       DateLib
 	ButtonVariant button.Variant

@@ -42,7 +42,7 @@ After [Setup](#setup). `task` commands work from the repo root or `app/`, go com
 1. From the repo root: `cp .env.example .env`, then replace the `REPLACE_WITH_*` and `` `openssl …` `` values
 2. From the repo root: `docker compose up -d --wait rustfs`, then `sh deploy/rustfs/app-key.sh` and paste its `APP_S3_*` lines into `.env` (the app's own file storage key)
 3. Create the TLS certificate: [app/certificates/README.md](./app/certificates/README.md)
-4. `task vendor` downloads htmx and the fonts (not committed, `task dev` does not fetch them), see [app/web/assets/README.md](./app/web/assets/README.md)
+4. From the repo root: `task setup` runs `task vendor`, which downloads htmx and the fonts (not committed, `task dev` does not fetch them, see [app/web/assets/README.md](./app/web/assets/README.md)), and turns on the pre-commit hook, which runs `task fmt` and `task lint` when a commit touches `app/`
 5. Mailpit gives an inbox at <http://127.0.0.1:8025>: `task dev` starts it and sends every email there
 6. `task dev` starts db + rustfs + mailpit and serves the app with hot reload on <https://localhost:8090>. The database is migrated on start
 7. `task seed` adds example users and a household

@@ -144,45 +144,45 @@ templ Content(props ...ContentProps) {
 	// node Base UI's positioner around the popup.
 	<div data-templ-portal hidden>
 		<div data-base-ui-portal hidden>
-		<div
-			data-templ-side={ string(p.Side) }
-			data-templ-align={ string(p.Align) }
-			data-templ-side-offset={ strconv.Itoa(sideOffset) }
-			if p.AlignOffset != 0 {
-				data-templ-align-offset={ strconv.Itoa(p.AlignOffset) }
-			}
-			if s.open != nil {
-				data-templ-open={ strconv.FormatBool(*s.open) }
-			}
-			data-templ-default-open?={ s.open == nil && s.defaultOpen }
-			data-closed
-			hidden
-			role="presentation"
-			class="isolate z-50"
-			{ utils.DirectionAttributes(ctx)... }
-		>
 			<div
-				id={ s.id }
-				data-slot="popover-content"
-				data-closed
-				role="dialog"
-				tabindex="-1"
-				data-base-ui-focusable
-				class={
-					utils.CN(
-						// 1:1 base/ui/popover.tsx PopoverContent, the look comes from
-						// and Base UI's standard transform-origin variable.
-						"bg-popover text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 ring-foreground/10 flex flex-col gap-2.5 rounded-lg p-2.5 text-sm shadow-md ring-1 duration-100 data-[side=inline-start]:slide-in-from-right-2 data-[side=inline-end]:slide-in-from-left-2 z-50 w-72 origin-(--transform-origin) outline-hidden",
-						// The popup stays mounted after animate-out until it unmounts.
-						"data-closed:fill-mode-forwards",
-						p.Class,
-					),
+				data-templ-side={ string(p.Side) }
+				data-templ-align={ string(p.Align) }
+				data-templ-side-offset={ strconv.Itoa(sideOffset) }
+				if p.AlignOffset != 0 {
+					data-templ-align-offset={ strconv.Itoa(p.AlignOffset) }
 				}
-				{ p.Attributes... }
+				if s.open != nil {
+					data-templ-open={ strconv.FormatBool(*s.open) }
+				}
+				data-templ-default-open?={ s.open == nil && s.defaultOpen }
+				data-closed
+				hidden
+				role="presentation"
+				class="isolate z-50"
+				{ utils.DirectionAttributes(ctx)... }
 			>
-				{ children... }
+				<div
+					id={ s.id }
+					data-slot="popover-content"
+					data-closed
+					role="dialog"
+					tabindex="-1"
+					data-base-ui-focusable
+					class={
+						utils.CN(
+							// 1:1 base/ui/popover.tsx PopoverContent, the look comes from
+							// and Base UI's standard transform-origin variable.
+							"bg-popover text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 ring-foreground/10 flex flex-col gap-2.5 rounded-lg p-2.5 text-sm shadow-md ring-1 duration-100 data-[side=inline-start]:slide-in-from-right-2 data-[side=inline-end]:slide-in-from-left-2 z-50 w-72 origin-(--transform-origin) outline-hidden",
+							// The popup stays mounted after animate-out until it unmounts.
+							"data-closed:fill-mode-forwards",
+							p.Class,
+						),
+					}
+					{ p.Attributes... }
+				>
+					{ children... }
+				</div>
 			</div>
-		</div>
 		</div>
 	</div>
 }

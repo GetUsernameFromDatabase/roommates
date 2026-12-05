@@ -11,12 +11,12 @@ type ctxKey string
 const stateKey ctxKey = "radioGroupState"
 
 type ctxState struct {
-	name       string
-	value      string
-	disabled   bool
-	readOnly   bool
-	required   bool
-	form       string
+	name     string
+	value    string
+	disabled bool
+	readOnly bool
+	required bool
+	form     string
 }
 
 func state(ctx context.Context) ctxState {

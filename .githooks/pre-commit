@@ -1,0 +1,11 @@
+#!/bin/sh
+# formats and lints the working tree, not only what is staged; skip once with git commit --no-verify
+git diff --cached --quiet -- app && exit 0
+before=$(git diff -- app | git hash-object --stdin)
+task fmt || exit 1
+# formatted files are left for you to look at and stage, so nothing unseen gets committed
+if [ "$(git diff -- app | git hash-object --stdin)" != "$before" ]; then
+	echo "task fmt changed files: review and stage them, then commit again" >&2
+	exit 1
+fi
+exec task lint

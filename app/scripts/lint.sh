@@ -8,7 +8,7 @@ set -o pipefail
 status=0
 # our .templ files hold only templ components: templ generate copies any Go declared in them
 # into the _templ.go, so it would exist twice, and it belongs in the .go file beside them.
-# web/components/*/ is left out, those are shadcn-templ components kept as upstream ships them
+# web/components/*/ is left out, those are shadcn-templ components that declare Go upstream
 if grep -nE '^(func|var|const|type) ' web/pages/*.templ web/components/*.templ; then
 	echo "move these Go declarations to a .go file" >&2
 	status=1

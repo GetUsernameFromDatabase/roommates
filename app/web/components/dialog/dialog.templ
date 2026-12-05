@@ -4,10 +4,10 @@ import (
 	"context"
 	"strconv"
 
-	"roommates/web/components/button"
-	"roommates/web/components/icon"
 	"roommates/internal/locales"
 	"roommates/internal/utils"
+	"roommates/web/components/button"
+	"roommates/web/components/icon"
 )
 
 type ctxKey string
@@ -222,7 +222,7 @@ templ Content(props ...ContentProps) {
 					Size:    button.SizeIconSm,
 					Class:   "absolute top-2 right-2",
 					Attributes: templ.Attributes{
-						"data-slot":             "dialog-close",
+						"data-slot":               "dialog-close",
 						"data-templ-dialog-close": "",
 					},
 				}) {
