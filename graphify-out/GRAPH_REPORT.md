@@ -1,17 +1,17 @@
 # Graph Report - roommates  (2026-12-05)
 
 ## Corpus Check
-- 366 files · ~432,472 words
+- 366 files · ~432,489 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 73 file(s) not represented in the graph (top: .templ 53, (none) 9, .css 5)
 
 ## Summary
-- 4474 nodes · 19440 edges · 241 communities (186 shown, 55 thin omitted)
+- 4474 nodes · 19440 edges · 241 communities (187 shown, 54 thin omitted)
 - Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 1350 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `3b1c12fa`
+- Built from commit: `17cd9f06`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -218,9 +218,10 @@
 - app-key.sh
 - state
 - icon.go
+- FromGinContext
 - password
 - Props
-- .changeFileRef
+- pageError
 - Props
 - fieldClasses
 - Props
@@ -262,7 +263,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (241 total, 55 thin omitted)
+## Communities (241 total, 54 thin omitted)
 
 ### Community 0 - "testing.T"
 Cohesion: 0.06
@@ -581,8 +582,8 @@ Cohesion: 0.29
 Nodes (3): gorillaSessionGetter, Session, SessionInfo
 
 ### Community 93 - "github.com/gin-gonic/gin.Context"
-Cohesion: 0.09
-Nodes (6): choreFormError(), choreInputFromForm(), choreTurnFromForm(), notice(), sendCSV(), stayInPlace()
+Cohesion: 0.07
+Nodes (5): choreInputFromForm(), choreTurnFromForm(), notice(), sendCSV(), stayInPlace()
 
 ### Community 94 - "Subscription"
 Cohesion: 0.11
@@ -593,8 +594,8 @@ Cohesion: 0.22
 Nodes (13): logging, logging, restart, volumes, logging, logging, driver, options (+5 more)
 
 ### Community 96 - "RenderTemplStatus"
-Cohesion: 0.10
-Nodes (17): backTo(), optionalUUID(), choreFromContext(), hxLocation(), safeNextPath(), RenderTemplStatus(), stay(), swapMainOnError() (+9 more)
+Cohesion: 0.09
+Nodes (18): backTo(), optionalUUID(), hxLocation(), Redirect(), RenderTemplStatus(), stay(), swapMainOnError(), notFound() (+10 more)
 
 ### Community 97 - "chat"
 Cohesion: 0.09
@@ -656,13 +657,9 @@ Nodes (9): desc, tasks, generate, templ, vendor, cmds, desc, cmds (+1 more)
 Cohesion: 0.11
 Nodes (19): export, balance, balances, category, counterpart, currency, date, expenses-long (+11 more)
 
-### Community 114 - "Renderer"
-Cohesion: 0.47
-Nodes (3): notFound(), New(), Renderer
-
 ### Community 115 - "InternalError"
-Cohesion: 0.11
-Nodes (8): settingsPath(), sessionUserID(), InternalError(), setLanguageCookie(), reload(), RenderTempl(), Language, FromGinContext()
+Cohesion: 0.22
+Nodes (3): settingsPath(), sessionUserID(), InternalError()
 
 ### Community 116 - "balanceRows"
 Cohesion: 0.22
@@ -685,7 +682,7 @@ Cohesion: 0.08
 Nodes (25): current-password, delete-blocked-last-owner, delete-blocked-unsettled, delete-confirm, delete-description, delete-submit, delete-title, deleted-description (+17 more)
 
 ### Community 125 - ".renderEvent"
-Cohesion: 0.17
+Cohesion: 0.19
 Nodes (6): calendarDayPath(), eventFormError(), eventFromContext(), eventInputFromForm(), eventOn(), DateOnly()
 
 ### Community 126 - "Event"
@@ -745,8 +742,8 @@ Cohesion: 0.23
 Nodes (17): addPreviouslyFocusedElement(), clearDisconnectedPreviouslyFocusedElements(), createFocusGuard(), enqueueFocus(), getEventType(), getFirstTabbableElement(), getFloatingFocusElement(), getPreviouslyFocusedElement() (+9 more)
 
 ### Community 148 - "IsRequestHTMX"
-Cohesion: 0.12
-Nodes (11): DeleteCookie(), GetCookie(), GetHeader(), IsRequestHTMX(), NewInternationalization(), NewAppearance(), TestNewAppearance(), WithAppearance() (+3 more)
+Cohesion: 0.19
+Nodes (7): DeleteCookie(), GetCookie(), GetHeader(), IsRequestHTMX(), NewInternationalization(), CookieKey, HTTPHeaderKey
 
 ### Community 149 - "common"
 Cohesion: 0.20
@@ -881,8 +878,8 @@ Cohesion: 0.20
 Nodes (10): payment, copy-iban, description, iban, iban-invalid, name, name-invalid, show (+2 more)
 
 ### Community 193 - "membershipFromContext"
-Cohesion: 0.14
-Nodes (5): expenseInputError(), membershipFromContext(), pageError(), Redirect(), ShoppingItem
+Cohesion: 0.16
+Nodes (3): expenseInputError(), membershipFromContext(), RenderTempl()
 
 ### Community 194 - "deleted-with-keep"
 Cohesion: 0.67
@@ -925,7 +922,7 @@ Cohesion: 0.67
 Nodes (3): lastTopLevelColon(), twImportantToV3(), twImportantToV4()
 
 ### Community 207 - ".UpdateNote"
-Cohesion: 0.28
+Cohesion: 0.32
 Nodes (3): noteFromForm(), noteLengthMessage(), Note
 
 ### Community 208 - "home-page"
@@ -984,6 +981,10 @@ Nodes (6): Close(), CloseFor(), state(), Trigger(), TriggerFor(), ctxState
 Cohesion: 0.73
 Nodes (5): attrString(), generateSVG(), getIconContent(), Icon(), Props
 
+### Community 224 - "FromGinContext"
+Cohesion: 0.14
+Nodes (9): setLanguageCookie(), safeNextPath(), reload(), Language, FromGinContext(), NewAppearance(), TestNewAppearance(), WithAppearance() (+1 more)
+
 ### Community 225 - "password"
 Cohesion: 0.40
 Nodes (5): password, confirm, enter, show, title
@@ -991,6 +992,10 @@ Nodes (5): password, confirm, enter, show, title
 ### Community 226 - "Props"
 Cohesion: 0.70
 Nodes (3): badgeClasses(), Props, Variant
+
+### Community 227 - "pageError"
+Cohesion: 0.16
+Nodes (5): choreFormError(), choreFromContext(), pageError(), ShoppingItem, FileTargetLoader
 
 ### Community 228 - "Props"
 Cohesion: 0.67
@@ -1011,7 +1016,7 @@ Nodes (3): state(), Trigger(), ctxState
 ## Knowledge Gaps
 - **4 isolated node(s):** `npx`, `@playwright/mcp`, `roommates`, `APP_VERSION`
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1332 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **55 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **54 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
@@ -1022,7 +1027,7 @@ _Questions this graph is uniquely positioned to answer:_
   _4 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `testing.T` be split into smaller, more focused modules?**
   _Cohesion score 0.059751735745844727 - nodes in this community are weakly interconnected._
-- **Why does `T()` connect `T` to `handlers.go`, `github.com/a-h/templ.Component`, `T`, `time.Time`, `context.Context`, `IsRequestHTMX`, `IfElse`, `Membership`, `newEmailToken`, `ListActiveMembersRow`, `newRouteTest`, `LK`, `Cursor`, `appShell`, `advanceRecurring`, `membershipFromContext`, `Membership`, `noRowsAs`, `.UpdateNote`, `newRouteTest`, `github.com/gin-gonic/gin.Context`, `RenderTemplStatus`, `.handleUpload`, `InternalError`, `balanceRows`, `.renderEvent`?**
+- **Why does `T()` connect `T` to `handlers.go`, `github.com/a-h/templ.Component`, `T`, `time.Time`, `context.Context`, `IsRequestHTMX`, `IfElse`, `Membership`, `newEmailToken`, `ListActiveMembersRow`, `newRouteTest`, `LK`, `Cursor`, `appShell`, `advanceRecurring`, `membershipFromContext`, `Membership`, `noRowsAs`, `.UpdateNote`, `newRouteTest`, `github.com/gin-gonic/gin.Context`, `RenderTemplStatus`, `FromGinContext`, `pageError`, `InternalError`, `balanceRows`, `.renderEvent`?**
   _High betweenness centrality (0.015) - this node is a cross-community bridge._
 - **Should `handlers.go` be split into smaller, more focused modules?**
   _Cohesion score 0.14997527200791297 - nodes in this community are weakly interconnected._

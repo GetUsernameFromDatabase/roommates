@@ -58,7 +58,8 @@ func (h *DefaultHandler) PageInvite(ctx *gin.Context) {
 		InternalError(ctx, err)
 		return
 	}
-	Redirect(ctx, routes.URL(routes.Household, householdID))
+	// a full load: the invite page's guest <body> lacks the app layout classes and live events
+	reload(ctx, routes.URL(routes.Household, householdID))
 }
 
 // set after [DefaultHandler.SendInviteEmail], so a refresh does not resend
