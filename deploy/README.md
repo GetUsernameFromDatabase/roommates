@@ -52,9 +52,11 @@ Plus the values every setup needs (`POSTGRES_*`, `SESSION_*`, `S3_*` root keys),
 ### 2. First deploy
 
 ```sh
-docker compose up -d --build
+APP_VERSION=$(git rev-parse --short HEAD) docker compose up -d --build
 docker compose ps
 ```
+
+`APP_VERSION` is the commit, logged by the app at startup and set as the image label.
 
 Wait until `db`, `rustfs` and `app` show `healthy` (`cloudflared` starts once the app is healthy, `backup` has no healthcheck). The database is migrated on start. Then open your hostname in a browser, and send a test alert: `docker compose run --rm backup test-alert`.
 
@@ -67,18 +69,22 @@ sh deploy/update.sh
 It runs the steps below and stops at the first that fails, printing the commit you were on:
 
 ```sh
+git fetch
+# asks continue? [y/N] when the new commits change app/internal/db/migrations
 docker compose run --rm backup once
-git pull --ff-only
-docker compose up -d --build --wait
+git merge --ff-only '@{u}'
+export APP_VERSION=$(git rev-parse --short HEAD)
+docker compose build --pull
+docker compose up -d --wait
 ```
 
-The first line makes a fresh dump in `BACKUP_DIR` (it replaces today's dump if there already is one). Migrations run when the app starts, under a Postgres advisory lock, so two starting containers never migrate at the same time.
+When the commits since the running version change files in `app/internal/db/migrations`, the script warns that the update migrates the database and a rollback needs the dump, and waits for `y`. When the running version is unknown, it asks you to check that folder yourself first. Anything else cancels before the backup and the pull, so nothing changes. The backup makes a fresh dump in `BACKUP_DIR` (it replaces today's dump if there already is one). Running it with nothing new is cheap and still applies `.env` changes and base image updates. Migrations run when the app starts, under a Postgres advisory lock, so two starting containers never migrate at the same time.
 
 ### 4. Rollback
 
 ```sh
 git checkout <previous commit>
-docker compose up -d --build
+APP_VERSION=$(git rev-parse --short HEAD) docker compose up -d --build
 ```
 
 Migrations are **not** rolled back automatically. If the new version migrated the database, the old code may not work with it: stop the app and restore the dump made before the upgrade, see [Restore](./backup/README.md#restore).
@@ -103,7 +109,7 @@ A new major version cannot read the old data folder. Never just bump the tag on 
 ### 6. Good to know
 
 - **Port 8000:** compose publishes the app on `127.0.0.1:8000` (loopback only) for local checks. Never forward it on the router or change it to a public address: with `TRUSTED_PLATFORM` the app speaks plain HTTP and trusts the client-IP header Cloudflare sets, which anyone reaching the port directly could fake. Only the tunnel should reach the app.
-- **Logs:** `docker compose logs <service>` (add `-f` to follow). Each service's log is rotated at 10 MB, 3 files kept.
+- **Logs:** `docker compose logs <service>` (add `-f` to follow), or `task logs -- app` from the repo root. Each service's log is rotated at 10 MB, 3 files kept.
 - **Certificates:** only needed without `TRUSTED_PLATFORM`. The app image runs as a non-root user (uid 1000), so on a Linux host the bind-mounted `./app/certificates` must be readable by that user.
 - **Backups:** what runs, the alert and how to restore: [deploy/backup/README.md](./backup/README.md).
 - **Second copy on one machine:** give it its own folder name or `COMPOSE_PROJECT_NAME`, otherwise both share containers and volumes. To run both at once, give it other host ports too: `DATABASE_PORT`, `APP_PORT`, `RUSTFS_PORT`, `RUSTFS_CONSOLE_PORT`, `MAILPIT_SMTP_PORT`, `MAILPIT_WEB_PORT`, see `.env.example`. `task dev`'s server port (8090) and debugger (2345) are fixed, so only one `task dev` runs at a time.

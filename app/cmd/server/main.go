@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	_ "embed"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -16,6 +17,9 @@ import (
 )
 
 var log = logger.Main
+
+// set by `task build` via -ldflags "-X main.version=..."
+var version = "dev"
 
 func main() {
 	ctx := context.Background()
@@ -46,12 +50,17 @@ func main() {
 		ReadTimeout:       g.ReadTimeout,
 		IdleTimeout:       g.IdleTimeout,
 	}
+	ln, err := net.Listen("tcp", serverAddr)
+	if err != nil {
+		log.Fatal().Err(err).Str("addr", serverAddr).Msg("cannot listen")
+	}
+	log.Info().Str("addr", ln.Addr().String()).Str("url", g.GetAppBaseURL()).Bool("tls", r.TrustedPlatform == "").Str("version", version).Msg("listening")
 	serveErr := make(chan error, 1)
 	go func() {
 		if r.TrustedPlatform != "" {
-			serveErr <- server.ListenAndServe()
+			serveErr <- server.Serve(ln)
 		} else {
-			serveErr <- server.ListenAndServeTLS("./certificates/server.pem", "./certificates/server.key")
+			serveErr <- server.ServeTLS(ln, "./certificates/server.pem", "./certificates/server.key")
 		}
 	}()
 	select {

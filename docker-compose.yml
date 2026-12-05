@@ -151,6 +151,9 @@ services:
     build:
       context: ./app
       dockerfile: ../deploy/app/Dockerfile
+      # the commit, set by deploy/update.sh
+      args:
+        VERSION: ${APP_VERSION:-unknown}
     restart: unless-stopped
     logging: *logging
     ports:

@@ -30,10 +30,14 @@ RUN v="$(task --silent tailwind-version)" \
   && tailwindcss --help | head -n 1
 
 # --- build ---
-RUN task build
+# task build logs this as the version (git is not in the image)
+ARG VERSION=unknown
+RUN VERSION=$VERSION task build
 
 FROM alpine:latest AS release-stage
 ENV GIN_MODE=release
+ARG VERSION=unknown
+LABEL org.opencontainers.image.revision=$VERSION
 # no write access needed; the read-only certificates mount only has to be readable
 RUN adduser -D -H app
 WORKDIR /app

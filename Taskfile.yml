@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+# Entry point from the repo root; the dev and build tasks live in app/Taskfile.yml
+# and run in app/. Go, sqlc and templ commands still run from app/.
+
+version: '3'
+
+includes:
+  app:
+    taskfile: ./app/Taskfile.yml
+    dir: ./app
+    flatten: true
+
+tasks:
+  update:
+    desc: Back up, pull, rebuild and restart the server (deploy/update.sh)
+    cmds:
+      - sh deploy/update.sh
+
+  logs:
+    desc: Follow the compose logs, e.g. task logs -- app
+    cmds:
+      - docker compose logs -f {{.CLI_ARGS}}
+
+  backup:
+    desc: Run a database and file backup now
+    cmds:
+      - docker compose run --rm backup once

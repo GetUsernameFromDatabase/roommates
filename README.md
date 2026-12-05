@@ -10,9 +10,10 @@
 
 ```txt
 roommates/
+├─ Taskfile.yml         task entry point (includes app/Taskfile.yml), plus update, logs, backup
 ├─ docker-compose.yml   db, rustfs, backup, mailpit and app services
 ├─ deploy/              PostgreSQL, RustFS, backup, Mailpit and app images
-└─ app/                 Go module (run go/task commands from here)
+└─ app/                 Go module (run go commands from here; task works from here or the root)
    ├─ cmd/server/       entry point (main.go) and routes
    ├─ internal/         application code
    │  ├─ config/        env, routes, cookie/header keys
@@ -36,7 +37,7 @@ roommates/
 
 ## Quick start
 
-After [Setup](#setup). Run from `app/` unless noted.
+After [Setup](#setup). `task` commands work from the repo root or `app/`, go commands run from `app/`.
 
 1. From the repo root: `cp .env.example .env`, then replace the `REPLACE_WITH_*` and `` `openssl …` `` values
 2. From the repo root: `docker compose up -d --wait rustfs`, then `sh deploy/rustfs/app-key.sh` and paste its `APP_S3_*` lines into `.env` (the app's own file storage key)
@@ -83,12 +84,13 @@ Install [golangci-lint](https://golangci-lint.run/docs/welcome/install/local/)
 
 ## Common commands
 
-From `app/`:
+`task` works from the repo root or `app/` (`task --list` shows all; in VS Code the recommended Task extension lists them). The rest from `app/`:
 
-- `task build` builds for production → `bin/app`
-- `sh scripts/lint.sh` runs staticcheck + golangci-lint
-- `sh scripts/format.sh` runs `templ fmt` + `gofmt`
-- `go test ./...` skips DB tests unless `TEST_POSTGRES_DB` names a throwaway database (the migration test drops all tables), never the dev database
+- `task build` builds for production → `bin/app`, the git version is logged at startup
+- `task generate` regenerates sqlc, locale keys, templ and script bundles
+- `task lint` / `sh scripts/lint.sh` runs staticcheck + golangci-lint
+- `task fmt` / `sh scripts/format.sh` runs `templ fmt` + `gofmt`
+- `go test ./...` (`task test`) skips DB tests unless `TEST_POSTGRES_DB` names a throwaway database (the migration test drops all tables), never the dev database
 
 Code generation (regenerate after editing the source, never edit the output):
 

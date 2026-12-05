@@ -15,6 +15,9 @@ vars:
   # the only pin: deploy/app/Dockerfile downloads this version via 'task tailwind-version'
   # (bump its TAILWIND_SHA256_* with it)
   TAILWIND_VERSION: '4.3.5'
+  # logged at startup; the environment wins so the Docker build can pass it (git is not in the image)
+  VERSION:
+    sh: echo "${VERSION:-$(git describe --always --dirty 2>/dev/null || echo dev)}"
 
 tasks:
   templ:
@@ -82,19 +85,39 @@ tasks:
     cmds:
       - go run ./tools/vendor-assets
 
-  build:
-    desc: Build the application with production assets
-    preconditions: *tailwind-pinned
+  generate:
+    desc: Regenerate sqlc, locale keys, templ and component script bundles
     cmds:
       - task: vendor
       - sqlc generate
       - go generate ./tools/...
+      - go tool templ generate
+      - go tool shadcn-templ bundle
+
+  fmt:
+    desc: Format templ and Go files
+    cmds:
+      - sh scripts/format.sh
+
+  lint:
+    desc: Run scripts/lint.sh (templ declarations, Tailwind classes, unused locale keys, staticcheck, golangci-lint)
+    cmds:
+      - sh scripts/lint.sh
+
+  test:
+    desc: Run all Go tests (DB tests need TEST_POSTGRES_DB)
+    cmds:
+      - go test ./...
+
+  build:
+    desc: Build the application with production assets
+    preconditions: *tailwind-pinned
+    cmds:
+      - task: generate
       # a missing or broken translation stops the build, no database needed
       - go test ./internal/locales/
       - tailwindcss -i {{.TAILWIND_INPUT}} -o {{.TAILWIND_OUTPUT}} --minify
-      - go tool shadcn-templ bundle
-      - go tool templ generate
-      - go build -o bin/app ./cmd/server
+      - go build -ldflags "-X main.version={{.VERSION}}" -o bin/app ./cmd/server
 
   seed:
     desc: Add example users and a household to the development database
