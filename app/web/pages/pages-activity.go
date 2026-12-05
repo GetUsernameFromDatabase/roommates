@@ -52,20 +52,28 @@ var activityKeys = map[string]activityKey{
 	g.ActChoreDone:            {locales.LK_ActivityChoreDone, locales.LK_ActivityChoreDoneYou},
 	g.ActChoreSkipped:         {locales.LK_ActivityChoreSkipped, locales.LK_ActivityChoreSkippedYou},
 	g.ActChorePassed:          {locales.LK_ActivityChorePassed, locales.LK_ActivityChorePassedYou},
+	g.ActChoreTaken:           {locales.LK_ActivityChoreTaken, locales.LK_ActivityChoreTakenYou},
 	g.ActEventAdded:           {locales.LK_ActivityEventAdded, locales.LK_ActivityEventAddedYou},
 	g.ActEventDeleted:         {locales.LK_ActivityEventDeleted, locales.LK_ActivityEventDeletedYou},
 }
+
+var activityChoreTakenNobody = activityKey{locales.LK_ActivityChoreTakenNobody, locales.LK_ActivityChoreTakenNobodyYou}
 
 // activityText is the sentence of a row, "Mari added the expense Rent · 650,00 €",
 // the viewer's own rows use the "you" key ("You added the expense Rent")
 func activityText(ctx context.Context, actor services.Membership, r services.ActivityRow) string {
 	someone := utils.T(ctx, locales.LK_ActivitySomeone)
 	who, target := someone, someone
-	key := activityKeys[r.Kind].them
+	keys := activityKeys[r.Kind]
+	// a take of nobody's turn was taken from no one, not from "someone"
+	if r.Kind == g.ActChoreTaken && !r.TargetUserID.Valid {
+		keys = activityChoreTakenNobody
+	}
+	key := keys.them
 	if r.ActorName != nil {
 		who = utils.MemberName(ctx, *r.ActorName)
 		if r.ActorID == actor.UserID {
-			key = activityKeys[r.Kind].you
+			key = keys.you
 		}
 	}
 	if r.TargetName != nil {

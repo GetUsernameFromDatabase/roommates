@@ -469,6 +469,7 @@ templ toast(message string) {
 		<div role="alert" class={ toastClass }>
 			@navIcon("check", "size-4 shrink-0")
 			<span class="min-w-0 wrap-break-word">{ message }</span>
+			{ children... }
 		</div>
 	}
 }

@@ -615,6 +615,8 @@ en:
     kind-chore: Chore
     kind-recurring: Recurring expense
     overdue: Overdue
+    done: Done
+    done-by: "by %s"
     notice-added: Event added.
     when: When
     repeats: Repeats
@@ -680,11 +682,20 @@ en:
     done: Done
     skip: Skip
     pass: Pass
+    take: Take it
     notice-done: "Done. Next: %s, %s."
     notice-done-nobody: "Done. Next due: %s."
+    notice-done-extra: "Done. Still due: %s, %s."
+    notice-done-extra-nobody: "Done. Still due: %s."
+    done-for: Done for
+    done-day-extra: "%s (extra)"
     notice-skipped: "Skipped. Next: %s, %s."
     notice-skipped-nobody: "Skipped. Next due: %s."
     notice-passed: "The turn went to %s."
+    notice-taken: "It's your turn now."
+    notice-stale: This chore changed meanwhile. Check it and try again.
+    notice-undone: Undone.
+    undo: Undo
     notice-assigned: "It is now the turn of %s."
     notice-added: Chore added.
     form-title: Title
@@ -724,11 +735,14 @@ en:
     assign-to: To
     history: History
     history-none: No history yet.
-    log-done: "%s did it · %s"
-    log-done-for: "%s did it for %s · %s"
-    log-skipped: "%s skipped it · %s"
-    log-skipped-for: "%s skipped it for %s · %s"
-    log-passed: "%s passed it on · %s"
+    log-done: "%s did it"
+    log-done-for: "%s did it for %s"
+    log-skipped: "%s skipped the turn of %s"
+    log-skipped-for: "%[1]s skipped %[2]s's turn of %[3]s"
+    log-passed: "%s passed it on"
+    log-passed-to: "%s passed it to %s"
+    log-taken: "%s took it"
+    log-taken-from: "%s took it from %s"
     delete-confirm: Delete this chore and its history?
     weekday-mon: Monday
     weekday-tue: Tuesday
@@ -750,7 +764,10 @@ en:
     nudge-title: "%s: still to do"
     nudge-body: "%s is not done yet, it was due %s"
     passed-body: "%s passed %s to you"
+    taken-back-body: "%s took %s back"
     assigned-body: "%s gave you %s"
+    taken-body: "%s took %s"
+    given-back-body: "%s gave %s back to you"
   ownership:
     delete-title: Delete household
     delete-description: "Nobody can change anything in it any more. It stays readable for %d days and an owner can restore it until then, after that it is gone for good with all its files."
@@ -834,6 +851,8 @@ en:
     chore-done: "%[1]s did the chore %[2]s"
     chore-skipped: "%[1]s skipped the chore %[2]s"
     chore-passed: "%[1]s passed the chore %[2]s on to %[3]s"
+    chore-taken: "%[1]s took the chore %[2]s from %[3]s"
+    chore-taken-nobody: "%[1]s took the chore %[2]s"
     expense-added-you: "You added the expense %[2]s"
     expense-edited-you: "You edited the expense %[2]s"
     expense-deleted-you: "You deleted the expense %[2]s"
@@ -875,6 +894,8 @@ en:
     chore-done-you: "You did the chore %[2]s"
     chore-skipped-you: "You skipped the chore %[2]s"
     chore-passed-you: "You passed the chore %[2]s on to %[3]s"
+    chore-taken-you: "You took the chore %[2]s from %[3]s"
+    chore-taken-nobody-you: "You took the chore %[2]s"
   validation-errors:
     email:
       generic: Invalid email address

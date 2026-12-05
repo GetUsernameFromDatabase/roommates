@@ -111,11 +111,57 @@ type CalendarItem struct {
 	// the event, chore or recurring expense
 	ID pgtype.UUID
 	// the first day of an event's occurrence, ?on= of its page
-	On           time.Time
+	On time.Time
+	// whose turn it is, who did it for a Done chore, empty for a repeat that has no predicted turn
 	AssigneeName string
 	AmountCents  int64
 	// a chore or recurring expense due before today, shown on today
 	Overdue bool
+	// a chore done on Date
+	Done bool
+}
+
+// choreRepeat is a turn of a chore after its current one
+type choreRepeat struct {
+	Date time.Time
+	// who it will be, only known for a fixed rota
+	Assignee string
+}
+
+// choreRepeats are c's turns after the current one that fall on [from, to), the next one counts from
+// today when the current is overdue, like a Done does
+func choreRepeats(c Chore, from, to time.Time) []choreRepeat {
+	var mask *int16
+	var every *int16
+	var unit *string
+	if len(c.Weekdays) > 0 {
+		m := weekdaysMask(c.Weekdays)
+		mask = &m
+	} else {
+		e := int16(c.Every)
+		every, unit = &e, &c.Unit
+	}
+	first := slices.IndexFunc(c.Members, func(m ChoreMember) bool { return m.UserID == c.AssigneeID })
+	var repeats []choreRepeat
+	// shortcut: walks every turn from today up to the window's end, jump straight to the window if far-future months get slow
+	for d, k := c.NextDue, 1; ; k++ {
+		counted := d
+		if c.Today.After(d) {
+			counted = c.Today
+		}
+		d = choreNextDue(every, unit, mask, d, counted)
+		if !d.Before(to) {
+			return repeats
+		}
+		if d.Before(from) {
+			continue
+		}
+		r := choreRepeat{Date: d, Assignee: ""}
+		if c.Rotation == g.RotationFixed && c.AssigneeID.Valid && first >= 0 {
+			r.Assignee = c.Members[(first+k)%len(c.Members)].Name
+		}
+		repeats = append(repeats, r)
+	}
 }
 
 // what [DefaultService.UpdateEvent] and [DefaultService.DeleteEvent] change of a series,
@@ -626,7 +672,7 @@ func (s *DefaultService) ListCalendar(ctx context.Context, actor Membership, fro
 	}
 	var items []CalendarItem
 	item := func(kind string, d time.Time, title string, id pgtype.UUID) CalendarItem {
-		return CalendarItem{Kind: kind, Date: d, Title: title, Location: "", AllDay: false, Clock: "", EndClock: "", ID: id, On: time.Time{}, AssigneeName: "", AmountCents: 0, Overdue: false}
+		return CalendarItem{Kind: kind, Date: d, Title: title, Location: "", AllDay: false, Clock: "", EndClock: "", ID: id, On: time.Time{}, AssigneeName: "", AmountCents: 0, Overdue: false, Done: false}
 	}
 	for _, e := range events {
 		for _, on := range occurrences(e, skips[e.ID], from, to) {
@@ -663,6 +709,20 @@ func (s *DefaultService) ListCalendar(ctx context.Context, actor Membership, fro
 			it.AssigneeName, it.Overdue = c.AssigneeName, overdue
 			items = append(items, it)
 		}
+		for _, r := range choreRepeats(c, from, to) {
+			it := item(CalendarKindChore, r.Date, c.Title, c.ID)
+			it.AssigneeName = r.Assignee
+			items = append(items, it)
+		}
+	}
+	done, err := s.db.ListChoresDoneInWindow(ctx, dbqueries.ListChoresDoneInWindowParams{HouseholdID: actor.HouseholdID, FromDate: dateOf(from), ToDate: dateOf(to)})
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range done {
+		it := item(CalendarKindChore, r.DoneOn.Time, r.Title, r.ChoreID)
+		it.AssigneeName, it.Done = r.UserName, true
+		items = append(items, it)
 	}
 	recurring, err := s.ListRecurring(ctx, actor)
 	if err != nil {

@@ -112,6 +112,51 @@ func (q *Queries) DeleteChore(ctx context.Context, arg DeleteChoreParams) (int64
 	return result.RowsAffected(), nil
 }
 
+const deleteChoreActivity = `-- name: DeleteChoreActivity :exec
+DELETE FROM activity
+WHERE household_id = $1
+  AND subject_id = $2
+  AND actor_id = $3
+  AND kind = $4
+  AND created_at = $5
+`
+
+type DeleteChoreActivityParams struct {
+	HouseholdID pgtype.UUID        `json:"household_id"`
+	SubjectID   pgtype.UUID        `json:"subject_id"`
+	ActorID     pgtype.UUID        `json:"actor_id"`
+	Kind        string             `json:"kind"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+// the activity row inserted with a chore log row, in the same transaction so created_at is the same
+func (q *Queries) DeleteChoreActivity(ctx context.Context, arg DeleteChoreActivityParams) error {
+	_, err := q.db.Exec(ctx, deleteChoreActivity,
+		arg.HouseholdID,
+		arg.SubjectID,
+		arg.ActorID,
+		arg.Kind,
+		arg.CreatedAt,
+	)
+	return err
+}
+
+const deleteChoreLog = `-- name: DeleteChoreLog :exec
+DELETE FROM chore_log
+WHERE id = $1
+  AND household_id = $2
+`
+
+type DeleteChoreLogParams struct {
+	ID          pgtype.UUID `json:"id"`
+	HouseholdID pgtype.UUID `json:"household_id"`
+}
+
+func (q *Queries) DeleteChoreLog(ctx context.Context, arg DeleteChoreLogParams) error {
+	_, err := q.db.Exec(ctx, deleteChoreLog, arg.ID, arg.HouseholdID)
+	return err
+}
+
 const deleteChoreMembers = `-- name: DeleteChoreMembers :exec
 DELETE FROM chore_members
 WHERE chore_id = $1
@@ -180,37 +225,64 @@ func (q *Queries) InsertChore(ctx context.Context, arg InsertChoreParams) (pgtyp
 	return id, err
 }
 
-const insertChoreLog = `-- name: InsertChoreLog :exec
-INSERT INTO chore_log (chore_id, household_id, kind, user_id, assignee_id, due)
+const insertChoreLog = `-- name: InsertChoreLog :one
+INSERT INTO chore_log (
+    chore_id,
+    household_id,
+    kind,
+    user_id,
+    assignee_id,
+    due,
+    prev_due,
+    prev_assignee_id,
+    prev_notified_on,
+    prev_nudged_on
+  )
 VALUES (
     $1,
     $2,
     $3,
     $4,
     $5::uuid,
-    $6
+    $6,
+    $7,
+    $8::uuid,
+    $9::date,
+    $10::date
   )
+RETURNING id
 `
 
 type InsertChoreLogParams struct {
-	ChoreID     pgtype.UUID `json:"chore_id"`
-	HouseholdID pgtype.UUID `json:"household_id"`
-	Kind        string      `json:"kind"`
-	UserID      pgtype.UUID `json:"user_id"`
-	AssigneeID  pgtype.UUID `json:"assignee_id"`
-	Due         pgtype.Date `json:"due"`
+	ChoreID        pgtype.UUID `json:"chore_id"`
+	HouseholdID    pgtype.UUID `json:"household_id"`
+	Kind           string      `json:"kind"`
+	UserID         pgtype.UUID `json:"user_id"`
+	AssigneeID     pgtype.UUID `json:"assignee_id"`
+	Due            pgtype.Date `json:"due"`
+	PrevDue        pgtype.Date `json:"prev_due"`
+	PrevAssigneeID pgtype.UUID `json:"prev_assignee_id"`
+	PrevNotifiedOn pgtype.Date `json:"prev_notified_on"`
+	PrevNudgedOn   pgtype.Date `json:"prev_nudged_on"`
 }
 
-func (q *Queries) InsertChoreLog(ctx context.Context, arg InsertChoreLogParams) error {
-	_, err := q.db.Exec(ctx, insertChoreLog,
+// the turn the chore had before the entry is saved here, the one it left by SetChoreLogNext
+func (q *Queries) InsertChoreLog(ctx context.Context, arg InsertChoreLogParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, insertChoreLog,
 		arg.ChoreID,
 		arg.HouseholdID,
 		arg.Kind,
 		arg.UserID,
 		arg.AssigneeID,
 		arg.Due,
+		arg.PrevDue,
+		arg.PrevAssigneeID,
+		arg.PrevNotifiedOn,
+		arg.PrevNudgedOn,
 	)
-	return err
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const insertChoreMember = `-- name: InsertChoreMember :exec
@@ -235,21 +307,68 @@ func (q *Queries) InsertChoreMember(ctx context.Context, arg InsertChoreMemberPa
 	return err
 }
 
+const latestChoreLog = `-- name: LatestChoreLog :one
+SELECT id, chore_id, household_id, kind, user_id, assignee_id, due, created_at, prev_due, prev_assignee_id, prev_notified_on, prev_nudged_on, next_due, next_assignee_id
+FROM chore_log
+WHERE chore_id = $1
+  AND household_id = $2
+ORDER BY created_at DESC,
+  id DESC
+LIMIT 1
+`
+
+type LatestChoreLogParams struct {
+	ChoreID     pgtype.UUID `json:"chore_id"`
+	HouseholdID pgtype.UUID `json:"household_id"`
+}
+
+// the chore's newest log row, the only one undo may take back
+func (q *Queries) LatestChoreLog(ctx context.Context, arg LatestChoreLogParams) (ChoreLog, error) {
+	row := q.db.QueryRow(ctx, latestChoreLog, arg.ChoreID, arg.HouseholdID)
+	var i ChoreLog
+	err := row.Scan(
+		&i.ID,
+		&i.ChoreID,
+		&i.HouseholdID,
+		&i.Kind,
+		&i.UserID,
+		&i.AssigneeID,
+		&i.Due,
+		&i.CreatedAt,
+		&i.PrevDue,
+		&i.PrevAssigneeID,
+		&i.PrevNotifiedOn,
+		&i.PrevNudgedOn,
+		&i.NextDue,
+		&i.NextAssigneeID,
+	)
+	return i, err
+}
+
 const listChoreLog = `-- name: ListChoreLog :many
-SELECT l.kind,
+SELECT l.id,
+  l.kind,
   u.username AS user_name,
+  l.user_id,
   COALESCE(a.username, '')::text AS assignee_name,
+  COALESCE(n.username, '')::text AS next_assignee_name,
   -- by id, an erased assignee's name is '' like no assignee
   COALESCE(l.assignee_id <> l.user_id, FALSE)::boolean AS for_other,
   l.due,
-  l.created_at
+  -- the household's local day, as the calendar shows it
+  (l.created_at AT TIME ZONE h.time_zone)::date AS done_on,
+  l.prev_assignee_id,
+  l.next_due,
+  l.next_assignee_id
 FROM chore_log l
+  JOIN households h ON h.id = l.household_id
   JOIN users u ON u.id = l.user_id
   LEFT JOIN users a ON a.id = l.assignee_id
+  LEFT JOIN users n ON n.id = l.next_assignee_id
 WHERE l.chore_id = $1
   AND l.household_id = $2
 ORDER BY l.created_at DESC,
-  l.id
+  l.id DESC
 LIMIT $3
 `
 
@@ -260,12 +379,18 @@ type ListChoreLogParams struct {
 }
 
 type ListChoreLogRow struct {
-	Kind         string             `json:"kind"`
-	UserName     string             `json:"user_name"`
-	AssigneeName string             `json:"assignee_name"`
-	ForOther     bool               `json:"for_other"`
-	Due          pgtype.Date        `json:"due"`
-	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	ID               pgtype.UUID `json:"id"`
+	Kind             string      `json:"kind"`
+	UserName         string      `json:"user_name"`
+	UserID           pgtype.UUID `json:"user_id"`
+	AssigneeName     string      `json:"assignee_name"`
+	NextAssigneeName string      `json:"next_assignee_name"`
+	ForOther         bool        `json:"for_other"`
+	Due              pgtype.Date `json:"due"`
+	DoneOn           pgtype.Date `json:"done_on"`
+	PrevAssigneeID   pgtype.UUID `json:"prev_assignee_id"`
+	NextDue          pgtype.Date `json:"next_due"`
+	NextAssigneeID   pgtype.UUID `json:"next_assignee_id"`
 }
 
 func (q *Queries) ListChoreLog(ctx context.Context, arg ListChoreLogParams) ([]ListChoreLogRow, error) {
@@ -278,12 +403,18 @@ func (q *Queries) ListChoreLog(ctx context.Context, arg ListChoreLogParams) ([]L
 	for rows.Next() {
 		var i ListChoreLogRow
 		if err := rows.Scan(
+			&i.ID,
 			&i.Kind,
 			&i.UserName,
+			&i.UserID,
 			&i.AssigneeName,
+			&i.NextAssigneeName,
 			&i.ForOther,
 			&i.Due,
-			&i.CreatedAt,
+			&i.DoneOn,
+			&i.PrevAssigneeID,
+			&i.NextDue,
+			&i.NextAssigneeID,
 		); err != nil {
 			return nil, err
 		}
@@ -433,6 +564,62 @@ func (q *Queries) ListChores(ctx context.Context, arg ListChoresParams) ([]ListC
 	return items, nil
 }
 
+const listChoresDoneInWindow = `-- name: ListChoresDoneInWindow :many
+SELECT l.chore_id,
+  c.title,
+  u.username AS user_name,
+  (l.created_at AT TIME ZONE h.time_zone)::date AS done_on
+FROM chores c
+  JOIN households h ON h.id = c.household_id
+  JOIN chore_log l ON l.chore_id = c.id
+  AND l.household_id = c.household_id
+  JOIN users u ON u.id = l.user_id
+WHERE c.household_id = $1
+  AND l.kind = 'done'
+  AND l.created_at >= $2::date::timestamp AT TIME ZONE h.time_zone
+  AND l.created_at < $3::date::timestamp AT TIME ZONE h.time_zone
+`
+
+type ListChoresDoneInWindowParams struct {
+	HouseholdID pgtype.UUID `json:"household_id"`
+	FromDate    pgtype.Date `json:"from_date"`
+	ToDate      pgtype.Date `json:"to_date"`
+}
+
+type ListChoresDoneInWindowRow struct {
+	ChoreID  pgtype.UUID `json:"chore_id"`
+	Title    string      `json:"title"`
+	UserName string      `json:"user_name"`
+	DoneOn   pgtype.Date `json:"done_on"`
+}
+
+// the calendar's done chores, on the household local day they were done, not the day they were due;
+// by chore and a created_at range, so idx_chore_log_chore_id finds them without reading other households'
+func (q *Queries) ListChoresDoneInWindow(ctx context.Context, arg ListChoresDoneInWindowParams) ([]ListChoresDoneInWindowRow, error) {
+	rows, err := q.db.Query(ctx, listChoresDoneInWindow, arg.HouseholdID, arg.FromDate, arg.ToDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListChoresDoneInWindowRow
+	for rows.Next() {
+		var i ListChoresDoneInWindowRow
+		if err := rows.Scan(
+			&i.ChoreID,
+			&i.Title,
+			&i.UserName,
+			&i.DoneOn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listChoresToNotify = `-- name: ListChoresToNotify :many
 SELECT c.id,
   c.household_id,
@@ -547,6 +734,64 @@ func (q *Queries) LockChore(ctx context.Context, arg LockChoreParams) (Chore, er
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const restoreChoreTurn = `-- name: RestoreChoreTurn :exec
+UPDATE chores
+SET next_due = $1,
+  assignee_id = $2::uuid,
+  notified_on = $3::date,
+  nudged_on = $4::date
+WHERE id = $5
+  AND household_id = $6
+`
+
+type RestoreChoreTurnParams struct {
+	NextDue     pgtype.Date `json:"next_due"`
+	AssigneeID  pgtype.UUID `json:"assignee_id"`
+	NotifiedOn  pgtype.Date `json:"notified_on"`
+	NudgedOn    pgtype.Date `json:"nudged_on"`
+	ID          pgtype.UUID `json:"id"`
+	HouseholdID pgtype.UUID `json:"household_id"`
+}
+
+// puts back the turn a log row took, its pushes included
+func (q *Queries) RestoreChoreTurn(ctx context.Context, arg RestoreChoreTurnParams) error {
+	_, err := q.db.Exec(ctx, restoreChoreTurn,
+		arg.NextDue,
+		arg.AssigneeID,
+		arg.NotifiedOn,
+		arg.NudgedOn,
+		arg.ID,
+		arg.HouseholdID,
+	)
+	return err
+}
+
+const setChoreLogNext = `-- name: SetChoreLogNext :exec
+UPDATE chore_log
+SET next_due = $1,
+  next_assignee_id = $2::uuid
+WHERE id = $3
+  AND household_id = $4
+`
+
+type SetChoreLogNextParams struct {
+	NextDue        pgtype.Date `json:"next_due"`
+	NextAssigneeID pgtype.UUID `json:"next_assignee_id"`
+	ID             pgtype.UUID `json:"id"`
+	HouseholdID    pgtype.UUID `json:"household_id"`
+}
+
+// the turn the chore was left with, known only after a least_recent rota went by the new done row
+func (q *Queries) SetChoreLogNext(ctx context.Context, arg SetChoreLogNextParams) error {
+	_, err := q.db.Exec(ctx, setChoreLogNext,
+		arg.NextDue,
+		arg.NextAssigneeID,
+		arg.ID,
+		arg.HouseholdID,
+	)
+	return err
 }
 
 const setChoreMemberPosition = `-- name: SetChoreMemberPosition :exec

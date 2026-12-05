@@ -30,6 +30,11 @@ type DefaultService struct {
 	pusher push.Pusher
 	// notifications being sent, tests wait for them
 	pushing sync.WaitGroup
+	// how long a pass waits before it is pushed, see [DefaultService.UndoChore]
+	passPushDelay time.Duration
+	// closed by WaitPushes so a push still waiting goes out at once
+	stopping     chan struct{}
+	stoppingOnce sync.Once
 }
 
 func NewDefaultService(dbpool *pgxpool.Pool, m mailer.Mailer, store storage.Store, pusher push.Pusher) *DefaultService {
@@ -41,6 +46,10 @@ func NewDefaultService(dbpool *pgxpool.Pool, m mailer.Mailer, store storage.Stor
 		store:   store,
 		pusher:  pusher,
 		pushing: sync.WaitGroup{},
+
+		passPushDelay: defaultPassPushDelay,
+		stopping:      make(chan struct{}),
+		stoppingOnce:  sync.Once{},
 	}
 }
 

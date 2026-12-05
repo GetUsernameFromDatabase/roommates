@@ -67,6 +67,7 @@ func (s *DefaultService) UnsubscribePush(ctx context.Context, userID pgtype.UUID
 
 // WaitPushes waits for the push notifications still being sent, call it after the server stopped
 func (s *DefaultService) WaitPushes() {
+	s.stoppingOnce.Do(func() { close(s.stopping) })
 	s.pushing.Wait()
 }
 

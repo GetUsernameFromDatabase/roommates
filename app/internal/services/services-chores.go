@@ -76,13 +76,42 @@ func (c Chore) Turn() ChoreTurn {
 var ErrChoreTurnMoved = errors.New("the chore's turn moved on")
 
 type ChoreLogEntry struct {
-	Kind         string // g.Chore{Done,Skipped,Passed}
+	Kind         string // g.Chore{Done,Skipped,Passed,Taken}
 	UserName     string
 	AssigneeName string
 	// someone did, skipped or passed another member's turn
 	ForOther bool
 	Due      time.Time
-	At       time.Time
+	// the household's local day it was done, skipped or passed
+	On time.Time
+	ID pgtype.UUID
+	// whom a pass went to, empty when unknown (a pass from before undo, or an erased user)
+	NextAssigneeName string
+	// the viewer may undo it now, only ever set on the newest entry
+	Undoable bool
+}
+
+// defaultPassPushDelay is how long a pass waits for an undo before its push goes out
+const defaultPassPushDelay = 15 * time.Second
+
+// choreLogTurn is what [choreUndoable] reads of a log row
+type choreLogTurn struct {
+	kind         string
+	userID       pgtype.UUID
+	prevAssignee pgtype.UUID
+	nextDue      pgtype.Date
+	nextAssignee pgtype.UUID
+}
+
+// choreUndoable says whether viewer may take back the newest log row e: a done or pass only by who
+// made it, the row has its turns saved, the chore is still on the turn it left and the turn it
+// came from has a rota member or nobody. rota is the chore's members.
+func choreUndoable(viewer pgtype.UUID, e choreLogTurn, current ChoreTurn, rota []pgtype.UUID) bool {
+	if e.kind != g.ChoreSkipped && e.userID != viewer {
+		return false
+	}
+	return e.nextDue.Valid && current.Due.Valid && e.nextDue.Time.Equal(current.Due.Time) &&
+		e.nextAssignee == current.Assignee && (!e.prevAssignee.Valid || slices.Contains(rota, e.prevAssignee))
 }
 
 type ChoreDetail struct {
@@ -110,7 +139,7 @@ const (
 // the longest Every of each unit, a year
 var choreMaxEvery = map[string]int{g.ChoreUnitDay: 365, g.ChoreUnitWeek: 52, g.ChoreUnitMonth: 12}
 
-var choreActivity = map[string]string{g.ChoreDone: g.ActChoreDone, g.ChoreSkipped: g.ActChoreSkipped, g.ChorePassed: g.ActChorePassed}
+var choreActivity = map[string]string{g.ChoreDone: g.ActChoreDone, g.ChoreSkipped: g.ActChoreSkipped, g.ChorePassed: g.ActChorePassed, g.ChoreTaken: g.ActChoreTaken}
 
 // weekdayBit is d's bit in a weekdays mask, Monday is bit 0
 func weekdayBit(d time.Weekday) int16 {
@@ -156,6 +185,42 @@ func choreNextDue(every *int16, unit *string, weekdays *int16, due, today time.T
 		n *= 7
 	}
 	return today.AddDate(0, 0, n)
+}
+
+// weekdaysMask is the mask of days, see [weekdayBit]
+func weekdaysMask(days []time.Weekday) int16 {
+	var mask int16
+	for _, d := range days {
+		mask |= weekdayBit(d)
+	}
+	return mask
+}
+
+// choreDoneDays are the days a Done on a weekdays chore due on nextDue can count for, earliest first:
+// nextDue, the ticked day on or before today and the one on or after it. def is the nearer of those
+// two to today, the later on a tie.
+func choreDoneDays(mask int16, nextDue, today time.Time) (days []time.Time, def time.Time) {
+	prev := today
+	for mask&weekdayBit(prev.Weekday()) == 0 {
+		prev = prev.AddDate(0, 0, -1)
+	}
+	upcoming := nextWeekday(today, mask)
+	def = upcoming
+	if today.Sub(prev) < upcoming.Sub(today) {
+		def = prev
+	}
+	days = []time.Time{nextDue, prev, upcoming}
+	slices.SortFunc(days, time.Time.Compare)
+	return slices.CompactFunc(days, time.Time.Equal), def
+}
+
+// DoneDays are the days a Done can count for and the one it does by default, see [choreDoneDays];
+// nothing for a chore that is not on weekdays
+func (c Chore) DoneDays() (days []time.Time, def time.Time) {
+	if len(c.Weekdays) == 0 {
+		return nil, time.Time{}
+	}
+	return choreDoneDays(weekdaysMask(c.Weekdays), c.NextDue, c.Today)
 }
 
 // choreFields is a checked [ChoreInput]
@@ -329,12 +394,19 @@ func (s *DefaultService) GetChore(ctx context.Context, actor Membership, id pgty
 		return ChoreDetail{}, g.ErrorNotFound
 	}
 	log, err := s.db.ListChoreLog(ctx, dbqueries.ListChoreLogParams{ChoreID: id, HouseholdID: actor.HouseholdID, Lim: ChoreHistoryLength})
-	return ChoreDetail{
+	detail := ChoreDetail{
 		Chore: chores[0],
 		History: utils.Map(log, func(l dbqueries.ListChoreLogRow) ChoreLogEntry {
-			return ChoreLogEntry{Kind: l.Kind, UserName: l.UserName, AssigneeName: l.AssigneeName, ForOther: l.ForOther, Due: l.Due.Time, At: l.CreatedAt.Time}
+			return ChoreLogEntry{Kind: l.Kind, UserName: l.UserName, AssigneeName: l.AssigneeName, ForOther: l.ForOther, Due: l.Due.Time, On: l.DoneOn.Time,
+				ID: l.ID, NextAssigneeName: l.NextAssigneeName, Undoable: false}
 		}),
-	}, err
+	}
+	if err == nil && len(log) > 0 {
+		rota := utils.Map(detail.Chore.Members, func(m ChoreMember) pgtype.UUID { return m.UserID })
+		l := log[0]
+		detail.History[0].Undoable = choreUndoable(actor.UserID, choreLogTurn{kind: l.Kind, userID: l.UserID, prevAssignee: l.PrevAssigneeID, nextDue: l.NextDue, nextAssignee: l.NextAssigneeID}, detail.Chore.Turn(), rota)
+	}
+	return detail, err
 }
 
 // CreateChore returns a [FieldError] for a bad field
@@ -444,25 +516,41 @@ func (s *DefaultService) DeleteChore(ctx context.Context, actor Membership, id p
 	})
 }
 
-// DoneChore marks turn done by the actor
-func (s *DefaultService) DoneChore(ctx context.Context, actor Membership, id pgtype.UUID, turn ChoreTurn) error {
-	return s.moveChoreTurn(ctx, actor, id, turn, g.ChoreDone)
+// DoneChore marks turn done by the actor. A weekdays chore counts it for the day for, one of
+// [Chore.DoneDays] (zero for its default), [g.ErrorInvalidInput] for any other. extra is a done for a
+// day before the turn's: it is logged and the turn's date stays, a least_recent assignee who did it
+// hands it to whoever did it longest ago.
+//
+// logID is the new log entry, what [DefaultService.UndoChore] takes.
+func (s *DefaultService) DoneChore(ctx context.Context, actor Membership, id pgtype.UUID, turn ChoreTurn, doneFor time.Time) (logID pgtype.UUID, extra bool, err error) {
+	return s.moveChoreTurn(ctx, actor, id, turn, g.ChoreDone, doneFor)
 }
 
 // SkipChore drops turn's due date
-func (s *DefaultService) SkipChore(ctx context.Context, actor Membership, id pgtype.UUID, turn ChoreTurn) error {
-	return s.moveChoreTurn(ctx, actor, id, turn, g.ChoreSkipped)
+func (s *DefaultService) SkipChore(ctx context.Context, actor Membership, id pgtype.UUID, turn ChoreTurn) (pgtype.UUID, error) {
+	logID, _, err := s.moveChoreTurn(ctx, actor, id, turn, g.ChoreSkipped, time.Time{})
+	return logID, err
 }
 
 // PassChore hands turn on with the same due date, [g.ErrorInvalidInput] for a manual chore or a rota of one
-func (s *DefaultService) PassChore(ctx context.Context, actor Membership, id pgtype.UUID, turn ChoreTurn) error {
-	return s.moveChoreTurn(ctx, actor, id, turn, g.ChorePassed)
+func (s *DefaultService) PassChore(ctx context.Context, actor Membership, id pgtype.UUID, turn ChoreTurn) (pgtype.UUID, error) {
+	logID, _, err := s.moveChoreTurn(ctx, actor, id, turn, g.ChorePassed, time.Time{})
+	return logID, err
 }
 
-// moveChoreTurn logs kind (a g.Chore* value) for turn and hands the turn on, a pass with the
-// same date, a done or skip with the next one; [ErrChoreTurnMoved] when turn is not current
-func (s *DefaultService) moveChoreTurn(ctx context.Context, actor Membership, id pgtype.UUID, turn ChoreTurn, kind string) error {
-	pass := kind == g.ChorePassed
+// TakeChore makes turn the actor's with the same due date, [g.ErrorInvalidInput] when the actor is
+// not in the rota or it is already their turn
+func (s *DefaultService) TakeChore(ctx context.Context, actor Membership, id pgtype.UUID, turn ChoreTurn) (pgtype.UUID, error) {
+	logID, _, err := s.moveChoreTurn(ctx, actor, id, turn, g.ChoreTaken, time.Time{})
+	return logID, err
+}
+
+// moveChoreTurn logs kind (a g.Chore* value) for turn and hands the turn on, a pass or take with the
+// same date, a done or skip with the next one; [ErrChoreTurnMoved] when turn is not current.
+// doneFor is only for a done of a weekdays chore, see [DefaultService.DoneChore].
+func (s *DefaultService) moveChoreTurn(ctx context.Context, actor Membership, id pgtype.UUID, turn ChoreTurn, kind string, doneFor time.Time) (logID pgtype.UUID, extra bool, _ error) {
+	pass, take := kind == g.ChorePassed, kind == g.ChoreTaken
+	sameDay := pass || take
 	var c dbqueries.Chore
 	var next pgtype.UUID
 	err := s.inTx(ctx, func(q *dbqueries.Queries) error {
@@ -474,32 +562,85 @@ func (s *DefaultService) moveChoreTurn(ctx context.Context, actor Membership, id
 		if c, err = lockChore(ctx, q, actor, id); err != nil {
 			return err
 		}
-		// a second click or a stale page; a pass keeps the date, so the assignee tells it too
+		// a second click or a stale page; a pass or take keeps the date, so the assignee tells it too
 		if !turn.Due.Valid || !c.NextDue.Time.Equal(turn.Due.Time) || c.AssigneeID != turn.Assignee {
 			return ErrChoreTurnMoved
 		}
 		if pass && c.Rotation == g.RotationManual {
 			return g.ErrorInvalidInput
 		}
-		nextDue := c.NextDue
-		if !pass {
+		if take {
+			rota, err := q.ListChoreMembers(ctx, dbqueries.ListChoreMembersParams{HouseholdID: actor.HouseholdID, ChoreID: id})
+			if err != nil {
+				return err
+			}
+			if c.AssigneeID == actor.UserID || !slices.ContainsFunc(rota, func(m dbqueries.ListChoreMembersRow) bool { return m.UserID == actor.UserID }) {
+				return g.ErrorInvalidInput
+			}
+		}
+		nextDue, due := c.NextDue, c.NextDue
+		if !sameDay {
 			today, err := q.HouseholdToday(ctx, actor.HouseholdID)
 			if err != nil {
 				return err
 			}
 			nextDue = dateOf(choreNextDue(c.Every, c.EveryUnit, c.Weekdays, c.NextDue.Time, today.Time))
+			if kind == g.ChoreDone && c.Weekdays != nil {
+				days, def := choreDoneDays(*c.Weekdays, c.NextDue.Time, today.Time)
+				if doneFor.IsZero() {
+					doneFor = def
+				} else if !slices.ContainsFunc(days, doneFor.Equal) {
+					return g.ErrorInvalidInput
+				}
+				due = dateOf(doneFor)
+				extra = doneFor.Before(c.NextDue.Time)
+				nextDue = dateOf(nextWeekday(doneFor.AddDate(0, 0, 1), *c.Weekdays))
+			}
+		}
+		// an extra done was done for nobody's turn, its history line is not "did it for <assignee>"
+		logAssignee := c.AssigneeID
+		if extra {
+			logAssignee = actor.UserID
 		}
 		// logged first, a least_recent rota goes by the done rows
-		if err := q.InsertChoreLog(ctx, dbqueries.InsertChoreLogParams{ChoreID: id, HouseholdID: actor.HouseholdID, Kind: kind, UserID: actor.UserID, AssigneeID: c.AssigneeID, Due: c.NextDue}); err != nil {
+		if logID, err = q.InsertChoreLog(ctx, dbqueries.InsertChoreLogParams{
+			ChoreID: id, HouseholdID: actor.HouseholdID, Kind: kind, UserID: actor.UserID, AssigneeID: logAssignee, Due: due,
+			PrevDue: c.NextDue, PrevAssigneeID: c.AssigneeID, PrevNotifiedOn: c.NotifiedOn, PrevNudgedOn: c.NudgedOn,
+		}); err != nil {
 			return err
 		}
-		if next, err = q.ChoreNextAssignee(ctx, dbqueries.ChoreNextAssigneeParams{ChoreID: id, After: c.AssigneeID, ExcludeAfter: pass}); err != nil {
+		if extra {
+			// an earlier day than the turn's: the turn's date and reminders stay; a least_recent assignee
+			// who did it is no longer least recent, a turn passed or assigned to someone else stays theirs
+			left := c.AssigneeID
+			if c.Rotation == g.RotationLeastRecent && actor.UserID == c.AssigneeID {
+				if next, err = q.ChoreNextAssignee(ctx, dbqueries.ChoreNextAssigneeParams{ChoreID: id, After: c.AssigneeID, ExcludeAfter: false}); err != nil {
+					return err
+				}
+				if next != c.AssigneeID {
+					if err := q.SetChoreTurn(ctx, dbqueries.SetChoreTurnParams{NextDue: c.NextDue, AssigneeID: next, Handed: false, ID: id, HouseholdID: actor.HouseholdID}); err != nil {
+						return err
+					}
+					left = next
+				}
+			}
+			if err := q.SetChoreLogNext(ctx, dbqueries.SetChoreLogNextParams{NextDue: c.NextDue, NextAssigneeID: left, ID: logID, HouseholdID: actor.HouseholdID}); err != nil {
+				return err
+			}
+			return logActivity(ctx, q, actor, ActivityEntry{Kind: choreActivity[kind], SubjectID: id, TargetUserID: logAssignee, Title: c.Title, AmountCents: nil, Currency: ""})
+		}
+		if take {
+			next = actor.UserID
+		} else if next, err = q.ChoreNextAssignee(ctx, dbqueries.ChoreNextAssigneeParams{ChoreID: id, After: c.AssigneeID, ExcludeAfter: pass}); err != nil {
 			return err
 		}
 		if pass && !next.Valid {
 			return g.ErrorInvalidInput
 		}
-		if err := q.SetChoreTurn(ctx, dbqueries.SetChoreTurnParams{NextDue: nextDue, AssigneeID: next, Handed: pass, ID: id, HouseholdID: actor.HouseholdID}); err != nil {
+		if err := q.SetChoreTurn(ctx, dbqueries.SetChoreTurnParams{NextDue: nextDue, AssigneeID: next, Handed: sameDay, ID: id, HouseholdID: actor.HouseholdID}); err != nil {
+			return err
+		}
+		if err := q.SetChoreLogNext(ctx, dbqueries.SetChoreLogNextParams{NextDue: nextDue, NextAssigneeID: next, ID: logID, HouseholdID: actor.HouseholdID}); err != nil {
 			return err
 		}
 		target := c.AssigneeID
@@ -508,8 +649,77 @@ func (s *DefaultService) moveChoreTurn(ctx context.Context, actor Membership, id
 		}
 		return logActivity(ctx, q, actor, ActivityEntry{Kind: choreActivity[kind], SubjectID: id, TargetUserID: target, Title: c.Title, AmountCents: nil, Currency: ""})
 	})
-	if err == nil && pass {
-		s.pushChoreTurn(ctx, actor, c, next, locales.LK_ChorePushPassedBody)
+	if err != nil {
+		return pgtype.UUID{}, false, err
+	}
+	if pass {
+		s.pushTurnMove(ctx, actor, c, next, logID, locales.LK_ChorePushPassedBody)
+	} else if take {
+		s.pushTurnMove(ctx, actor, c, c.AssigneeID, logID, locales.LK_ChorePushTakenBody)
+	}
+	return logID, extra, nil
+}
+
+// pushTurnMove pushes the pass or take logID to its recipient to after passPushDelay, or when the server
+// stops, but only if it is still the chore's newest entry: an undone one was never news
+func (s *DefaultService) pushTurnMove(ctx context.Context, actor Membership, c dbqueries.Chore, to, logID pgtype.UUID, body locales.LK) {
+	ctx = context.WithoutCancel(ctx)
+	s.pushing.Go(func() {
+		select {
+		case <-time.After(s.passPushDelay):
+		case <-s.stopping:
+		}
+		latest, err := s.db.LatestChoreLog(ctx, dbqueries.LatestChoreLogParams{ChoreID: c.ID, HouseholdID: c.HouseholdID})
+		if err != nil || latest.ID != logID {
+			return
+		}
+		s.pushChoreTurn(ctx, actor, c, to, body)
+	})
+}
+
+// UndoChore takes back the chore's newest log entry logID, putting its turn back as it was and
+// removing the entry and its activity. [ErrChoreTurnMoved] when it is not the newest, the actor may
+// not undo it (see [choreUndoable]) or the chore moved on since.
+func (s *DefaultService) UndoChore(ctx context.Context, actor Membership, id, logID pgtype.UUID) error {
+	var c dbqueries.Chore
+	var entry dbqueries.ChoreLog
+	err := s.inTx(ctx, func(q *dbqueries.Queries) error {
+		// locked in the order moveChoreTurn does
+		if err := q.LockHousehold(ctx, actor.HouseholdID); err != nil {
+			return err
+		}
+		var err error
+		if c, err = lockChore(ctx, q, actor, id); err != nil {
+			return err
+		}
+		if entry, err = q.LatestChoreLog(ctx, dbqueries.LatestChoreLogParams{ChoreID: id, HouseholdID: actor.HouseholdID}); err != nil {
+			return noRowsAs(err, ErrChoreTurnMoved)
+		}
+		rota, err := q.ListChoreMembers(ctx, dbqueries.ListChoreMembersParams{HouseholdID: actor.HouseholdID, ChoreID: id})
+		if err != nil {
+			return err
+		}
+		members := utils.Map(rota, func(m dbqueries.ListChoreMembersRow) pgtype.UUID { return m.UserID })
+		turn := choreLogTurn{kind: entry.Kind, userID: entry.UserID, prevAssignee: entry.PrevAssigneeID, nextDue: entry.NextDue, nextAssignee: entry.NextAssigneeID}
+		if entry.ID != logID || !choreUndoable(actor.UserID, turn, ChoreTurn{Due: c.NextDue, Assignee: c.AssigneeID}, members) {
+			return ErrChoreTurnMoved
+		}
+		if err := q.DeleteChoreLog(ctx, dbqueries.DeleteChoreLogParams{ID: logID, HouseholdID: actor.HouseholdID}); err != nil {
+			return err
+		}
+		if err := q.RestoreChoreTurn(ctx, dbqueries.RestoreChoreTurnParams{NextDue: entry.PrevDue, AssigneeID: entry.PrevAssigneeID, NotifiedOn: entry.PrevNotifiedOn, NudgedOn: entry.PrevNudgedOn, ID: id, HouseholdID: actor.HouseholdID}); err != nil {
+			return err
+		}
+		return q.DeleteChoreActivity(ctx, dbqueries.DeleteChoreActivityParams{HouseholdID: actor.HouseholdID, SubjectID: id, ActorID: entry.UserID, Kind: choreActivity[entry.Kind], CreatedAt: entry.CreatedAt})
+	})
+	// a younger pass or take was not pushed yet, see pushTurnMove
+	if err == nil && time.Since(entry.CreatedAt.Time) > s.passPushDelay {
+		switch entry.Kind {
+		case g.ChorePassed:
+			s.pushChoreTurn(ctx, actor, c, entry.NextAssigneeID, locales.LK_ChorePushTakenBackBody)
+		case g.ChoreTaken:
+			s.pushChoreTurn(ctx, actor, c, entry.PrevAssigneeID, locales.LK_ChorePushGivenBackBody)
+		}
 	}
 	return err
 }

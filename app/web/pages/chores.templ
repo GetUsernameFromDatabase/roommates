@@ -23,7 +23,7 @@ import "time"
 //
 // the actions on a card swap in only #chores and the toast of what happened, the new chore form
 // is outside the live region so a flatmate's change does not clear what is typed
-templ ChoresPage(actor services.Membership, chores []services.Chore, members []dbqueries.ListActiveMembersRow, f ChoreForm, notice string) {
+templ ChoresPage(actor services.Membership, chores []services.Chore, members []dbqueries.ListActiveMembersRow, f ChoreForm, notice string, undo ChoreUndo) {
 	{{ title := utils.T(ctx, locales.LK_ChoresTitle) }}
 	@appShell(title, &HouseholdNav{HouseholdID: actor.HouseholdID, Section: SectionChores}) {
 		<header>
@@ -46,9 +46,26 @@ templ ChoresPage(actor services.Membership, chores []services.Chore, members []d
 			}
 		}
 		<div id="chores-notice">
-			@toast(notice)
+			@toast(notice) {
+				if undo.LogID.Valid {
+					@choreUndo(routes.URL(routes.ChoreUndo, actor.HouseholdID, undo.ChoreID), undo.LogID.String(), false, "-my-2 -mr-3 text-background hover:bg-background/15 hover:text-background")
+				}
+			}
 		</div>
 	}
+}
+
+// choreUndo takes back the chore's newest log entry; in a toast (on the dark ink) or on the history line
+templ choreUndo(action, logID string, onPage bool, class string) {
+	<form action={ action } method="post" { choreUndoAttrs(action, onPage)... }>
+		<input type="hidden" name="log" value={ logID }/>
+		if onPage {
+			<input type="hidden" name="page" value={ ChoreUndoPage }/>
+		}
+		@button.Button(button.Props{Type: button.TypeSubmit, Variant: button.VariantGhost, Class: utils.CN("h-11 px-4", class)}) {
+			@components.T(locales.LK_ChoresUndo)
+		}
+	</form>
 }
 
 // choreNew is a fold with the form, open again after an error
@@ -97,12 +114,17 @@ templ choreCard(actor services.Membership, c services.Chore) {
 					{ due }
 				}
 			</div>
-			<div class="flex flex-wrap gap-2">
+			<div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
 				@choreAction(actor, c, routes.ChoreDone, dueField, locales.LK_ChoresDone, button.VariantDefault)
-				@choreAction(actor, c, routes.ChoreSkip, dueField, locales.LK_ChoresSkip, button.VariantSecondary)
-				if choreCanPass(c) {
-					@choreAction(actor, c, routes.ChorePass, dueField, locales.LK_ChoresPass, button.VariantOutline)
-				}
+				<div class="flex flex-wrap gap-2">
+					@choreAction(actor, c, routes.ChoreSkip, dueField, locales.LK_ChoresSkip, button.VariantGhost)
+					if choreCanPass(actor, c) {
+						@choreAction(actor, c, routes.ChorePass, dueField, locales.LK_ChoresPass, button.VariantGhost)
+					}
+					if choreCanTake(actor, c) {
+						@choreAction(actor, c, routes.ChoreTake, dueField, locales.LK_ChoresTake, button.VariantGhost)
+					}
+				</div>
 			</div>
 		}
 	}
@@ -112,10 +134,20 @@ templ choreCard(actor services.Membership, c services.Chore) {
 // with, its due date and assignee, so an action on a turn that already moved on does nothing
 templ choreAction(actor services.Membership, c services.Chore, route, due string, label locales.LK, variant button.Variant) {
 	{{ action := routes.URL(route, actor.HouseholdID, c.ID) }}
-	<form action={ action } method="post" { choreSwapList(action)... }>
+	{{ var doneItems []selectcomp.ItemData }}
+	{{ var doneDefault string }}
+	if route == routes.ChoreDone {
+		{{ doneItems, doneDefault = choreDoneItems(ctx, c) }}
+	}
+	// the day picker and Done read as one control, so only a done with a picker joins them
+	{{ joined := len(doneItems) > 0 }}
+	<form action={ action } method="post" class={ utils.CN("flex items-center", utils.IfElse(route == routes.ChoreDone, "w-full sm:w-auto", "")) } { choreSwapList(action)... }>
 		<input type="hidden" name="due" value={ due }/>
 		<input type="hidden" name="assignee" value={ c.AssigneeID.String() }/>
-		@button.Button(button.Props{Type: button.TypeSubmit, Variant: variant, Class: "h-11 px-4"}) {
+		if joined {
+			@optionSelect("chore-done-for-"+c.ID.String(), "for", doneDefault, "min-w-0 flex-1 rounded-r-none data-[size=default]:h-11 sm:flex-none", templ.Attributes{"aria-label": utils.T(ctx, locales.LK_ChoresDoneFor)}, doneItems)
+		}
+		@button.Button(button.Props{Type: button.TypeSubmit, Variant: variant, Class: utils.CN("h-11 px-4", utils.IfElse(joined, "rounded-l-none rounded-r-lg", ""))}) {
 			@components.T(label)
 		}
 	</form>
@@ -244,7 +276,18 @@ templ choreRota(actor services.Membership, d services.ChoreDetail) {
 				} else {
 					<ul class="divide-y divide-dashed">
 						for _, e := range d.History {
-							<li class="py-2 text-sm wrap-break-word">{ choreLogLine(ctx, e) }</li>
+							<li class="flex items-center justify-between gap-2 py-2 text-sm wrap-break-word">
+								<div class="flex min-w-0 items-start gap-2">
+									@choreLogIcon(e.Kind)
+									<div class="min-w-0">
+										<p>{ choreLogLine(ctx, e) }</p>
+										<time datetime={ e.On.Format(time.DateOnly) } class="text-xs text-muted-foreground">{ utils.FormatDate(ctx, e.On) }</time>
+									</div>
+								</div>
+								if e.Undoable {
+									@choreUndo(routes.URL(routes.ChoreUndo, actor.HouseholdID, d.Chore.ID), e.ID.String(), true, "")
+								}
+							</li>
 						}
 					</ul>
 				}

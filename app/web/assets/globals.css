@@ -174,9 +174,13 @@
 @utility toast {
   animation:
     toast-in 0.18s ease-out,
-    toast-out 0.4s ease-in 5s forwards;
+    toast-out 0.4s ease-in var(--toast-for, 5s) forwards;
   @media (prefers-reduced-motion: reduce) {
-    animation: toast-out 1ms 5s forwards;
+    animation: toast-out 1ms var(--toast-for, 5s) forwards;
+  }
+  /* a toast with an action (Undo) stays longer */
+  &:has(form) {
+    --toast-for: 10s;
   }
 }
 

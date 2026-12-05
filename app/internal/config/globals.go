@@ -89,6 +89,7 @@ const (
 	ChoreDone    = "done"
 	ChoreSkipped = "skipped"
 	ChorePassed  = "passed"
+	ChoreTaken   = "taken"
 )
 
 // HouseholdPurgeAfter is how long a deleted household stays restorable (read-only) before it is purged
@@ -159,6 +160,7 @@ const (
 	ActChoreDone            = "chore_done"
 	ActChoreSkipped         = "chore_skipped"
 	ActChorePassed          = "chore_passed"
+	ActChoreTaken           = "chore_taken"
 	ActEventAdded           = "event_added"
 	ActEventDeleted         = "event_deleted"
 )
@@ -178,7 +180,7 @@ var ActivityGroup = map[string]string{
 	ActHouseholdRenamed: ActivityMembers, ActCurrencyChanged: ActivityMembers,
 	ActHouseholdDeleted: ActivityMembers, ActHouseholdRestored: ActivityMembers,
 	ActChoreAdded: ActivityChores, ActChoreDeleted: ActivityChores,
-	ActChoreDone: ActivityChores, ActChoreSkipped: ActivityChores, ActChorePassed: ActivityChores,
+	ActChoreDone: ActivityChores, ActChoreSkipped: ActivityChores, ActChorePassed: ActivityChores, ActChoreTaken: ActivityChores,
 	ActEventAdded: ActivityCalendar, ActEventDeleted: ActivityCalendar,
 }
 

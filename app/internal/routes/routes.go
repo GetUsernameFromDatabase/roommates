@@ -165,6 +165,9 @@ const (
 	ChoreDone   = Chore + "/done"
 	ChoreSkip   = Chore + "/skip"
 	ChorePass   = Chore + "/pass"
+	ChoreTake   = Chore + "/take"
+	// form values log (the entry) and page=chore when undone from the chore's page
+	ChoreUndo   = Chore + "/undo"
 	ChoreAssign = Chore + "/assign"
 	// form value dir=up|down
 	ChoreMemberMove = Chore + "/members/:" + ParamUserID + "/move"

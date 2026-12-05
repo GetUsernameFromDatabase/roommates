@@ -615,6 +615,8 @@ et:
     kind-chore: Kodutöö
     kind-recurring: Korduv kulu
     overdue: Hilinenud
+    done: Tehtud
+    done-by: "tegi %s"
     notice-added: Sündmus lisatud.
     when: Millal
     repeats: Kordub
@@ -680,11 +682,20 @@ et:
     done: Tehtud
     skip: Jäta vahele
     pass: Anna edasi
+    take: Võtan endale
     notice-done: "Tehtud. Järgmine: %s, %s."
     notice-done-nobody: "Tehtud. Järgmine tähtaeg: %s."
+    notice-done-extra: "Tehtud. Ootab endiselt: %s, %s."
+    notice-done-extra-nobody: "Tehtud. Ootab endiselt: %s."
+    done-for: Tehtud päevaks
+    done-day-extra: "%s (lisa)"
     notice-skipped: "Jäetud vahele. Järgmine: %s, %s."
     notice-skipped-nobody: "Jäetud vahele. Järgmine tähtaeg: %s."
     notice-passed: "Kord läks edasi: %s."
+    notice-taken: "Nüüd on sinu kord."
+    notice-stale: See kodutöö muutus vahepeal. Vaata see üle ja proovi uuesti.
+    notice-undone: Tagasi võetud.
+    undo: Võta tagasi
     notice-assigned: "Kord on nüüd: %s."
     notice-added: Kodutöö lisatud.
     form-title: Pealkiri
@@ -724,11 +735,14 @@ et:
     assign-to: Kellele
     history: Ajalugu
     history-none: Ajalugu on veel tühi.
-    log-done: "%s tegi · %s"
-    log-done-for: "%s tegi, kord oli: %s · %s"
-    log-skipped: "%s jättis vahele · %s"
-    log-skipped-for: "%s jättis vahele, kord oli: %s · %s"
-    log-passed: "%s andis edasi · %s"
+    log-done: "%s tegi"
+    log-done-for: "%s tegi, kord oli: %s"
+    log-skipped: "%s jättis vahele korra %s"
+    log-skipped-for: "%[1]s jättis vahele korra %[3]s, kord oli: %[2]s"
+    log-passed: "%s andis edasi"
+    log-passed-to: "%s andis üle: %s"
+    log-taken: "%s võttis endale"
+    log-taken-from: "%s võttis endale, kord oli: %s"
     delete-confirm: Kustutad selle kodutöö koos ajalooga?
     weekday-mon: Esmaspäev
     weekday-tue: Teisipäev
@@ -750,7 +764,10 @@ et:
     nudge-title: "%s: ootab veel tegemist"
     nudge-body: "%s jäi tegemata, tähtaeg oli %s"
     passed-body: "%s andis sulle üle: %s"
+    taken-back-body: "%s võttis tagasi: %s"
     assigned-body: "%s määras sulle: %s"
+    taken-body: "%s võttis endale: %s"
+    given-back-body: "%s andis tagasi: %s"
   ownership:
     delete-title: Kustuta majapidamine
     delete-description: "Keegi ei saa selles enam midagi muuta. See jääb %d päevaks loetavaks ja omanik saab selle seni taastada, seejärel kaob see koos kõigi failidega jäädavalt."
@@ -834,6 +851,8 @@ et:
     chore-done: "%[1]s tegi kodutöö %[2]s"
     chore-skipped: "%[1]s jättis kodutöö %[2]s vahele"
     chore-passed: "%[1]s andis kodutöö %[2]s edasi: %[3]s"
+    chore-taken: "%[1]s võttis kodutöö %[2]s endale, kord oli: %[3]s"
+    chore-taken-nobody: "%[1]s võttis kodutöö %[2]s endale"
     expense-added-you: "Sa lisasid kulu %[2]s"
     expense-edited-you: "Sa muutsid kulu %[2]s"
     expense-deleted-you: "Sa kustutasid kulu %[2]s"
@@ -875,6 +894,8 @@ et:
     chore-done-you: "Sa tegid kodutöö %[2]s"
     chore-skipped-you: "Sa jätsid kodutöö %[2]s vahele"
     chore-passed-you: "Sa andsid kodutöö %[2]s edasi: %[3]s"
+    chore-taken-you: "Sa võtsid kodutöö %[2]s endale, kord oli: %[3]s"
+    chore-taken-nobody-you: "Sa võtsid kodutöö %[2]s endale"
   validation-errors:
     email:
       generic: Ebasobiv e-maili address

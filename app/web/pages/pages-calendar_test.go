@@ -35,7 +35,7 @@ func TestCalendarAgendaMonths(t *testing.T) {
 	item := func(m time.Month, d int) services.CalendarItem {
 		on := time.Date(2026, m, d, 0, 0, 0, 0, time.UTC)
 		return services.CalendarItem{Kind: services.CalendarKindEvent, Date: on, Title: "", Location: "", AllDay: true, Clock: "", EndClock: "",
-			ID: pgtype.UUID{}, On: on, AssigneeName: "", AmountCents: 0, Overdue: false}
+			ID: pgtype.UUID{}, On: on, AssigneeName: "", AmountCents: 0, Overdue: false, Done: false}
 	}
 	items := []services.CalendarItem{item(11, 28), item(11, 30), item(12, 2)}
 	headings := func(last time.Time) []bool {

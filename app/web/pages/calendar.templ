@@ -150,7 +150,12 @@ templ calendarItem(actor services.Membership, it services.CalendarItem) {
 						@badge.Badge(badge.Props{Variant: badge.VariantOutline}) {
 							@components.T(locales.LK_CalendarKindChore)
 						}
-						if it.AssigneeName != "" {
+						if it.Done {
+							@badge.Badge(badge.Props{Variant: badge.VariantSecondary}) {
+								@components.T(locales.LK_CalendarDone)
+							}
+							{ utils.T(ctx, locales.LK_CalendarDoneBy, utils.MemberName(ctx, it.AssigneeName)) }
+						} else if it.AssigneeName != "" {
 							{ utils.T(ctx, locales.LK_ChoresTurn, utils.MemberName(ctx, it.AssigneeName)) }
 						}
 						if it.Overdue {
@@ -284,9 +289,9 @@ templ calendarCell(actor services.Membership, v CalendarView, day time.Time, ite
 templ calendarChip(it services.CalendarItem) {
 	switch  {
 		case it.Kind == services.CalendarKindChore || it.Kind == services.CalendarKindRecurring:
-			<span class="flex min-w-0 items-center gap-1 px-1 text-xs text-muted-foreground">
-				@navIcon(utils.IfElse(it.Kind == services.CalendarKindChore, "chores", "expenses"), "size-3 shrink-0")
-				<span class="truncate">{ it.Title }</span>
+			<span class={ utils.CN("flex min-w-0 items-center gap-1 px-1 text-xs text-muted-foreground", utils.IfElse(it.Done, "opacity-80", "")) }>
+				@navIcon(utils.IfElse(it.Done, "check", utils.IfElse(it.Kind == services.CalendarKindChore, "chores", "expenses")), "size-3 shrink-0")
+				<span class={ utils.CN("truncate", utils.IfElse(it.Done, "line-through", "")) }>{ it.Title }</span>
 			</span>
 		case calendarChipClock(it) == "":
 			<span class="truncate rounded-sm bg-primary px-1.5 py-0.5 text-xs font-medium text-primary-foreground">{ it.Title }</span>

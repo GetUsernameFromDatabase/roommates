@@ -2,13 +2,16 @@ package services
 
 import (
 	"errors"
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	g "roommates/internal/config"
 	"roommates/internal/db/dbqueries"
 	"roommates/internal/locales"
+	"roommates/internal/utils"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -160,24 +163,24 @@ func TestChoreFixedRotation(t *testing.T) {
 
 	// anyone can do it, the turn still moves on from whose it was
 	turn := c.Turn()
-	if err := s.DoneChore(ctx, memberM, id, turn); err != nil {
+	if _, _, err := s.DoneChore(ctx, memberM, id, turn, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 	wantTurn(t, s, ownerM, id, memberM.UserID, 1, "done")
 	// a second click on the same turn does nothing
-	wantErr(t, "done twice", s.DoneChore(ctx, memberM, id, turn), ErrChoreTurnMoved)
+	wantErr(t, "done twice", doneErr(s.DoneChore(ctx, memberM, id, turn, time.Time{})), ErrChoreTurnMoved)
 	c = wantTurn(t, s, ownerM, id, memberM.UserID, 1, "done twice")
 
-	if err := s.SkipChore(ctx, memberM, id, c.Turn()); err != nil {
+	if _, err := s.SkipChore(ctx, memberM, id, c.Turn()); err != nil {
 		t.Fatal(err)
 	}
 	// skipped before its day, the next ticked day after it
 	c = wantTurn(t, s, ownerM, id, thirdM.UserID, 2, "skipped")
-	if err := s.PassChore(ctx, thirdM, id, c.Turn()); err != nil {
+	if _, err := s.PassChore(ctx, thirdM, id, c.Turn()); err != nil {
 		t.Fatal(err)
 	}
 	// a pass keeps the date, a second one on the same page is still stale
-	wantErr(t, "passed twice", s.PassChore(ctx, thirdM, id, c.Turn()), ErrChoreTurnMoved)
+	wantErr(t, "passed twice", logErr(s.PassChore(ctx, thirdM, id, c.Turn())), ErrChoreTurnMoved)
 	wantTurn(t, s, ownerM, id, ownerM.UserID, 2, "passed")
 
 	d := mustChore(t, s, ownerM, id)
@@ -190,7 +193,7 @@ func TestChoreFixedRotation(t *testing.T) {
 	// another household's chore is not found
 	_, err := s.GetChore(ctx, strangerM, id)
 	wantErr(t, "stranger get", err, g.ErrorNotFound)
-	wantErr(t, "stranger done", s.DoneChore(ctx, strangerM, id, c.Turn()), g.ErrorNotFound)
+	wantErr(t, "stranger done", doneErr(s.DoneChore(ctx, strangerM, id, c.Turn(), time.Time{})), g.ErrorNotFound)
 	wantErr(t, "stranger delete", s.DeleteChore(ctx, strangerM, id), g.ErrorNotFound)
 
 	// the rota moves
@@ -219,7 +222,7 @@ func TestChoreFixedRotation(t *testing.T) {
 	}
 	c = wantTurn(t, s, ownerM, id, thirdM.UserID, 2, "edited without the assignee")
 	// a rota of one cannot pass
-	wantErr(t, "pass alone", s.PassChore(ctx, thirdM, id, c.Turn()), g.ErrorInvalidInput)
+	wantErr(t, "pass alone", logErr(s.PassChore(ctx, thirdM, id, c.Turn())), g.ErrorInvalidInput)
 
 	if err := s.DeleteChore(ctx, memberM, id); err != nil {
 		t.Fatal(err)
@@ -243,7 +246,7 @@ func TestChoreStaleEdit(t *testing.T) {
 
 	// the form as the edit page shows it
 	in.FirstDue, in.Assignee, in.Shown = c.NextDue.Format(time.DateOnly), c.AssigneeID, c.Turn()
-	if err := s.DoneChore(ctx, ownerM, id, c.Turn()); err != nil {
+	if _, _, err := s.DoneChore(ctx, ownerM, id, c.Turn(), time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 	wantTurn(t, s, ownerM, id, memberM.UserID, 7, "done")
@@ -303,8 +306,11 @@ func TestChoreLeastRecent(t *testing.T) {
 			t.Fatalf("%s: got turn of %v, want %v", name, got, want)
 		}
 	}
-	done := func(a Membership, id pgtype.UUID, turn ChoreTurn) error { return s.DoneChore(ctx, a, id, turn) }
-	skip := func(a Membership, id pgtype.UUID, turn ChoreTurn) error { return s.SkipChore(ctx, a, id, turn) }
+	// a done on the turn's own day, an every-day chore done twice in a day would be an extra done
+	done := func(a Membership, id pgtype.UUID, turn ChoreTurn) error {
+		return doneErr(s.DoneChore(ctx, a, id, turn, turn.Due.Time))
+	}
+	skip := func(a Membership, id pgtype.UUID, turn ChoreTurn) error { return logErr(s.SkipChore(ctx, a, id, turn)) }
 	wantTurn(t, s, ownerM, id, ownerM.UserID, 0, "created")
 	step(done, ownerM, memberM.UserID, "owner done")
 	// a skip is not done, the skipper stays first in line
@@ -321,8 +327,8 @@ func TestChoreManual(t *testing.T) {
 	ownerM, memberM, _, strangerM := choreTestHousehold(t, s)
 	id := mustCreateChore(t, s, ownerM, everyDayChore("Plants", g.RotationManual, memberM.UserID, ownerM.UserID, memberM.UserID))
 	c := wantTurn(t, s, ownerM, id, memberM.UserID, 0, "created")
-	wantErr(t, "pass manual", s.PassChore(ctx, memberM, id, c.Turn()), g.ErrorInvalidInput)
-	if err := s.DoneChore(ctx, memberM, id, c.Turn()); err != nil {
+	wantErr(t, "pass manual", logErr(s.PassChore(ctx, memberM, id, c.Turn())), g.ErrorInvalidInput)
+	if _, _, err := s.DoneChore(ctx, memberM, id, c.Turn(), time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 	wantTurn(t, s, ownerM, id, memberM.UserID, 1, "done stays")
@@ -359,6 +365,7 @@ func TestChoreLeaver(t *testing.T) {
 
 func TestNotifyChoresDue(t *testing.T) {
 	s := newTestService(t)
+	s.passPushDelay = 0
 	locales.LoadLocales()
 	ctx := t.Context()
 	ownerM, memberM, _ := newTestHousehold(t, s)
@@ -411,7 +418,7 @@ func TestNotifyChoresDue(t *testing.T) {
 		t.Fatal(err)
 	}
 	takePushes(s)
-	if err := s.PassChore(ctx, memberM, id, ChoreTurn{Due: yesterday, Assignee: memberM.UserID}); err != nil {
+	if _, err := s.PassChore(ctx, memberM, id, ChoreTurn{Due: yesterday, Assignee: memberM.UserID}); err != nil {
 		t.Fatal(err)
 	}
 	if got := takePushes(s); len(got) != 1 || got[0].endpoint != device || got[0].msg.Tag != "chore-"+id.String() {
@@ -423,4 +430,466 @@ func TestNotifyChoresDue(t *testing.T) {
 		t.Fatal(err)
 	}
 	notify("assigned again", 0)
+}
+
+// doneErr is the error of a DoneChore
+func doneErr(_ pgtype.UUID, _ bool, err error) error { return err }
+
+// logErr is the error of a SkipChore or PassChore
+func logErr(_ pgtype.UUID, err error) error { return err }
+
+// undoFixture is a fixed rota chore of owner, member and third due every day, and what the undo tests do to it
+type undoFixture struct {
+	t                    *testing.T
+	s                    *DefaultService
+	owner, member, third Membership
+	id                   pgtype.UUID
+}
+
+func newUndoFixture(t *testing.T) undoFixture {
+	s := newTestService(t)
+	s.passPushDelay = 0
+	locales.LoadLocales()
+	owner, member, third, _ := choreTestHousehold(t, s)
+	id := mustCreateChore(t, s, owner, everyDayChore("Bins", g.RotationFixed, pgtype.UUID{}, owner.UserID, member.UserID, third.UserID))
+	return undoFixture{t: t, s: s, owner: owner, member: member, third: third, id: id}
+}
+
+func (f undoFixture) turn() ChoreTurn { return mustChore(f.t, f.s, f.owner, f.id).Chore.Turn() }
+
+func (f undoFixture) done(a Membership) pgtype.UUID {
+	f.t.Helper()
+	logID, _, err := f.s.DoneChore(f.t.Context(), a, f.id, f.turn(), time.Time{})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return logID
+}
+
+func (f undoFixture) skip(a Membership) pgtype.UUID {
+	f.t.Helper()
+	logID, err := f.s.SkipChore(f.t.Context(), a, f.id, f.turn())
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return logID
+}
+
+func (f undoFixture) pass(a Membership) pgtype.UUID {
+	f.t.Helper()
+	logID, err := f.s.PassChore(f.t.Context(), a, f.id, f.turn())
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return logID
+}
+
+func (f undoFixture) undo(a Membership, logID pgtype.UUID) error {
+	return f.s.UndoChore(f.t.Context(), a, f.id, logID)
+}
+
+// stored is the chore's turn and reminders as the table has them
+func (f undoFixture) stored() []any {
+	c, err := f.s.db.LockChore(f.t.Context(), dbqueries.LockChoreParams{ID: f.id, HouseholdID: f.owner.HouseholdID})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return []any{c.NextDue, c.AssigneeID, c.NotifiedOn, c.NudgedOn}
+}
+
+func (f undoFixture) count(query string, args ...any) int {
+	var n int
+	if err := f.s.pool.QueryRow(f.t.Context(), query, args...).Scan(&n); err != nil {
+		f.t.Fatal(err)
+	}
+	return n
+}
+
+func TestUndoDone(t *testing.T) {
+	f := newUndoFixture(t)
+	ctx := t.Context()
+	today := dateOf(mustChore(t, f.s, f.owner, f.id).Chore.Today)
+	// both reminders already sent
+	if _, err := f.s.db.ClaimChoreNotified(ctx, dbqueries.ClaimChoreNotifiedParams{Overdue: false, ID: f.id, NextDue: today, AssigneeID: f.owner.UserID}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.db.ClaimChoreNudged(ctx, dbqueries.ClaimChoreNudgedParams{ID: f.id, NextDue: today, AssigneeID: f.owner.UserID}); err != nil {
+		t.Fatal(err)
+	}
+	before := f.stored()
+	logID := f.done(f.owner)
+	wantErr(t, "done undone by another", f.undo(f.member, logID), ErrChoreTurnMoved)
+	wantErr(t, "undo", f.undo(f.owner, logID), nil)
+	if after := f.stored(); !reflect.DeepEqual(before, after) {
+		t.Fatalf("turn: got %v, want %v", after, before)
+	}
+	if h := mustChore(t, f.s, f.owner, f.id).History; len(h) != 0 {
+		t.Fatalf("history: got %+v", h)
+	}
+	if n := f.count("SELECT count(*) FROM activity WHERE subject_id = $1 AND kind = $2", f.id, g.ActChoreDone); n != 0 {
+		t.Fatalf("activity rows: got %d", n)
+	}
+	wantErr(t, "undone twice", f.undo(f.owner, logID), ErrChoreTurnMoved)
+}
+
+func TestUndoSkipAndPass(t *testing.T) {
+	f := newUndoFixture(t)
+	before := f.stored()
+	logID := f.skip(f.owner)
+	wantErr(t, "skip undone by another", f.undo(f.member, logID), nil)
+	if after := f.stored(); !reflect.DeepEqual(before, after) {
+		t.Fatalf("turn after skip: got %v, want %v", after, before)
+	}
+	logID = f.pass(f.owner)
+	wantErr(t, "pass undone by another", f.undo(f.member, logID), ErrChoreTurnMoved)
+	wantErr(t, "pass undone", f.undo(f.owner, logID), nil)
+	if after := f.stored(); !reflect.DeepEqual(before, after) {
+		t.Fatalf("turn after pass: got %v, want %v", after, before)
+	}
+}
+
+func TestUndoRefused(t *testing.T) {
+	f := newUndoFixture(t)
+	first := f.done(f.owner)
+	second := f.done(f.member)
+	wantErr(t, "older entry", f.undo(f.owner, first), ErrChoreTurnMoved)
+	// stepping back: the newest goes, then the one before is the newest
+	wantErr(t, "second", f.undo(f.member, second), nil)
+	wantErr(t, "first", f.undo(f.owner, first), nil)
+
+	third := f.done(f.owner)
+	if err := f.s.AssignChore(t.Context(), f.owner, f.id, f.third.UserID); err != nil {
+		t.Fatal(err)
+	}
+	wantErr(t, "turn moved by an assignment", f.undo(f.owner, third), ErrChoreTurnMoved)
+}
+
+func TestUndoGetChore(t *testing.T) {
+	f := newUndoFixture(t)
+	f.done(f.owner)
+	f.skip(f.member)
+	undoable := func(a Membership) []bool {
+		var out []bool
+		for _, e := range mustChore(t, f.s, a, f.id).History {
+			out = append(out, e.Undoable)
+		}
+		return out
+	}
+	// only the newest entry, a skip by anyone
+	if got := undoable(f.owner); !slices.Equal(got, []bool{true, false}) {
+		t.Fatalf("owner: got %v", got)
+	}
+	f.done(f.third)
+	if got, want := undoable(f.owner), []bool{false, false, false}; !slices.Equal(got, want) {
+		t.Fatalf("owner after a done by the third: got %v", got)
+	}
+	if got := undoable(f.third); !slices.Equal(got, []bool{true, false, false}) {
+		t.Fatalf("third: got %v", got)
+	}
+}
+
+func TestUndoWeekdaysAndLeastRecent(t *testing.T) {
+	s := newTestService(t)
+	ctx := t.Context()
+	ownerM, memberM, thirdM, _ := choreTestHousehold(t, s)
+	today, err := s.HouseholdToday(ctx, ownerM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	earlier := today.AddDate(0, 0, -4)
+	in := everyDayChore("Dishes", g.RotationLeastRecent, ownerM.UserID, ownerM.UserID, memberM.UserID, thirdM.UserID)
+	in.Weekdays = []time.Weekday{today.AddDate(0, 0, 3).Weekday()}
+	id := mustCreateChore(t, s, ownerM, in)
+	lastDone := func() *time.Time {
+		return mustChore(t, s, ownerM, id).Chore.Members[0].LastDone
+	}
+
+	// an extra done by the assignee hands the turn on, undo gives it back and the done goes out of the rota's order
+	c := wantTurn(t, s, ownerM, id, ownerM.UserID, 3, "created")
+	logID, extra, err := s.DoneChore(ctx, ownerM, id, c.Turn(), earlier)
+	if err != nil || !extra {
+		t.Fatalf("extra done: got %v %v", extra, err)
+	}
+	wantTurn(t, s, ownerM, id, memberM.UserID, 3, "after the extra done")
+	if lastDone() == nil {
+		t.Fatal("the done is not in the rota")
+	}
+	wantErr(t, "undo extra", s.UndoChore(ctx, ownerM, id, logID), nil)
+	wantTurn(t, s, ownerM, id, ownerM.UserID, 3, "after undo")
+	if lastDone() != nil {
+		t.Fatal("the undone done is still in the rota")
+	}
+
+	// a done for a later day than the due one: undo puts the due date back
+	if err := s.db.SetChoreTurn(ctx, dbqueries.SetChoreTurnParams{NextDue: dateOf(today.AddDate(0, 0, -10)), AssigneeID: ownerM.UserID, Handed: false, ID: id, HouseholdID: ownerM.HouseholdID}); err != nil {
+		t.Fatal(err)
+	}
+	c = mustChore(t, s, ownerM, id).Chore
+	logID, extra, err = s.DoneChore(ctx, ownerM, id, c.Turn(), earlier)
+	if err != nil || extra {
+		t.Fatalf("done for a later day: got %v %v", extra, err)
+	}
+	wantErr(t, "undo done for", s.UndoChore(ctx, ownerM, id, logID), nil)
+	wantTurn(t, s, ownerM, id, ownerM.UserID, -10, "due date back")
+}
+
+func TestUndoPassPush(t *testing.T) {
+	f := newUndoFixture(t)
+	device := subscribeTestDevice(t, f.s, f.member.UserID, "en")
+
+	// a pass is pushed after the delay, an undone pass younger than it never is
+	f.pass(f.owner)
+	wantPushes(t, "pass", takePushes(f.s), device)
+	// the undo of an older pass tells the recipient
+	wantErr(t, "undo old pass", f.undo(f.owner, mustLatestLog(t, f)), nil)
+	got := takePushes(f.s)
+	wantPushes(t, "taken back", got, device)
+	if !strings.Contains(got[0].msg.Body, "took") {
+		t.Fatalf("taken back body: %q", got[0].msg.Body)
+	}
+
+	f.s.passPushDelay = time.Hour
+	logID := f.pass(f.owner)
+	wantErr(t, "undo young pass", f.undo(f.owner, logID), nil)
+	// stopping ends the wait, the pass is no longer the newest entry
+	f.s.WaitPushes()
+	wantPushes(t, "undone pass", takePushes(f.s))
+}
+
+func (f undoFixture) take(a Membership) pgtype.UUID {
+	f.t.Helper()
+	logID, err := f.s.TakeChore(f.t.Context(), a, f.id, f.turn())
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return logID
+}
+
+func TestTakeChore(t *testing.T) {
+	f := newUndoFixture(t)
+	ctx := t.Context()
+	stale := f.turn()
+	due := mustChore(t, f.s, f.owner, f.id).Chore.NextDue
+
+	wantErr(t, "own turn", logErr(f.s.TakeChore(ctx, f.owner, f.id, stale)), g.ErrorInvalidInput)
+	logID := f.take(f.member)
+	c := mustChore(t, f.s, f.owner, f.id).Chore
+	if c.AssigneeID != f.member.UserID || !c.NextDue.Equal(due) {
+		t.Fatalf("turn: got %v due %s, want the member's due %s", c.AssigneeID, c.NextDue.Format(time.DateOnly), due.Format(time.DateOnly))
+	}
+	if n := f.count("SELECT count(*) FROM chore_log WHERE id = $1 AND kind = $2 AND assignee_id = $3", logID, g.ChoreTaken, f.owner.UserID); n != 1 {
+		t.Fatalf("log rows of the take: got %d", n)
+	}
+	if n := f.count("SELECT count(*) FROM activity WHERE subject_id = $1 AND kind = $2 AND target_user_id = $3", f.id, g.ActChoreTaken, f.owner.UserID); n != 1 {
+		t.Fatalf("activity rows: got %d", n)
+	}
+	// a take is not a done: nobody's last_done moves
+	if m := c.Members; m[0].LastDone != nil || m[1].LastDone != nil {
+		t.Fatalf("a take counted as done: %+v", m)
+	}
+	// the turn the page showed is gone
+	wantErr(t, "stale turn", logErr(f.s.TakeChore(ctx, f.third, f.id, stale)), ErrChoreTurnMoved)
+
+	// not in the rota
+	other := mustCreateChore(t, f.s, f.owner, everyDayChore("Plants", g.RotationFixed, pgtype.UUID{}, f.owner.UserID, f.member.UserID))
+	turn := mustChore(t, f.s, f.owner, other).Chore.Turn()
+	wantErr(t, "not in the rota", logErr(f.s.TakeChore(ctx, f.third, other, turn)), g.ErrorInvalidInput)
+
+	// nobody's turn
+	if err := f.s.db.SetChoreTurn(ctx, dbqueries.SetChoreTurnParams{NextDue: dateOf(due), AssigneeID: pgtype.UUID{}, Handed: false, ID: f.id, HouseholdID: f.owner.HouseholdID}); err != nil {
+		t.Fatal(err)
+	}
+	logID = f.take(f.third)
+	if n := f.count("SELECT count(*) FROM chore_log WHERE id = $1 AND assignee_id IS NULL", logID); n != 1 {
+		t.Fatalf("log row of the unassigned take: got %d", n)
+	}
+	wantErr(t, "undo unassigned take", f.undo(f.third, logID), nil)
+	if c := mustChore(t, f.s, f.owner, f.id).Chore; c.AssigneeID.Valid {
+		t.Fatalf("undo put %v back, want nobody", c.AssigneeID)
+	}
+}
+
+func TestUndoTake(t *testing.T) {
+	f := newUndoFixture(t)
+	before := f.stored()
+	logID := f.take(f.member)
+	wantErr(t, "take undone by another", f.undo(f.owner, logID), ErrChoreTurnMoved)
+	wantErr(t, "take undone", f.undo(f.member, logID), nil)
+	if after := f.stored(); !reflect.DeepEqual(before, after) {
+		t.Fatalf("turn after undo: got %v, want %v", after, before)
+	}
+	if n := f.count("SELECT count(*) FROM activity WHERE subject_id = $1 AND kind = $2", f.id, g.ActChoreTaken); n != 0 {
+		t.Fatalf("activity rows: got %d", n)
+	}
+}
+
+func TestTakePush(t *testing.T) {
+	f := newUndoFixture(t)
+	device := subscribeTestDevice(t, f.s, f.owner.UserID, "en")
+
+	// the previous assignee hears of a take after the delay, and of the undo of an older one
+	f.take(f.member)
+	got := takePushes(f.s)
+	wantPushes(t, "take", got, device)
+	if !strings.Contains(got[0].msg.Body, "took") {
+		t.Fatalf("take body: %q", got[0].msg.Body)
+	}
+	wantErr(t, "undo old take", f.undo(f.member, mustLatestLog(t, f)), nil)
+	got = takePushes(f.s)
+	wantPushes(t, "given back", got, device)
+	if !strings.Contains(got[0].msg.Body, "back to you") {
+		t.Fatalf("given back body: %q", got[0].msg.Body)
+	}
+
+	// an undone take younger than the delay is never pushed
+	f.s.passPushDelay = time.Hour
+	logID := f.take(f.member)
+	wantErr(t, "undo young take", f.undo(f.member, logID), nil)
+	f.s.WaitPushes()
+	wantPushes(t, "undone take", takePushes(f.s))
+}
+
+func mustLatestLog(t *testing.T, f undoFixture) pgtype.UUID {
+	t.Helper()
+	l, err := f.s.db.LatestChoreLog(t.Context(), dbqueries.LatestChoreLogParams{ChoreID: f.id, HouseholdID: f.owner.HouseholdID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l.ID
+}
+
+func TestChoreDoneDays(t *testing.T) {
+	day := func(d int) time.Time { return time.Date(2026, 12, d, 0, 0, 0, 0, time.UTC) } // the 4th is a Friday
+	fri := weekdayBit(time.Friday)
+	thuMon := weekdayBit(time.Thursday) | weekdayBit(time.Monday)
+	for _, tc := range []struct {
+		name    string
+		mask    int16
+		nextDue time.Time
+		today   time.Time
+		days    []time.Time
+		def     time.Time
+	}{
+		{"created on a Saturday", fri, day(11), day(5), []time.Time{day(4), day(11)}, day(4)},
+		{"Thursday before the turn", fri, day(11), day(10), []time.Time{day(4), day(11)}, day(11)},
+		{"missed turn", fri, day(4), day(10), []time.Time{day(4), day(11)}, day(11)},
+		{"on a ticked day", fri, day(11), day(11), []time.Time{day(11)}, day(11)},
+		{"a tie goes to the upcoming day", thuMon, day(14), day(12), []time.Time{day(10), day(14)}, day(14)},
+	} {
+		days, def := choreDoneDays(tc.mask, tc.nextDue, tc.today)
+		if !slices.EqualFunc(days, tc.days, time.Time.Equal) || !def.Equal(tc.def) {
+			t.Errorf("%s: got %v default %s, want %v default %s", tc.name, days, def.Format(time.DateOnly), tc.days, tc.def.Format(time.DateOnly))
+		}
+	}
+	if days, def := (Chore{ID: pgtype.UUID{}, Title: "", Rotation: "", Unit: g.ChoreUnitWeek, Every: 1, Weekdays: nil, NextDue: time.Time{}, Today: time.Time{}, AssigneeID: pgtype.UUID{}, AssigneeName: "", Members: nil}).DoneDays(); days != nil || !def.IsZero() {
+		t.Errorf("not weekdays: got %v %v", days, def)
+	}
+}
+
+func TestChoreRepeats(t *testing.T) {
+	day := func(m time.Month, d int) time.Time { return time.Date(2026, m, d, 0, 0, 0, 0, time.UTC) }
+	dates := func(rs []choreRepeat) []time.Time {
+		return utils.Map(rs, func(r choreRepeat) time.Time { return r.Date })
+	}
+	names := func(rs []choreRepeat) []string {
+		return utils.Map(rs, func(r choreRepeat) string { return r.Assignee })
+	}
+	a, b, c := uid(1), uid(2), uid(3)
+	rota := []ChoreMember{{UserID: a, Name: "A", LastDone: nil}, {UserID: b, Name: "B", LastDone: nil}, {UserID: c, Name: "C", LastDone: nil}}
+	chore := func(unit string, every int, weekdays []time.Weekday, rotation string, nextDue time.Time) Chore {
+		return Chore{ID: pgtype.UUID{}, Title: "Bins", Rotation: rotation, Unit: unit, Every: every, Weekdays: weekdays, NextDue: nextDue, Today: day(12, 5), AssigneeID: b, AssigneeName: "B", Members: rota}
+	}
+	same := func(name string, got, want []time.Time) {
+		t.Helper()
+		if !slices.EqualFunc(got, want, time.Time.Equal) {
+			t.Errorf("%s: got %v, want %v", name, got, want)
+		}
+	}
+	fridays := chore(g.ChoreUnitWeekdays, 0, []time.Weekday{time.Friday}, g.RotationFixed, day(12, 11))
+	got := choreRepeats(fridays, day(12, 5), day(12, 31))
+	same("fridays", dates(got), []time.Time{day(12, 18), day(12, 25)})
+	// the names go on from the current turn and wrap, also for repeats before the window
+	got = choreRepeats(fridays, day(12, 20), time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC))
+	same("fridays from the 20th", dates(got), []time.Time{day(12, 25), time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)})
+	if want := []string{"A", "B"}; !slices.Equal(names(got), want) {
+		t.Errorf("fixed names: got %v, want %v", names(got), want)
+	}
+	if got := names(choreRepeats(chore(g.ChoreUnitWeekdays, 0, []time.Weekday{time.Friday}, g.RotationLeastRecent, day(12, 11)), day(12, 5), day(12, 20))); !slices.Equal(got, []string{""}) {
+		t.Errorf("least recent has no names: got %q", got)
+	}
+	same("every 2 weeks", dates(choreRepeats(chore(g.ChoreUnitWeek, 2, nil, g.RotationManual, day(12, 11)), day(12, 5), day(12, 30))), []time.Time{day(12, 25)})
+	// overdue: the first repeat counts from today, the next from that
+	same("overdue every 3 days", dates(choreRepeats(chore(g.ChoreUnitDay, 3, nil, g.RotationManual, day(12, 1)), day(12, 5), day(12, 12))), []time.Time{day(12, 8), day(12, 11)})
+	same("window ends first", dates(choreRepeats(fridays, day(12, 5), day(12, 11))), nil)
+}
+
+// a Done on a weekdays chore counts for the picked day: an earlier one only logs, a later one moves the turn
+func TestChoreDoneFor(t *testing.T) {
+	s := newTestService(t)
+	ctx := t.Context()
+	ownerM, memberM, thirdM, _ := choreTestHousehold(t, s)
+	today, err := s.HouseholdToday(ctx, ownerM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// ticks only the day in 3 days, so the days to pick from are 4 days ago and then
+	in := everyDayChore("Bins", g.RotationFixed, ownerM.UserID, ownerM.UserID, memberM.UserID)
+	in.Weekdays = []time.Weekday{today.AddDate(0, 0, 3).Weekday()}
+	id := mustCreateChore(t, s, ownerM, in)
+	c := wantTurn(t, s, ownerM, id, ownerM.UserID, 3, "created")
+	earlier, upcoming := today.AddDate(0, 0, -4), today.AddDate(0, 0, 3)
+	if days, _ := c.DoneDays(); !slices.EqualFunc(days, []time.Time{earlier, upcoming}, time.Time.Equal) {
+		t.Fatalf("days: got %v", days)
+	}
+
+	wantErr(t, "not a pick", doneErr(s.DoneChore(ctx, memberM, id, c.Turn(), today)), g.ErrorInvalidInput)
+	_, extra, err := s.DoneChore(ctx, memberM, id, c.Turn(), earlier)
+	if err != nil || !extra {
+		t.Fatalf("extra done: got %v %v", extra, err)
+	}
+	wantTurn(t, s, ownerM, id, ownerM.UserID, 3, "extra done keeps the turn")
+	// the calendar has it on today, the day it was done, and not on tomorrow
+	doneOn := func(day time.Time) int {
+		t.Helper()
+		items, err := s.ListCalendar(ctx, ownerM, day, day.AddDate(0, 0, 1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(slices.DeleteFunc(items, func(it CalendarItem) bool { return !it.Done || it.ID != id }))
+	}
+	if onToday, onTomorrow := doneOn(today), doneOn(today.AddDate(0, 0, 1)); onToday != 1 || onTomorrow != 0 {
+		t.Fatalf("done on the calendar: %d today, %d tomorrow, want 1 and 0", onToday, onTomorrow)
+	}
+	// a least_recent turn moves off whoever just did it, the date stays
+	in.Title, in.Rotation, in.Members = "Dishes", g.RotationLeastRecent, []pgtype.UUID{ownerM.UserID, memberM.UserID, thirdM.UserID}
+	lr := mustCreateChore(t, s, ownerM, in)
+	lc := wantTurn(t, s, ownerM, lr, ownerM.UserID, 3, "least recent created")
+	if _, _, err := s.DoneChore(ctx, ownerM, lr, lc.Turn(), earlier); err != nil {
+		t.Fatal(err)
+	}
+	wantTurn(t, s, ownerM, lr, memberM.UserID, 3, "least recent extra done")
+	// a turn handed on by hand stays when someone else does an extra, though the third never did it
+	if err := s.AssignChore(ctx, ownerM, lr, ownerM.UserID); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.DoneChore(ctx, memberM, lr, mustChore(t, s, ownerM, lr).Chore.Turn(), earlier); err != nil {
+		t.Fatal(err)
+	}
+	wantTurn(t, s, ownerM, lr, ownerM.UserID, 3, "extra done by another keeps an assigned turn")
+	h := mustChore(t, s, ownerM, id).History
+	// the member's extra on the owner's turn reads "did it", not "did it for" the owner
+	if len(h) != 1 || h[0].Kind != g.ChoreDone || !h[0].Due.Equal(earlier) || h[0].ForOther {
+		t.Fatalf("history: got %+v", h)
+	}
+
+	// a turn long overdue: a done for a later day than it moves the turn on from that day
+	if err := s.db.SetChoreTurn(ctx, dbqueries.SetChoreTurnParams{NextDue: dateOf(today.AddDate(0, 0, -10)), AssigneeID: ownerM.UserID, Handed: false, ID: id, HouseholdID: ownerM.HouseholdID}); err != nil {
+		t.Fatal(err)
+	}
+	c = mustChore(t, s, ownerM, id).Chore
+	_, extra, err = s.DoneChore(ctx, memberM, id, c.Turn(), earlier)
+	if err != nil || extra {
+		t.Fatalf("done for a later day: got %v %v", extra, err)
+	}
+	wantTurn(t, s, ownerM, id, memberM.UserID, 3, "done for a later day")
 }

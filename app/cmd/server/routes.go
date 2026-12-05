@@ -158,6 +158,8 @@ func initRoutes(r *gin.Engine, h *handlers.DefaultHandler, service *services.Def
 			household.POST(routes.ChoreDone, h.DoneChore)
 			household.POST(routes.ChoreSkip, h.SkipChore)
 			household.POST(routes.ChorePass, h.PassChore)
+			household.POST(routes.ChoreTake, h.TakeChore)
+			household.POST(routes.ChoreUndo, h.UndoChore)
 			household.POST(routes.ChoreAssign, h.AssignChore)
 			household.POST(routes.ChoreMemberMove, h.MoveChoreMember)
 

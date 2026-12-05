@@ -39,14 +39,20 @@ type Chore struct {
 }
 
 type ChoreLog struct {
-	ID          pgtype.UUID        `json:"id"`
-	ChoreID     pgtype.UUID        `json:"chore_id"`
-	HouseholdID pgtype.UUID        `json:"household_id"`
-	Kind        string             `json:"kind"`
-	UserID      pgtype.UUID        `json:"user_id"`
-	AssigneeID  pgtype.UUID        `json:"assignee_id"`
-	Due         pgtype.Date        `json:"due"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	ID             pgtype.UUID        `json:"id"`
+	ChoreID        pgtype.UUID        `json:"chore_id"`
+	HouseholdID    pgtype.UUID        `json:"household_id"`
+	Kind           string             `json:"kind"`
+	UserID         pgtype.UUID        `json:"user_id"`
+	AssigneeID     pgtype.UUID        `json:"assignee_id"`
+	Due            pgtype.Date        `json:"due"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	PrevDue        pgtype.Date        `json:"prev_due"`
+	PrevAssigneeID pgtype.UUID        `json:"prev_assignee_id"`
+	PrevNotifiedOn pgtype.Date        `json:"prev_notified_on"`
+	PrevNudgedOn   pgtype.Date        `json:"prev_nudged_on"`
+	NextDue        pgtype.Date        `json:"next_due"`
+	NextAssigneeID pgtype.UUID        `json:"next_assignee_id"`
 }
 
 type ChoreMember struct {
