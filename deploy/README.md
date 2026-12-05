@@ -24,7 +24,7 @@ Running Roommates on a server with Docker Compose behind a Cloudflare Tunnel. Ru
 
 - **Settings:** fill `.env` as in [1](#1-required-settings); how to get each value (domain, tunnel, push keys, mail, RustFS key, backup alert) is the [one-time setup](#7-one-time-setup). Costs: a domain; Cloudflare's free plan and a free-tier mail provider are enough for one flat.
 - **First deploy:** `docker compose up -d --build`, wait for `healthy`, open your hostname. See [2](#2-first-deploy).
-- **Upgrade:** back up first (`docker compose run --rm backup once`), then `git pull` and `docker compose up -d --build`. See [3](#3-upgrade).
+- **Upgrade:** `sh deploy/update.sh` (backup, `git pull`, rebuild, wait until healthy). See [3](#3-upgrade).
 - **Rollback:** previous commit + rebuild; if the new version migrated the database, restore the pre-upgrade dump. See [4](#4-rollback).
 - **Postgres major upgrade:** dump, new empty volume, restore. Never just bump the image tag. See [5](#5-postgres-major-upgrade).
 - **Never** forward or publish port 8000: it is plain HTTP that trusts Cloudflare's header. See [6](#6-good-to-know).
@@ -40,7 +40,7 @@ All in `.env` at the repo root, starting from [.env.example](../.env.example). H
 | `COMPOSE_PROFILES` | `prod` (starts `cloudflared`, leaves out the dev `mailpit`) |
 | `TRUSTED_PLATFORM` | `cloudflare` (TLS ends at Cloudflare; the app speaks plain HTTP). With it set, the app refuses to start on the development defaults below |
 | `APP_BASE_URL` | `https://<your hostname>`, used in email links; a localhost address is refused |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | a provider with STARTTLS (port 587); a non-local host without TLS fails, `mailpit` is refused |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | a provider with STARTTLS (port 587); a non-local host without TLS fails, `mailpit` is refused, and so is an unset `SMTP_FROM` or one at `localhost` |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | required: the app refuses to start without them. Generate once, keep forever |
 | `CLOUDFLARE_TUNNEL_TOKEN` | the tunnel's token; its public hostname targets `http://app:8080` |
 | `APP_S3_ACCESS_KEY`, `APP_S3_SECRET_KEY` | required: the app's own RustFS key (bucket only), see [7.6](#76-rustfs-key-for-the-app); the app never uses the root keys |
@@ -61,10 +61,15 @@ Wait until `db`, `rustfs` and `app` show `healthy` (`cloudflared` starts once th
 ### 3. Upgrade
 
 ```sh
+sh deploy/update.sh
+```
+
+It runs the steps below and stops at the first that fails, printing the commit you were on:
+
+```sh
 docker compose run --rm backup once
-git pull
-docker compose up -d --build
-docker compose ps
+git pull --ff-only
+docker compose up -d --build --wait
 ```
 
 The first line makes a fresh dump in `BACKUP_DIR` (it replaces today's dump if there already is one). Migrations run when the app starts, under a Postgres advisory lock, so two starting containers never migrate at the same time.
@@ -116,10 +121,10 @@ The free plan lets uploads up to 100 MB through; the app's own limit is 25 MB pe
 
 #### 7.2 Tunnel
 
-1. Cloudflare dashboard → Zero Trust → Networks → Tunnels → Create a tunnel → type **Cloudflared**.
-2. Name it (for example `roommates`). On the install screen pick Docker and copy only the token, the long string after `--token`.
-3. In `.env`: `CLOUDFLARE_TUNNEL_TOKEN=<the token>`.
-4. In the tunnel's **Public hostname** tab add one: your subdomain (for example `flat.example.com`), service type **HTTP**, URL `app:8080`. The app always listens on 8080 inside its container.
+Follow Cloudflare's [Create a tunnel (dashboard)](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/), with two differences for this setup:
+
+1. Don't run the install command: copy only its token, the long string after `--token`, into `.env` as `CLOUDFLARE_TUNNEL_TOKEN=<the token>`. The `cloudflared` service runs the connector.
+2. The published application route's **Service URL** is `http://app:8080`. The app always listens on 8080 inside its container.
 
 You do not open any port on your router.
 
@@ -156,6 +161,8 @@ Put the two values in `.env` as `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. Gene
    SMTP_PASSWORD=<from the provider>
    SMTP_FROM=Roommates <noreply@your-domain>
    ```
+
+   For Resend: `SMTP_HOST=smtp.resend.com`, `SMTP_USERNAME=resend`, `SMTP_PASSWORD=<API key>`. `SMTP_FROM` must be on the domain you verified; the app refuses to start without it.
 
 Test: register a new account on the real address and check that the verification email arrives and its link opens your domain.
 

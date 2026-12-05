@@ -24,22 +24,26 @@ func TestCheckPublicEnv(t *testing.T) {
 	gin.SetMode(gin.ReleaseMode)
 	t.Cleanup(func() { gin.SetMode(gin.DebugMode) })
 	tests := []struct {
-		platform, baseURL, smtpHost string
-		ok                          bool
+		platform, baseURL, smtpHost, smtpFrom string
+		ok                                    bool
 	}{
-		{"", "https://127.0.0.1:8000", "mailpit", true}, // docker compose on a dev machine
-		{"cloudflare", "https://flat.example.com", "smtp.resend.com", true},
-		{"cloudflare", "https://127.0.0.1:8000", "smtp.resend.com", false},
-		{"cloudflare", "https://localhost", "smtp.resend.com", false},
-		{"cloudflare", "https://[::1]:8000", "smtp.resend.com", false},
-		{"cloudflare", "http://flat.example.com", "smtp.resend.com", false},
-		{"cloudflare", "", "smtp.resend.com", false},
-		{"cloudflare", "https://flat.example.com", "mailpit", false},
+		// docker compose on a dev machine
+		{"", "https://127.0.0.1:8000", "mailpit", "Roommates <noreply@localhost>", true},
+		{"cloudflare", "https://flat.example.com", "smtp.resend.com", "Roommates <noreply@example.com>", true},
+		{"cloudflare", "https://127.0.0.1:8000", "smtp.resend.com", "noreply@example.com", false},
+		{"cloudflare", "https://localhost", "smtp.resend.com", "noreply@example.com", false},
+		{"cloudflare", "https://[::1]:8000", "smtp.resend.com", "noreply@example.com", false},
+		{"cloudflare", "http://flat.example.com", "smtp.resend.com", "noreply@example.com", false},
+		{"cloudflare", "", "smtp.resend.com", "noreply@example.com", false},
+		{"cloudflare", "https://flat.example.com", "mailpit", "noreply@example.com", false},
+		{"cloudflare", "https://flat.example.com", "smtp.resend.com", "Roommates <noreply@localhost>", false},
+		{"cloudflare", "https://flat.example.com", "smtp.resend.com", "", false},
 	}
 	for _, tt := range tests {
 		t.Setenv(EVK_TrustedPlatform.String(), tt.platform)
 		t.Setenv(EVK_AppBaseURL.String(), tt.baseURL)
 		t.Setenv(EVK_SMTPHost.String(), tt.smtpHost)
+		t.Setenv(EVK_SMTPFrom.String(), tt.smtpFrom)
 		if err := CheckPublicEnv(); (err == nil) != tt.ok {
 			t.Errorf("%+v: err = %v", tt, err)
 		}

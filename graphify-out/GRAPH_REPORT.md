@@ -1,33 +1,33 @@
-# Graph Report - roommates  (2026-11-23)
+# Graph Report - roommates  (2026-12-05)
 
 ## Corpus Check
-- 365 files · ~431,503 words
+- 365 files · ~431,811 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 73 file(s) not represented in the graph (top: .templ 53, (none) 9, .css 5)
 
 ## Summary
-- 4434 nodes · 19394 edges · 209 communities (166 shown, 43 thin omitted)
+- 4437 nodes · 19401 edges · 205 communities (161 shown, 44 thin omitted)
 - Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 1350 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `802030e9`
+- Built from commit: `83e92fca`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - testing.T
 - handlers.go
-- CN
+- github.com/a-h/templ.Component
 - en
 - et
 - ListActiveMembersRow
 - github.com/jackc/pgx/v5/pgtype.Date
 - vars
-- Queries
+- select_templ.go
 - LKMessage
-- github.com/a-h/templ.Component
-- Debt
+- T
+- CalendarItem
 - components.json
 - block-secret-files.sh
 - go
@@ -60,7 +60,7 @@
 - recurring
 - calendar/calendar_templ.go
 - recurring
-- logNote
+- inputgroup_templ.go
 - github.com/jackc/pgx/v5/pgtype.UUID
 - notes
 - newRouteTest
@@ -68,23 +68,23 @@
 - floating_ui_dom.js
 - environment
 - files
-- appShell
+- stay
 - github.com/a-h/templ.Attributes
 - notes
-- newRouteTest
+- pageError
 - verify-email
 - verify-email
 - choreTestHousehold
 - reset-password-page
 - use_hover.js
-- NormalizeInviteCode
+- HouseholdSettingsSection
 - LK
-- Badge
+- bubble_templ.go
 - RecurringRow
 - files
 - Membership
 - noRowsAs
-- Cursor
+- isRoutesSel
 - calendar.js
 - environment
 - nav
@@ -152,7 +152,7 @@
 - popover_templ.go
 - registration-page
 - floating_focus_manager.js
-- FromGinContext
+- IsRequestHTMX
 - common
 - useListNavigation
 - server
@@ -160,12 +160,10 @@
 - dev
 - Browser check
 - backup.sh
-- FormatIBAN
-- Message
+- CalendarGrid
 - home-page
 - expense-split.js
 - checkbox.js
-- wantKinds
 - T
 - login-page
 - useClick
@@ -185,7 +183,7 @@
 - tailwind-version
 - reset-password-page
 - seed
-- testing.T
+- testUUID
 - playwright
 - payment
 - membershipFromContext
@@ -196,12 +194,10 @@
 - restart-watch
 - HTMLTemplRenderer
 - FieldError
-- .writeHouseholdExport
 - jump-nav.js
 - lastTopLevelColon
 - home-page
 - AccountDeleteBlocked
-- card_templ.go
 - app-key.sh
 
 ## God Nodes (most connected - your core abstractions)
@@ -221,29 +217,29 @@
   .claude/skills/browser-check/SKILL.md → app/internal/handlers/handlers.go
 - `main()` --calls--> `InitGinEngine()`  [INFERRED]
   app/cmd/server/main.go → app/cmd/server/routes.go
-- `newRouteTest()` --calls--> `initRoutes()`  [INFERRED]
-  app/cmd/server/routes-household_test.go → app/cmd/server/routes.go
 - `eventFromContext()` --calls--> `RenderTemplStatus()`  [INFERRED]
   app/internal/handlers/handlers-calendar.go → app/internal/handlers/handlers.go
 - `eventFromContext()` --calls--> `swapMainOnError()`  [INFERRED]
   app/internal/handlers/handlers-calendar.go → app/internal/handlers/handlers.go
+- `choreFromContext()` --calls--> `RenderTemplStatus()`  [INFERRED]
+  app/internal/handlers/handlers-chores.go → app/internal/handlers/handlers.go
 
 ## Import Cycles
 - None detected.
 
-## Communities (209 total, 43 thin omitted)
+## Communities (205 total, 44 thin omitted)
 
 ### Community 0 - "testing.T"
-Cohesion: 0.09
-Nodes (54): TestActivity(), TestActivityMembers(), TestActivityNotes(), TestActivityShopping(), TestAvatars(), TestChat(), TestChatFileRefs(), TestChatReply() (+46 more)
+Cohesion: 0.06
+Nodes (87): TestEmptyEnvIsUnset(), TestSetAppearance(), TestSetLanguage(), TestSafeNextPath(), TestJSSource(), TestURL(), loggedKinds(), TestActivity() (+79 more)
 
 ### Community 1 - "handlers.go"
-Cohesion: 0.18
+Cohesion: 0.16
 Nodes (9): membershipKey, ctxKey, ctxKey, Props, appearanceKey, directionKey, householdsKey, pendingSettlementsKey (+1 more)
 
-### Community 2 - "CN"
+### Community 2 - "github.com/a-h/templ.Component"
 Cohesion: 0.04
-Nodes (74): CN(), DirectionAttributes(), flattenClasses(), MergeAttributes(), RandomID(), twMapTokens(), twReorder(), Action() (+66 more)
+Nodes (104): Chat, Message, MessageFile, ReplyPreview, CN(), flattenClasses(), RandomID(), twMapTokens() (+96 more)
 
 ### Community 3 - "en"
 Cohesion: 0.05
@@ -254,32 +250,32 @@ Cohesion: 0.05
 Nodes (37): title, back, description, title, et, app, email, email-placeholder (+29 more)
 
 ### Community 5 - "ListActiveMembersRow"
-Cohesion: 0.10
-Nodes (34): ListActiveMembersRow, EventDetail, Occurrence, HouseholdOverview, Checkbox(), initialChecked(), eventEdit(), eventFieldError() (+26 more)
+Cohesion: 0.09
+Nodes (43): ListActiveMembersRow, EventDetail, Checkbox(), initialChecked(), initialValue(), RadioGroup(), eventEdit(), eventFieldError() (+35 more)
 
 ### Community 6 - "github.com/jackc/pgx/v5/pgtype.Date"
 Cohesion: 0.03
-Nodes (37): GetExpenseRow, ClaimChoreNotifiedParams, ClaimChoreNudgedParams, ClaimEventReminderParams, CountUpcomingEventsParams, DeleteDetachedEventsParams, DeleteEventExceptionsParams, EventException (+29 more)
+Nodes (45): Queries, GetExpenseRow, InsertExpenseParams, LockExpenseSharesRow, expenseOf(), copyEvent(), dropEdits(), insertEvent() (+37 more)
 
 ### Community 7 - "vars"
 Cohesion: 0.25
 Nodes (7): use_gitignore, vars, PORT, TAILWIND_INPUT, TAILWIND_OUTPUT, TAILWIND_VERSION, version
 
-### Community 8 - "Queries"
-Cohesion: 0.13
-Nodes (12): InsertExpenseParams, UpdateExpenseParams, logExpenseEdit(), ExpenseInput, ParseCents(), splitEqual(), TestSplitEqual(), RecurringInput (+4 more)
+### Community 8 - "select_templ.go"
+Cohesion: 0.10
+Nodes (30): DirectionAttributes(), attrString(), generateSVG(), getIconContent(), Icon(), Content(), Group(), initialValue() (+22 more)
 
 ### Community 9 - "LKMessage"
 Cohesion: 0.06
 Nodes (24): LKMessage, TestChangePasswordIsValid(), TestChangeUsernameIsValid(), validateCurrentPassword(), EmailForm, ResetPassword, Household, IsModelValid() (+16 more)
 
-### Community 10 - "github.com/a-h/templ.Component"
-Cohesion: 0.07
-Nodes (96): DataExportStatus, HouseholdSettings, NotificationSetting, Alert(), Title(), Action(), AlertDialog(), Cancel() (+88 more)
+### Community 10 - "T"
+Cohesion: 0.10
+Nodes (53): GetUserRow, HouseholdOverview, Alert(), Button(), Variants(), T(), ValidationErrors(), Field() (+45 more)
 
-### Community 11 - "Debt"
-Cohesion: 0.11
-Nodes (16): ListDebtItemsRow, ListExportExpensesRow, ListExportSharesRow, Debt, balanceRows(), csvAmount(), csvComma(), csvText() (+8 more)
+### Community 11 - "CalendarItem"
+Cohesion: 0.14
+Nodes (27): CalendarItem, calendarSwap(), calendarAgenda(), calendarAgendaDay(), calendarAgendaMore(), calendarCell(), calendarChip(), calendarDayList() (+19 more)
 
 ### Community 12 - "components.json"
 Cohesion: 0.12
@@ -295,7 +291,7 @@ Nodes (15): go, emit_enum_valid_method, emit_exact_table_names, emit_json_tags, 
 
 ### Community 15 - "context.Context"
 Cohesion: 0.01
-Nodes (68): ListHouseholdsOfUserRow, WithLocale(), signOutEverywhere(), timestamptz(), payeeDetails(), Store, New(), Direction() (+60 more)
+Nodes (75): ListHouseholdsOfUserRow, payeeDetails(), Store, New(), Direction(), WithDirection(), GetHouseholds(), WithHouseholds() (+67 more)
 
 ### Community 16 - "expenses"
 Cohesion: 0.03
@@ -327,7 +323,7 @@ Nodes (23): closeDialog(), createInternalBackdrop(), destroyDialog(), dialogFor(
 
 ### Community 23 - "models.go"
 Cohesion: 0.03
-Nodes (57): LockExpenseSharesRow, ListMessagesRow, RecurringExpense, Activity, ChoreLog, ChoreMember, DataExport, DeleteExpiredDataExportsParams (+49 more)
+Nodes (60): ListMessagesRow, Chore, RecurringExpense, ListNotesRow, Activity, ChoreLog, ChoreMember, DataExport (+52 more)
 
 ### Community 27 - "dev-run.sh"
 Cohesion: 0.67
@@ -354,28 +350,28 @@ Cohesion: 0.06
 Nodes (36): shopping, add, add-bag-expense, all-bought, back, bought-by, buy-again, buying (+28 more)
 
 ### Community 40 - "GetAppBaseURL"
-Cohesion: 0.09
-Nodes (10): GetAppBaseURL(), GetUserCredentialsRow, GetUserRow, InsertUserParams, isUniqueViolation(), NormalizeEmail(), hashToken(), TestUserLimit() (+2 more)
+Cohesion: 0.06
+Nodes (18): GetAppBaseURL(), GetUserCredentialsRow, InsertUserParams, WithLocale(), isUniqueViolation(), NormalizeEmail(), TestZipName(), uniqueZipName() (+10 more)
 
 ### Community 41 - "recurring"
 Cohesion: 0.17
 Nodes (12): recurring, month, month-short, never-short, next-due, none, repeat, title (+4 more)
 
 ### Community 42 - "calendar/calendar_templ.go"
-Cohesion: 0.14
-Nodes (22): Calendar(), dateAttr(), isoDate(), matcherJSON(), modifiersJSON(), selectedJSON(), toJSON(), attrString() (+14 more)
+Cohesion: 0.18
+Nodes (17): Calendar(), dateAttr(), isoDate(), matcherJSON(), modifiersJSON(), selectedJSON(), toJSON(), CaptionLayout (+9 more)
 
 ### Community 43 - "recurring"
 Cohesion: 0.17
 Nodes (12): recurring, month, month-short, never-short, next-due, none, repeat, title (+4 more)
 
-### Community 44 - "logNote"
-Cohesion: 0.23
-Nodes (5): ListNotesRow, NoteInput, logNote(), ListNotesParams, NoteForm
+### Community 44 - "inputgroup_templ.go"
+Cohesion: 0.16
+Nodes (17): Type, Props, Addon(), Button(), Input(), InputGroup(), inputGroupButtonClasses(), Text() (+9 more)
 
 ### Community 45 - "github.com/jackc/pgx/v5/pgtype.UUID"
-Cohesion: 0.01
-Nodes (79): ListExpenseSharesRow, GetHouseholdRow, ListActiveInvitesRow, GetShoppingListRow, ListShoppingListsRow, avatarURL(), ChoreNextAssigneeParams, ClaimPendingDataExportRow (+71 more)
+Cohesion: 0.02
+Nodes (78): ListExpenseSharesRow, ListExportExpensesRow, ListExportSharesRow, GetHouseholdRow, ListActiveInvitesRow, GetShoppingListRow, ListShoppingListsRow, DataExportStatus (+70 more)
 
 ### Community 46 - "notes"
 Cohesion: 0.05
@@ -383,7 +379,7 @@ Nodes (38): notes, back, body, body-hint, bold, cancel, delete, delete-confirm (
 
 ### Community 47 - "newRouteTest"
 Cohesion: 0.07
-Nodes (31): accountRoutes(), TestLimitBody(), cacheHeaders(), initRoutes(), limitBody(), registerAssets(), TestAssetCaching(), DeleteCookie() (+23 more)
+Nodes (38): accountRoutes(), TestLimitBody(), cacheHeaders(), newRouteTest(), randomUUID(), send(), TestDeletedHouseholdIsReadOnly(), TestHouseholdRoutesHideFromStrangers() (+30 more)
 
 ### Community 48 - "select.js"
 Cohesion: 0.10
@@ -401,21 +397,21 @@ Nodes (19): environment, APP_BASE_URL, BACKUP_ALERT_EMAIL, BACKUP_KEEP_DAYS, PGD
 Cohesion: 0.05
 Nodes (38): files, added-by, all, any-place, any-type, attachments, delete-confirm, delete-keep (+30 more)
 
-### Community 52 - "appShell"
-Cohesion: 0.09
-Nodes (41): ListShoppingItemsRow, FileFilter, ShoppingList, IfElse(), accountOutcome(), DeleteHouseholdError(), expenseFieldError(), fileFilters() (+33 more)
+### Community 52 - "stay"
+Cohesion: 0.15
+Nodes (4): hxLocation(), stay(), ValidReminderHour(), ShoppingItem
 
 ### Community 53 - "github.com/a-h/templ.Attributes"
 Cohesion: 0.03
-Nodes (114): ActionProps, DescriptionProps, Props, TitleProps, Variant, ActionProps, CancelProps, ContentProps (+106 more)
+Nodes (100): ActionProps, DescriptionProps, Props, TitleProps, Variant, ActionProps, CancelProps, ContentProps (+92 more)
 
 ### Community 54 - "notes"
 Cohesion: 0.05
 Nodes (38): notes, back, body, body-hint, bold, cancel, delete, delete-confirm (+30 more)
 
-### Community 55 - "newRouteTest"
-Cohesion: 0.11
-Nodes (16): newRouteTest(), randomUUID(), send(), TestDeletedHouseholdIsReadOnly(), TestHouseholdRoutesHideFromStrangers(), InitGinEngine(), TestSignOutEverywhereEndsRealSession(), Hub (+8 more)
+### Community 55 - "pageError"
+Cohesion: 0.27
+Nodes (4): choreFromContext(), choreInput(), pageError(), swapMainOnError()
 
 ### Community 56 - "verify-email"
 Cohesion: 0.22
@@ -437,45 +433,41 @@ Nodes (7): reset-password-page, done-description, done-title, invalid-descriptio
 Cohesion: 0.09
 Nodes (41): applySafePolygonPointerEventsMutation(), clearSafePolygonPointerEventsMutation(), createHoverInteraction(), emitClosed(), getDelay(), getRestMs(), hasIntersectingEdge(), isClickLikeOpenEvent() (+33 more)
 
-### Community 61 - "NormalizeInviteCode"
-Cohesion: 0.29
-Nodes (5): GetInviteByCodeRow, newInviteCode(), NormalizeInviteCode(), TestNewInviteCode(), TestNormalizeInviteCode()
+### Community 61 - "HouseholdSettingsSection"
+Cohesion: 0.24
+Nodes (13): HouseholdSettings, NotificationSetting, reminderHourLabel(), currencySelect(), HouseholdSettingsSection(), reminderHourSelect(), timeZoneSelect(), timeZoneLabel() (+5 more)
 
 ### Community 62 - "LK"
-Cohesion: 0.09
-Nodes (36): LK, ActivityRow, CategoryName(), Expense, AttachedFile, N(), unescapeJSON(), N() (+28 more)
+Cohesion: 0.08
+Nodes (46): LK, ActivityRow, Expense, AttachedFile, GetPendingSettlements(), GetUnreadChat(), N(), unescapeJSON() (+38 more)
 
-### Community 63 - "Badge"
-Cohesion: 0.60
-Nodes (4): Badge(), badgeClasses(), Props, Variant
+### Community 63 - "bubble_templ.go"
+Cohesion: 0.24
+Nodes (12): Bubble(), ContentClass(), Group(), Reactions(), variantClasses(), Align, ContentProps, GroupProps (+4 more)
 
 ### Community 64 - "RecurringRow"
-Cohesion: 0.13
-Nodes (11): ListExpensesRow, ListPendingSettlementsRow, ListRecurringParams, ListRecurringRow, ListRecurringSharesRow, ExpensesOverview, advanceRecurring(), RecurringRow (+3 more)
+Cohesion: 0.05
+Nodes (26): ListDebtItemsRow, ListExpensesRow, ListPendingSettlementsRow, UpdateExpenseParams, ListRecurringParams, ListRecurringRow, ListRecurringSharesRow, deleteExpense() (+18 more)
 
 ### Community 65 - "files"
 Cohesion: 0.05
 Nodes (38): files, added-by, all, any-place, any-type, attachments, delete-confirm, delete-keep (+30 more)
 
 ### Community 66 - "Membership"
-Cohesion: 0.16
-Nodes (9): Chore, cleanChore(), firstAssignee(), ChoreInput, ChoreTurn, lockChore(), setChoreRota(), choreMemberPicked() (+1 more)
+Cohesion: 0.17
+Nodes (8): cleanChore(), firstAssignee(), ChoreInput, ChoreTurn, lockChore(), setChoreRota(), choreMemberPicked(), choreFields
 
 ### Community 67 - "noRowsAs"
-Cohesion: 0.07
-Nodes (21): Queries, expenseOf(), listName(), logActivity(), logShare(), checkSettled(), closeEvenDebts(), closePaidDebt() (+13 more)
-
-### Community 68 - "Cursor"
-Cohesion: 0.23
-Nodes (4): Chat, ReplyPreview, Cursor, olderCursor()
+Cohesion: 0.06
+Nodes (21): GetInviteByCodeRow, signOutEverywhere(), listName(), logActivity(), logShare(), hashToken(), checkSettled(), closeEvenDebts() (+13 more)
 
 ### Community 69 - "calendar.js"
 Cohesion: 0.09
 Nodes (44): addToRange(), build(), calculateFocusTarget(), CalendarDay, calendarFns(), addMonths(), createDateLib(), getISOWeek() (+36 more)
 
 ### Community 70 - "environment"
-Cohesion: 0.25
-Nodes (8): RUSTFS_ACCESS_KEY, RUSTFS_ADDRESS, RUSTFS_CONSOLE_ADDRESS, RUSTFS_CONSOLE_ENABLE, RUSTFS_SECRET_KEY, RUSTFS_VOLUMES, S3_BUCKET, environment
+Cohesion: 0.15
+Nodes (13): RUSTFS_ACCESS_KEY, RUSTFS_ADDRESS, RUSTFS_CONSOLE_ADDRESS, RUSTFS_CONSOLE_ENABLE, RUSTFS_SECRET_KEY, RUSTFS_VOLUMES, S3_BUCKET, environment (+5 more)
 
 ### Community 71 - "nav"
 Cohesion: 0.12
@@ -486,12 +478,12 @@ Cohesion: 0.12
 Nodes (16): nav, calendar, chat, chores, expenses, files, households-add, label (+8 more)
 
 ### Community 73 - "FileTarget"
-Cohesion: 0.14
-Nodes (8): ListFilesRow, cleanFileName(), FileMeta, FileTarget, insertStoredFile(), ListFilesParams, storedFile, Upload
+Cohesion: 0.10
+Nodes (9): ListFilesRow, cleanFileName(), FileMeta, FileTarget, insertStoredFile(), Cursor, ListFilesParams, storedFile (+1 more)
 
 ### Community 74 - "services"
-Cohesion: 0.17
-Nodes (11): command, logging, ports, volumes, services, db, volumes, db_data (+3 more)
+Cohesion: 0.18
+Nodes (10): command, ports, volumes, services, db, volumes, db_data, rustfs_data (+2 more)
 
 ### Community 75 - "db"
 Cohesion: 0.15
@@ -506,8 +498,8 @@ Cohesion: 0.10
 Nodes (22): environment, environment, APP_S3_ACCESS_KEY, APP_S3_SECRET_KEY, DATABASE_HOST, DATABASE_MAX_CONNS, DATABASE_PORT, GIN_MODE (+14 more)
 
 ### Community 80 - "context"
-Cohesion: 0.24
-Nodes (12): build, build, context, dockerfile, build, build, build, ports (+4 more)
+Cohesion: 0.36
+Nodes (9): build, build, context, dockerfile, pull, build, build, build (+1 more)
 
 ### Community 81 - "healthcheck"
 Cohesion: 0.57
@@ -518,7 +510,7 @@ Cohesion: 0.07
 Nodes (38): ensureDatabasePool(), main(), CheckPublicEnv(), GetDatabaseURL(), GetEnv(), GetSessionKeyPairs(), IsDevelopment(), MustGetEnv() (+30 more)
 
 ### Community 83 - "vendor-assets.go"
-Cohesion: 0.06
+Cohesion: 0.07
 Nodes (35): flattenYAML(), generateOutputContent(), isPlural(), main(), parseLocaleYml(), pathToConst(), toConstName(), writeOutput() (+27 more)
 
 ### Community 84 - "images.go"
@@ -558,20 +550,20 @@ Cohesion: 0.29
 Nodes (3): gorillaSessionGetter, Session, SessionInfo
 
 ### Community 93 - "github.com/gin-gonic/gin.Context"
-Cohesion: 0.06
+Cohesion: 0.08
 Nodes (6): choreFormError(), choreInputFromForm(), choreTurnFromForm(), notice(), sendCSV(), stayInPlace()
 
 ### Community 94 - "Subscription"
-Cohesion: 0.11
-Nodes (11): Message, Subscription, newFakeStore(), newFakePusher(), TestValidPushSubscription(), validPushSubscription(), Keys, LogPusher (+3 more)
+Cohesion: 0.09
+Nodes (12): Hub, Message, Subscription, newFakeStore(), newFakePusher(), TestValidPushSubscription(), validPushSubscription(), Keys (+4 more)
 
 ### Community 95 - "options"
 Cohesion: 0.16
-Nodes (16): logging, logging, restart, volumes, driver, options, logging, max-file (+8 more)
+Nodes (16): logging, logging, restart, volumes, logging, driver, options, logging (+8 more)
 
 ### Community 96 - "RenderTemplStatus"
-Cohesion: 0.09
-Nodes (14): backTo(), GetHeader(), hxLocation(), safeNextPath(), noteFromForm(), noteLengthMessage(), Redirect(), RenderTemplStatus() (+6 more)
+Cohesion: 0.10
+Nodes (9): backTo(), noteFromForm(), noteLengthMessage(), Redirect(), RenderTemplStatus(), Note, ParseCursor(), NotFound() (+1 more)
 
 ### Community 97 - "chat"
 Cohesion: 0.09
@@ -622,7 +614,7 @@ Cohesion: 0.17
 Nodes (12): push, chat-file, chat-title, confirmed-body, confirmed-title, denied, expense-body, expense-title (+4 more)
 
 ### Community 111 - "mailer.go"
-Cohesion: 0.12
+Cohesion: 0.15
 Nodes (11): buildMessage(), Mailer, Message, isLocalHost(), New(), TestBuildMessage(), TestIsLocalHost(), TestNewDefaultPort() (+3 more)
 
 ### Community 112 - "tasks"
@@ -634,12 +626,12 @@ Cohesion: 0.11
 Nodes (19): export, balance, balances, category, counterpart, currency, date, expenses-long (+11 more)
 
 ### Community 114 - "Renderer"
-Cohesion: 0.47
-Nodes (3): notFound(), New(), Renderer
+Cohesion: 0.24
+Nodes (7): NewHouseholdMember(), notFound(), WithPendingSettlements(), WithUnreadChat(), WithMembership(), New(), Renderer
 
 ### Community 115 - "InternalError"
-Cohesion: 0.11
-Nodes (13): optionalUUID(), settingsPath(), sessionUserID(), InternalError(), IsRequestHTMX(), swapMainOnError(), ParseShortUUID(), ShortUUID() (+5 more)
+Cohesion: 0.14
+Nodes (10): optionalUUID(), settingsPath(), sessionUserID(), InternalError(), ParseShortUUID(), ShortUUID(), URL(), TestCursorRoundTrip() (+2 more)
 
 ### Community 116 - "invite-page"
 Cohesion: 0.33
@@ -666,8 +658,8 @@ Cohesion: 0.21
 Nodes (5): calendarDayPath(), eventFormError(), eventFromContext(), eventInputFromForm(), eventOn()
 
 ### Community 126 - "Event"
-Cohesion: 0.08
-Nodes (44): Event, canChangeEvent(), checkOccurrence(), clockOf(), copyEvent(), DateOnly(), daysBetween(), dropEdits() (+36 more)
+Cohesion: 0.09
+Nodes (42): Event, canChangeEvent(), checkOccurrence(), clockOf(), DateOnly(), daysBetween(), eventRepeats(), eventSkips() (+34 more)
 
 ### Community 127 - "account"
 Cohesion: 0.08
@@ -698,8 +690,8 @@ Cohesion: 0.33
 Nodes (6): forgot-password-page, description, sent-description, sent-title, submit, title
 
 ### Community 139 - "LoadLocales"
-Cohesion: 0.18
-Nodes (15): TestCalendarOverdueRecurring(), notificationOn(), TestNotificationSettings(), takePushes(), TestPushNotifications(), wantPushes(), daysAgo(), mustRecurring() (+7 more)
+Cohesion: 0.16
+Nodes (18): LoadLocales(), TestCalendarOverdueRecurring(), takePushes(), TestPushNotifications(), wantPushes(), daysAgo(), mustRecurring(), recurringInput() (+10 more)
 
 ### Community 141 - "avatar"
 Cohesion: 0.18
@@ -721,9 +713,9 @@ Nodes (6): registration-page, account-exists, already-have-account, description,
 Cohesion: 0.23
 Nodes (17): addPreviouslyFocusedElement(), clearDisconnectedPreviouslyFocusedElements(), createFocusGuard(), enqueueFocus(), getEventType(), getFirstTabbableElement(), getFloatingFocusElement(), getPreviouslyFocusedElement() (+9 more)
 
-### Community 148 - "FromGinContext"
-Cohesion: 0.26
-Nodes (4): setLanguageCookie(), reload(), Language, FromGinContext()
+### Community 148 - "IsRequestHTMX"
+Cohesion: 0.11
+Nodes (12): DeleteCookie(), GetCookie(), GetHeader(), IsRequestHTMX(), setLanguageCookie(), safeNextPath(), reload(), Language (+4 more)
 
 ### Community 149 - "common"
 Cohesion: 0.20
@@ -749,13 +741,9 @@ Nodes (6): cmds, desc, env, RUSTFS_CONSOLE_ENABLE, SHADCN_TEMPL_DEV, dev
 Cohesion: 0.18
 Nodes (10): Browser check, Check each page, Clean up, Email, HTMX actions, Limits, Report, Selectors (+2 more)
 
-### Community 156 - "FormatIBAN"
-Cohesion: 0.67
-Nodes (4): FormatIBAN(), NormalizeIBAN(), TestIBAN(), ValidIBAN()
-
-### Community 157 - "Message"
-Cohesion: 0.48
-Nodes (7): Message, MessageFile, endsRun(), sameRun(), splitFiles(), startsRun(), TestChatRuns()
+### Community 156 - "CalendarGrid"
+Cohesion: 1.00
+Nodes (3): CalendarGrid(), calendarWeeks(), TestCalendarGrid()
 
 ### Community 158 - "home-page"
 Cohesion: 0.25
@@ -769,13 +757,9 @@ Nodes (3): parseCents(), splitEqual(), update()
 Cohesion: 0.31
 Nodes (6): forwardClick(), inputOf(), requestCheckedChange(), setChecked(), setup(), sync()
 
-### Community 162 - "wantKinds"
-Cohesion: 0.83
-Nodes (3): loggedKinds(), TestActivityMoney(), wantKinds()
-
 ### Community 163 - "T"
 Cohesion: 0.05
-Nodes (98): choreNextNotice(), readOnly(), CalendarItem, Chore, ChoreDetail, ChoreLogEntry, ChoreMember, ExpenseFilter (+90 more)
+Nodes (97): ListShoppingItemsRow, choreNextNotice(), readOnly(), Chore, ChoreDetail, ChoreLogEntry, ChoreMember, CategoryName() (+89 more)
 
 ### Community 164 - "login-page"
 Cohesion: 0.29
@@ -818,8 +802,8 @@ Cohesion: 0.67
 Nodes (3): cmds, desc, scripts-watch
 
 ### Community 183 - "DefaultService"
-Cohesion: 0.25
-Nodes (26): addTestSession(), countRows(), isDeleted(), newTestEmail(), setTestPassword(), TestChangeEmail(), TestChangePassword(), TestDeleteAccountBlocked() (+18 more)
+Cohesion: 0.21
+Nodes (28): addTestSession(), countRows(), isDeleted(), newTestEmail(), setTestPassword(), TestChangeEmail(), TestChangePassword(), TestDeleteAccountBlocked() (+20 more)
 
 ### Community 185 - "login-page"
 Cohesion: 0.29
@@ -837,9 +821,9 @@ Nodes (7): reset-password-page, done-description, done-title, invalid-descriptio
 Cohesion: 0.50
 Nodes (4): cmds, desc, dotenv, seed
 
-### Community 189 - "testing.T"
-Cohesion: 0.05
-Nodes (50): TestEmptyEnvIsUnset(), TestSetAppearance(), TestSetLanguage(), TestSafeNextPath(), LoadLocales(), loadFlat(), placeholders(), TestLocalesMatchDefault() (+42 more)
+### Community 189 - "testUUID"
+Cohesion: 0.10
+Nodes (17): isPlural(), loadFlat(), placeholders(), TestIsPlural(), TestLocalesMatchDefault(), TestPlaceholders(), FormatIBAN(), NormalizeIBAN() (+9 more)
 
 ### Community 190 - "playwright"
 Cohesion: 0.50
@@ -851,7 +835,7 @@ Nodes (10): payment, copy-iban, description, iban, iban-invalid, name, name-inva
 
 ### Community 193 - "membershipFromContext"
 Cohesion: 0.12
-Nodes (7): choreFromContext(), choreInput(), expenseInputError(), membershipFromContext(), pageError(), RenderTempl(), ShoppingItem
+Nodes (4): expenseInputError(), membershipFromContext(), RenderTempl(), FileTargetLoader
 
 ### Community 194 - "deleted-with-keep"
 Cohesion: 0.67
@@ -873,10 +857,6 @@ Nodes (3): one, other, deleted-with
 Cohesion: 0.67
 Nodes (3): cmds, desc, restart-watch
 
-### Community 204 - ".writeHouseholdExport"
-Cohesion: 0.31
-Nodes (6): TestZipName(), uniqueZipName(), zipJSON(), zipName(), SplitFileName(), TestSplitFileName()
-
 ### Community 205 - "jump-nav.js"
 Cohesion: 0.70
 Nodes (4): line(), queue(), section(), update()
@@ -889,18 +869,14 @@ Nodes (3): lastTopLevelColon(), twImportantToV3(), twImportantToV4()
 Cohesion: 0.25
 Nodes (8): home-page, create-submit, create-title, greeting, households, join-submit, join-title, no-households
 
-### Community 218 - "card_templ.go"
-Cohesion: 0.11
-Nodes (25): GetAppearance(), Action(), Card(), Content(), Description(), Footer(), Header(), Title() (+17 more)
-
 ### Community 221 - "app-key.sh"
 Cohesion: 0.90
 Nodes (4): admin(), must(), new_secret(), app-key.sh script
 
 ## Knowledge Gaps
 - **3 isolated node(s):** `npx`, `@playwright/mcp`, `roommates`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1312 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **43 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1313 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **44 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
@@ -910,12 +886,12 @@ _Questions this graph is uniquely positioned to answer:_
 - **What connects `npx`, `@playwright/mcp`, `roommates` to the rest of the system?**
   _3 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `testing.T` be split into smaller, more focused modules?**
-  _Cohesion score 0.09000584453535944 - nodes in this community are weakly interconnected._
-- **Why does `T()` connect `T` to `handlers.go`, `CN`, `ListActiveMembersRow`, `Queries`, `github.com/a-h/templ.Component`, `Debt`, `context.Context`, `FromGinContext`, `GetAppBaseURL`, `newRouteTest`, `appShell`, `github.com/a-h/templ.Attributes`, `testing.T`, `LK`, `membershipFromContext`, `Membership`, `noRowsAs`, `Cursor`, `card_templ.go`, `github.com/gin-gonic/gin.Context`, `RenderTemplStatus`, `InternalError`, `.renderEvent`, `Event`?**
-  _High betweenness centrality (0.013) - this node is a cross-community bridge._
-- **Should `CN` be split into smaller, more focused modules?**
-  _Cohesion score 0.04428904428904429 - nodes in this community are weakly interconnected._
-- **Why does `LKMessage` connect `LKMessage` to `handlers.go`, `github.com/a-h/templ.Component`, `InternalError`, `LK`?**
-  _High betweenness centrality (0.012) - this node is a cross-community bridge._
+  _Cohesion score 0.06226203807390818 - nodes in this community are weakly interconnected._
+- **Why does `T()` connect `T` to `handlers.go`, `github.com/a-h/templ.Component`, `ListActiveMembersRow`, `T`, `LoadLocales`, `CalendarItem`, `context.Context`, `IsRequestHTMX`, `GetAppBaseURL`, `inputgroup_templ.go`, `newRouteTest`, `stay`, `github.com/a-h/templ.Attributes`, `pageError`, `LK`, `RecurringRow`, `membershipFromContext`, `Membership`, `noRowsAs`, `FileTarget`, `github.com/gin-gonic/gin.Context`, `RenderTemplStatus`, `InternalError`, `.renderEvent`, `Event`?**
+  _High betweenness centrality (0.015) - this node is a cross-community bridge._
+- **Should `github.com/a-h/templ.Component` be split into smaller, more focused modules?**
+  _Cohesion score 0.036188369152970926 - nodes in this community are weakly interconnected._
+- **Why does `en` connect `en` to `confirm-email`, `mail`, `forgot-password-page`, `expenses`, `household`, `common`, `home-page`, `shopping`, `recurring`, `notes`, `files`, `payment`, `verify-email`, `login-page`, `reset-password-page`, `nav`, `data-export`, `export`, `appearance`, `avatar`, `chat`, `push`, `account`?**
+  _High betweenness centrality (0.011) - this node is a cross-community bridge._
 - **Should `en` be split into smaller, more focused modules?**
   _Cohesion score 0.045454545454545456 - nodes in this community are weakly interconnected._

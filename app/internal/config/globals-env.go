@@ -5,6 +5,7 @@ package config
 import (
 	"fmt"
 	"net"
+	"net/mail"
 	"net/url"
 	"os"
 	"roommates/internal/validators"
@@ -145,7 +146,7 @@ func MustGetEnv(key EnvironmentVariableKey) string {
 
 // CheckPublicEnv catches a public deployment ([EVK_TrustedPlatform] set, release mode)
 // still running on the development values docker-compose.yml falls back to:
-// email links to a loopback address, or mail sent to the dev mailpit
+// email links to a loopback address, mail sent to the dev mailpit or from noreply@localhost
 func CheckPublicEnv() error {
 	if IsDevelopment() || EVK_TrustedPlatform.Get("") == "" {
 		return nil
@@ -160,6 +161,12 @@ func CheckPublicEnv() error {
 	if EVK_SMTPHost.Get("") == "mailpit" {
 		return fmt.Errorf("%s is the development mailpit, set a real provider when %s is set",
 			EVK_SMTPHost, EVK_TrustedPlatform)
+	}
+	// providers refuse a sender outside a verified domain, compose falls back to noreply@localhost
+	from, err := mail.ParseAddress(EVK_SMTPFrom.Get(""))
+	if err != nil || strings.HasSuffix(from.Address, "@localhost") {
+		return fmt.Errorf("%s must be an address on your verified mail domain when %s is set, got %q",
+			EVK_SMTPFrom, EVK_TrustedPlatform, EVK_SMTPFrom.Get(""))
 	}
 	return nil
 }
