@@ -52,6 +52,7 @@ func newTestEmail() string {
 }
 
 func TestChangePassword(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	userID, otherID := newTestUser(t, s), newTestUser(t, s)
@@ -105,6 +106,7 @@ func TestChangePassword(t *testing.T) {
 }
 
 func TestSignOutEverywhere(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	userID, otherID := newTestUser(t, s), newTestUser(t, s)
 	for _, id := range []pgtype.UUID{userID, otherID} {
@@ -123,6 +125,7 @@ func TestSignOutEverywhere(t *testing.T) {
 }
 
 func TestChangeEmail(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := englishContext(t)
 	userID, otherID := newTestUser(t, s), newTestUser(t, s)
@@ -246,6 +249,7 @@ func wantBlocked(t *testing.T, step string, err error, lastOwner, unsettled []st
 }
 
 func TestDeleteAccountBlocked(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := englishContext(t)
 	ownerM, memberM, _ := newTestHousehold(t, s)
@@ -316,6 +320,7 @@ func TestDeleteAccountBlocked(t *testing.T) {
 }
 
 func TestDeleteAndRestoreAccount(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := englishContext(t)
 	ownerM, memberM, _ := newTestHousehold(t, s)
@@ -388,6 +393,7 @@ func TestDeleteAndRestoreAccount(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // touches every row
 func TestEraseDeletedAccounts(t *testing.T) {
 	s := newTestService(t)
 	ctx := englishContext(t)
@@ -525,6 +531,7 @@ func TestEraseDeletedAccounts(t *testing.T) {
 }
 
 func TestEmailChangeTakenAtConfirm(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := englishContext(t)
 	userID, otherID := newTestUser(t, s), newTestUser(t, s)

@@ -15,6 +15,7 @@ import (
 )
 
 func TestRewriteImagePlaceholders(t *testing.T) {
+	t.Parallel()
 	got := rewriteImagePlaceholders(
 		"a ![x](attachment:0) ![y](attachment:1) ![z](attachment:7) ![w](https://e.x/a.png)",
 		[]string{"/u0", "/u1"},
@@ -35,6 +36,7 @@ func pngUpload(t *testing.T) Upload {
 }
 
 func TestNoteImages(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, _ := newTestHousehold(t, s)
@@ -123,6 +125,7 @@ func TestNoteImages(t *testing.T) {
 }
 
 func TestNotes(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
@@ -254,6 +257,7 @@ func TestNotes(t *testing.T) {
 }
 
 func TestOwnerDeletesNotes(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, _ := newTestHousehold(t, s)

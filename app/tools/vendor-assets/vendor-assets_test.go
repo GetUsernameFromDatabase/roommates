@@ -52,6 +52,7 @@ func readFile(t *testing.T, path string) string {
 	return string(data)
 }
 
+//nolint:paralleltest // fakeNPM sets package vars
 func TestSync(t *testing.T) {
 	downloads := fakeNPM(t)
 	dir := t.TempDir()
@@ -102,6 +103,7 @@ func TestSync(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // fakeNPM sets package vars
 func TestCheckAndUpdate(t *testing.T) {
 	fakeNPM(t)
 	dir := t.TempDir()

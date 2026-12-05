@@ -12,6 +12,7 @@ import (
 )
 
 func TestNextDue(t *testing.T) {
+	t.Parallel()
 	day := func(s string) time.Time {
 		d, err := time.Parse(time.DateOnly, s)
 		if err != nil {
@@ -96,6 +97,7 @@ func mustRecurring(t *testing.T, s *DefaultService, actor Membership, title stri
 }
 
 func TestRecurringDrafts(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
@@ -156,6 +158,7 @@ func TestRecurringDrafts(t *testing.T) {
 }
 
 func TestRecurringChanges(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, memberM, _ := newTestHousehold(t, s)
@@ -259,6 +262,7 @@ func TestRecurringChanges(t *testing.T) {
 
 // an edit form opened before a draft was skipped (or added) does not make it due again when saved
 func TestRecurringStaleEdit(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, _, _ := newTestHousehold(t, s)
@@ -296,6 +300,7 @@ func TestRecurringStaleEdit(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // touches every row
 func TestNotifyRecurringDue(t *testing.T) {
 	s := newTestService(t)
 	locales.LoadLocales()

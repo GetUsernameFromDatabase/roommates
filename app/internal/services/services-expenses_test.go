@@ -19,6 +19,7 @@ import (
 
 // the form and validation read the Go list, the foreign keys the table
 func TestExpenseCategoriesMatchTable(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	rows, err := s.pool.Query(t.Context(), "SELECT id FROM expense_categories")
 	if err != nil {
@@ -37,6 +38,7 @@ func TestExpenseCategoriesMatchTable(t *testing.T) {
 }
 
 func TestParseCents(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]int64{
 		"12": 1200, "12.5": 1250, "12,50": 1250, " 0.01 ": 1, "10000000": MaxAmountCents,
 	} {
@@ -57,6 +59,7 @@ func TestParseCents(t *testing.T) {
 }
 
 func TestSplitEqual(t *testing.T) {
+	t.Parallel()
 	a, b, c := testUUID(1), testUUID(2), testUUID(3)
 	for _, tc := range []struct {
 		total  int64
@@ -78,6 +81,7 @@ func TestSplitEqual(t *testing.T) {
 
 // the form shows the error at the field clean names
 func TestExpenseCleanField(t *testing.T) {
+	t.Parallel()
 	a, b := testUUID(1), testUUID(2)
 	member := func(id pgtype.UUID) dbqueries.ListActiveMembersRow {
 		return dbqueries.ListActiveMembersRow{
@@ -132,6 +136,7 @@ func TestExpenseCleanField(t *testing.T) {
 }
 
 func TestNetDebts(t *testing.T) {
+	t.Parallel()
 	a, b, c := testUUID(1), testUUID(2), testUUID(3)
 	row := func(from, to pgtype.UUID, cents int64) dbqueries.ListDebtItemsRow {
 		return dbqueries.ListDebtItemsRow{
@@ -181,6 +186,7 @@ func testUUID(b byte) pgtype.UUID {
 }
 
 func TestExpenses(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
@@ -599,6 +605,7 @@ func settlementHelpers(t *testing.T, s *DefaultService, ownerM, memberM Membersh
 // a payment can close a debt while one of its shares is being marked: the confirm waits
 // for the mark and leaves that share alone, and the two never wait for each other
 func TestConfirmWaitsForMarkInFlight(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, _ := newTestHousehold(t, s)
@@ -678,6 +685,7 @@ func TestConfirmWaitsForMarkInFlight(t *testing.T) {
 
 // an expense waits for a member leaving in flight and is then refused, the leaver owes nothing
 func TestExpenseWaitsForLeave(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, _ := newTestHousehold(t, s)
@@ -718,6 +726,7 @@ func TestExpenseWaitsForLeave(t *testing.T) {
 
 // the shares are listed by name, the form split the leftover cents in its member order
 func TestCopyInputFormOrder(t *testing.T) {
+	t.Parallel()
 	a, b, c := testUUID(1), testUUID(2), testUUID(3)
 	share := func(id pgtype.UUID, cents int64) dbqueries.ListExpenseSharesRow {
 		return dbqueries.ListExpenseSharesRow{
@@ -760,6 +769,7 @@ func TestCopyInputFormOrder(t *testing.T) {
 }
 
 func TestExpenseFilter(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, _ := newTestHousehold(t, s)
@@ -822,6 +832,7 @@ func TestExpenseFilter(t *testing.T) {
 
 // shares that net to zero let someone leave, then nobody can mark them paid
 func TestExpenseFilterLeftMember(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, _ := newTestHousehold(t, s)
@@ -850,6 +861,7 @@ func TestExpenseFilterLeftMember(t *testing.T) {
 }
 
 func TestSettlementCoversShares(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
@@ -958,6 +970,7 @@ func TestSettlementCoversShares(t *testing.T) {
 }
 
 func TestEveryCategoryHasAName(t *testing.T) {
+	t.Parallel()
 	for _, c := range g.ExpenseCategories {
 		if categoryKeys[c] == "" {
 			t.Errorf("category %q has no locale key", c)

@@ -16,6 +16,7 @@ import (
 )
 
 func TestChatView(t *testing.T) {
+	t.Parallel()
 	actor := services.Membership{
 		HouseholdID: pgtype.UUID{
 			Bytes: [16]byte{1},

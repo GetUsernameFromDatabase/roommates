@@ -39,6 +39,7 @@ func englishContext(t *testing.T) context.Context {
 }
 
 func TestVerifyEmail(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := englishContext(t)
 	userID := newTestUser(t, s)
@@ -70,6 +71,7 @@ func TestVerifyEmail(t *testing.T) {
 }
 
 func TestResetPassword(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := englishContext(t)
 	userID := newTestUser(t, s)
@@ -165,6 +167,7 @@ func TestResetPassword(t *testing.T) {
 }
 
 func TestExpiredTokenIsInvalid(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := englishContext(t)
 	userID := newTestUser(t, s)
@@ -181,6 +184,7 @@ func TestExpiredTokenIsInvalid(t *testing.T) {
 	wantErr(t, "expired token", s.VerifyEmail(ctx, token), g.ErrorTokenInvalid)
 }
 
+//nolint:paralleltest // touches every row
 func TestDeleteExpiredEmailTokens(t *testing.T) {
 	s := newTestService(t)
 	ctx := englishContext(t)
@@ -215,6 +219,7 @@ func TestDeleteExpiredEmailTokens(t *testing.T) {
 }
 
 func TestInviteNeedsConfirmedEmail(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := englishContext(t)
 	owner := newTestUser(t, s)

@@ -14,6 +14,8 @@ import (
 // TestSignOutEverywhereEndsRealSession signs in through the real route, sign-out everywhere and
 // a password reset find the session by the user_id that sessions.Login sets on its row,
 // and an open live stream sees it gone through Session.Stored
+//
+//nolint:paralleltest // newRouteTest sets env and the session store sets a package var
 func TestSignOutEverywhereEndsRealSession(t *testing.T) {
 	r, service, signIn := newRouteTest(t)
 	const storedPath = "/test-session-stored"

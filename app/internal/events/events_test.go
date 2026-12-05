@@ -7,6 +7,7 @@ import (
 )
 
 func TestHub(t *testing.T) {
+	t.Parallel()
 	h := NewHub()
 	flat := pgtype.UUID{Bytes: [16]byte{1}, Valid: true}
 	other := pgtype.UUID{Bytes: [16]byte{2}, Valid: true}

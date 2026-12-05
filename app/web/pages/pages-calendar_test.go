@@ -10,6 +10,7 @@ import (
 )
 
 func TestCalendarGrid(t *testing.T) {
+	t.Parallel()
 	day := func(m time.Month, d int) time.Time { return time.Date(2026, m, d, 0, 0, 0, 0, time.UTC) }
 	for _, c := range []struct {
 		month    time.Time
@@ -33,6 +34,7 @@ func TestCalendarGrid(t *testing.T) {
 }
 
 func TestCalendarAgendaMonths(t *testing.T) {
+	t.Parallel()
 	item := func(m time.Month, d int) services.CalendarItem {
 		on := time.Date(2026, m, d, 0, 0, 0, 0, time.UTC)
 		return services.CalendarItem{

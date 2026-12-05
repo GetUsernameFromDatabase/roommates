@@ -12,6 +12,7 @@ import (
 )
 
 func TestNoteSaveError(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		err    error
 		status int

@@ -14,6 +14,7 @@ import (
 )
 
 func TestChatFileRefs(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
@@ -151,6 +152,7 @@ func TestChatFileRefs(t *testing.T) {
 }
 
 func TestChat(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
@@ -287,6 +289,7 @@ func TestChat(t *testing.T) {
 
 // a reply quotes a message of its own household until that message is deleted
 func TestChatReply(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
@@ -335,6 +338,7 @@ func TestChatReply(t *testing.T) {
 }
 
 func TestSearchChat(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
@@ -363,6 +367,8 @@ func TestSearchChat(t *testing.T) {
 }
 
 // the triggers tell the household what changed once the transaction commits
+//
+//nolint:paralleltest // listens to every household's notifications
 func TestHouseholdEvents(t *testing.T) {
 	s := newTestService(t)
 	ctx := t.Context()
@@ -417,6 +423,7 @@ func TestHouseholdEvents(t *testing.T) {
 }
 
 func TestChatReactions(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
@@ -474,10 +481,9 @@ func TestChatReactions(t *testing.T) {
 	if err := s.DeleteMessage(ctx, ownerM, id); err != nil {
 		t.Fatal(err)
 	}
+	const countLeft = "SELECT count(*) FROM message_reactions WHERE message_id = $1"
 	var left int
-	if err := s.pool.QueryRow(ctx, "SELECT count(*) FROM message_reactions").
-		Scan(&left); err != nil ||
-		left != 0 {
+	if err := s.pool.QueryRow(ctx, countLeft, id).Scan(&left); err != nil || left != 0 {
 		t.Fatalf("reactions of a deleted message are left: %d, %v", left, err)
 	}
 }

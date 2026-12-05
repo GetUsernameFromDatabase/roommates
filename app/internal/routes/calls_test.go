@@ -15,6 +15,7 @@ import (
 // routes.URL(routes.X, ...) passes as many args as X has params, which the compiler cannot see;
 // a call whose pattern is a variable is not checked
 func TestURLCalls(t *testing.T) {
+	t.Parallel()
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "routes.go", nil, 0)
 	if err != nil {

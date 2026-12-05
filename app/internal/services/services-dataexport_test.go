@@ -16,6 +16,7 @@ import (
 )
 
 func TestZipName(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{"../../etc": "_.._etc", "..": "file", `a\b:c`: "a_b_c", " Flat ": "Flat"} {
 		if got := zipName(in); got != want {
 			t.Errorf("zipName(%q) = %q, want %q", in, got, want)
@@ -49,6 +50,7 @@ func buildExport(t *testing.T, s *DefaultService, userID pgtype.UUID) DataExport
 	return DataExportStatus{ID: pgtype.UUID{}, ReadyAt: time.Time{}, ExpiresAt: time.Time{}}
 }
 
+//nolint:paralleltest // builds every pending export
 func TestDataExport(t *testing.T) {
 	s := newTestService(t)
 	ctx := localeCtx(t, "en")
@@ -207,6 +209,7 @@ func TestDataExport(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // builds every pending export
 func TestDataExportFailureDoesNotBlock(t *testing.T) {
 	s := newTestService(t)
 	ctx := localeCtx(t, "en")

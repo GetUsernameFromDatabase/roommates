@@ -7,6 +7,7 @@ import (
 )
 
 func TestBuildMessage(t *testing.T) {
+	t.Parallel()
 	from := &mail.Address{Name: "Roommates", Address: "noreply@example.com"}
 
 	raw, err := buildMessage(
@@ -51,6 +52,7 @@ func TestNewDefaultPort(t *testing.T) {
 }
 
 func TestIsLocalHost(t *testing.T) {
+	t.Parallel()
 	for host, want := range map[string]bool{
 		"localhost": true, "127.0.0.1": true, "::1": true, "mailpit": true, "MailPit": true,
 		"smtp.example.com": false, "10.0.0.5": false, "localhost.example.com": false,

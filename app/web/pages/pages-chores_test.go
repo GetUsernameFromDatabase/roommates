@@ -17,6 +17,7 @@ import (
 
 // "for X" follows the assignee id, an erased assignee's empty name still gets it
 func TestChoreLogLineForOther(t *testing.T) {
+	t.Parallel()
 	locales.LoadLocales()
 	ctx, err := ctxi18n.WithLocale(context.Background(), "en")
 	if err != nil {
@@ -71,6 +72,7 @@ func TestChoreLogLineForOther(t *testing.T) {
 }
 
 func TestChoreLogLineTaken(t *testing.T) {
+	t.Parallel()
 	locales.LoadLocales()
 	ctx, err := ctxi18n.WithLocale(context.Background(), "en")
 	if err != nil {
@@ -105,6 +107,7 @@ func TestChoreLogLineTaken(t *testing.T) {
 }
 
 func TestChoreCanPassAndTake(t *testing.T) {
+	t.Parallel()
 	meID, other := pgtype.UUID{
 		Bytes: [16]byte{1},
 		Valid: true,

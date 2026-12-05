@@ -28,6 +28,7 @@ func localeCtx(t *testing.T, lang string) context.Context {
 func uid(b byte) pgtype.UUID { return pgtype.UUID{Bytes: [16]byte{b}, Valid: true} }
 
 func TestCSVAmountAndText(t *testing.T) {
+	t.Parallel()
 	for lang, want := range map[string][2]string{"et": {"12,50", "-0,05"}, "en": {"12.50", "-0.05"}} {
 		ctx := localeCtx(t, lang)
 		if got := csvAmount(ctx, 1250); got != want[0] {
@@ -82,6 +83,7 @@ func exportFixture() ([]dbqueries.ListExportExpensesRow, []dbqueries.ListExportS
 }
 
 func TestExpenseRows(t *testing.T) {
+	t.Parallel()
 	expenses, shares := exportFixture()
 	ctx := localeCtx(t, "et")
 
@@ -130,6 +132,7 @@ func TestExpenseRows(t *testing.T) {
 }
 
 func TestBalanceRows(t *testing.T) {
+	t.Parallel()
 	ctx := localeCtx(t, "en")
 	ann, bob, cy := uid(1), uid(2), uid(3)
 	// bob owes ann 5.00 and 3.00, ann owes cy 2.00
@@ -207,6 +210,7 @@ func TestBalanceRows(t *testing.T) {
 }
 
 func TestExportScope(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := localeCtx(t, "en")
 	ownerM, memberM, strangerM := newTestHousehold(t, s)

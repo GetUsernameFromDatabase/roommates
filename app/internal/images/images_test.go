@@ -67,6 +67,7 @@ func thumbSize(t *testing.T, data []byte, maxSide int) (int, int) {
 }
 
 func TestThumbnail(t *testing.T) {
+	t.Parallel()
 	if w, h := thumbSize(t, encodePNG(t, testImage(600, 300)), 256); w != 256 || h != 128 {
 		t.Errorf("png thumbnail %dx%d, want 256x128", w, h)
 	}
@@ -98,6 +99,7 @@ func TestThumbnail(t *testing.T) {
 }
 
 func TestOrient(t *testing.T) {
+	t.Parallel()
 	// a b
 	src := image.NewRGBA(image.Rect(0, 0, 2, 1))
 	a, b := color.RGBA{R: 1, G: 0, B: 0, A: 255}, color.RGBA{R: 2, G: 0, B: 0, A: 255}

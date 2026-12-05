@@ -16,6 +16,7 @@ import (
 
 // taking an unassigned chore names no one it was taken from
 func TestActivityTextTakenFromNobody(t *testing.T) {
+	t.Parallel()
 	locales.LoadLocales()
 	ctx, err := ctxi18n.WithLocale(context.Background(), "en")
 	if err != nil {
@@ -68,6 +69,7 @@ func TestActivityTextTakenFromNobody(t *testing.T) {
 
 // the viewer's own rows read "You ...", so each kind needs a different sentence for them
 func TestActivityKeysHaveBothVariants(t *testing.T) {
+	t.Parallel()
 	for kind, k := range activityKeys {
 		if k.them == "" || k.you == "" || k.you == k.them {
 			t.Errorf("%s: them %q, you %q", kind, k.them, k.you)

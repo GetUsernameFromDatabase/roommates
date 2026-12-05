@@ -20,6 +20,7 @@ func TestEmptyEnvIsUnset(t *testing.T) {
 	EVK_S3Region.MustGet()
 }
 
+//nolint:paralleltest // sets gin mode and env
 func TestCheckPublicEnv(t *testing.T) {
 	gin.SetMode(gin.ReleaseMode)
 	t.Cleanup(func() { gin.SetMode(gin.DebugMode) })

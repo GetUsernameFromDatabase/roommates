@@ -6,6 +6,7 @@ import (
 )
 
 func TestRegisterIsValid(t *testing.T) {
+	t.Parallel()
 	const pw = "Abcdefg!"
 	tests := []struct {
 		name                       string
@@ -53,6 +54,7 @@ func TestRegisterIsValid(t *testing.T) {
 // login only checks that an email and a password were given,
 // not the password rules
 func TestLoginIsValid(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name, email, pw string
 		want            bool

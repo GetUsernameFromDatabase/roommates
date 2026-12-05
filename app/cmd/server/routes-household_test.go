@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -25,7 +24,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func randomUUID(t *testing.T) string {
@@ -43,20 +41,9 @@ func newRouteTest(
 	t *testing.T,
 ) (r *gin.Engine, service *services.DefaultService, signIn func(name string) (pgtype.UUID, []*http.Cookie)) {
 	t.Helper()
-	testDB := os.Getenv("TEST_POSTGRES_DB")
-	if testDB == "" {
-		t.Skip("TEST_POSTGRES_DB not set")
-	}
-	t.Setenv(g.EVK_DatabaseName.String(), testDB)
+	pool := db.TestPool(t)
 	t.Setenv(g.EVK_SessionHashKey.String(), strings.Repeat("h", 32))
 	t.Setenv(g.EVK_SessionBlockKey.String(), strings.Repeat("b", 32))
-	pool, err := pgxpool.New(t.Context(), g.GetDatabaseURL())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(pool.Close)
-	db.LockTestDB(t, pool)
-	db.MigrateToLatest(pool)
 
 	locales.LoadLocales()
 	gin.SetMode(gin.TestMode)
@@ -96,6 +83,8 @@ func newRouteTest(
 
 // TestHouseholdRoutesHideFromStrangers walks every route under /h/:householdID, so a route
 // added later without the membership check fails here
+//
+//nolint:paralleltest // newRouteTest sets env and the session store sets a package var
 func TestHouseholdRoutesHideFromStrangers(t *testing.T) {
 	r, service, signIn := newRouteTest(t)
 	memberID, memberCookies := signIn("member")
@@ -149,6 +138,8 @@ func TestHouseholdRoutesHideFromStrangers(t *testing.T) {
 }
 
 // TestDeletedHouseholdIsReadOnly refuses changes to a deleted household while its pages still show
+//
+//nolint:paralleltest // newRouteTest sets env and the session store sets a package var
 func TestDeletedHouseholdIsReadOnly(t *testing.T) {
 	r, service, signIn := newRouteTest(t)
 	ownerID, cookies := signIn("owner")

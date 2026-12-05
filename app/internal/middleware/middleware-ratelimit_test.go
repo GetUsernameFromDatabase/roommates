@@ -10,6 +10,7 @@ import (
 )
 
 func TestRateLimit(t *testing.T) {
+	t.Parallel()
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.POST("/", NewRateLimit(2, time.Hour), func(c *gin.Context) { c.Status(http.StatusOK) })

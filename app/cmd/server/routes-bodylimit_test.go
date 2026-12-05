@@ -11,6 +11,7 @@ import (
 )
 
 func TestLimitBody(t *testing.T) {
+	t.Parallel()
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.Use(limitBody(4))

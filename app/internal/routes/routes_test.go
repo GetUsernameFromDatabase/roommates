@@ -8,6 +8,7 @@ import (
 )
 
 func TestURL(t *testing.T) {
+	t.Parallel()
 	id := pgtype.UUID{Bytes: [16]byte{1}, Valid: true}
 	if got, want := URL(
 		ChoreDone,
@@ -35,6 +36,7 @@ func TestURL(t *testing.T) {
 }
 
 func TestJSSource(t *testing.T) {
+	t.Parallel()
 	for k, v := range JS {
 		if !strings.HasPrefix(v, "/") {
 			t.Errorf("JS[%q] = %q, want an absolute path", k, v)

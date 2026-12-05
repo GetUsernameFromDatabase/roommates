@@ -10,6 +10,7 @@ linters:
     - misspell
     - modernize
     - noctx
+    - paralleltest
     - rowserrcheck
     - sqlclosecheck
     - unconvert
@@ -23,6 +24,8 @@ linters:
         - '^aria-'
         - '^(true|false)$'
         - '^(outer|inner)HTML$'
+    paralleltest:
+      ignore-missing-subtests: true
   exclusions:
     rules:
       - path: '_test\.go'

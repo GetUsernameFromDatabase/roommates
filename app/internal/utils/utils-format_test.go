@@ -10,6 +10,7 @@ import (
 )
 
 func TestFormatPerLanguage(t *testing.T) {
+	t.Parallel()
 	locales.LoadLocales()
 	day := time.Date(2026, 11, 19, 23, 0, 0, 0, time.UTC)
 	for lang, want := range map[string][]string{

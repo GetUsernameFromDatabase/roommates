@@ -83,6 +83,7 @@ func editHelpers(t *testing.T, s *DefaultService, ownerM Membership) (
 }
 
 func TestEditExpenseOverpaidInApp(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ownerM, memberM, _ := newTestHousehold(t, s)
 	_, pay, wantDebt, wantPaid := settlementHelpers(t, s, ownerM, memberM)
@@ -102,6 +103,7 @@ func TestEditExpenseOverpaidInApp(t *testing.T) {
 }
 
 func TestEditExpenseOverpaidOutside(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, _ := newTestHousehold(t, s)
@@ -126,6 +128,7 @@ func TestEditExpenseOverpaidOutside(t *testing.T) {
 }
 
 func TestEditExpenseUnderpaid(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, _ := newTestHousehold(t, s)
@@ -147,6 +150,7 @@ func TestEditExpenseUnderpaid(t *testing.T) {
 }
 
 func TestEditExpenseParticipants(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, _ := newTestHousehold(t, s)
@@ -180,6 +184,7 @@ func TestEditExpenseParticipants(t *testing.T) {
 }
 
 func TestEditExpenseRefused(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
@@ -274,6 +279,7 @@ func TestEditExpenseRefused(t *testing.T) {
 
 // whatever the share was paid with, each balance moves by exactly the change of the share
 func TestEditExpenseMovesBalanceByTheChange(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	for _, paid := range []string{"unpaid", "in app", "outside", "partly in app"} {
@@ -322,6 +328,7 @@ func TestEditExpenseMovesBalanceByTheChange(t *testing.T) {
 }
 
 func TestHouseholdSettled(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, _ := newTestHousehold(t, s)

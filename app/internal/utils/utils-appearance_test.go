@@ -6,6 +6,7 @@ import (
 )
 
 func TestNewAppearance(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		theme, mode string
 		want        Appearance

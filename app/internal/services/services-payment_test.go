@@ -8,6 +8,7 @@ import (
 )
 
 func TestPaymentDetails(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, memberM, _ := newTestHousehold(t, s)

@@ -16,6 +16,7 @@ import (
 )
 
 func TestPushPreview(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("õ", 200)
 	for body, want := range map[string]string{
 		"Who took my milk?":       "Who took my milk?",
@@ -30,6 +31,7 @@ func TestPushPreview(t *testing.T) {
 }
 
 func TestValidPushSubscription(t *testing.T) {
+	t.Parallel()
 	keys := push.Keys{P256dh: "BNcR", Auth: "tBHI"}
 	for endpoint, want := range map[string]bool{
 		"https://fcm.googleapis.com/fcm/send/abc":            true,
@@ -120,6 +122,7 @@ func wantPushes(t *testing.T, step string, got []sentPush, endpoints ...string) 
 }
 
 func TestPushNotifications(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	locales.LoadLocales()
 	ctx := t.Context()

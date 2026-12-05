@@ -17,6 +17,7 @@ import (
 
 // guest cases only, signed in it also saves to the account (needs the database)
 func TestSetLanguage(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name     string
 		language string

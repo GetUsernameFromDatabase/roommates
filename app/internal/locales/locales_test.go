@@ -70,6 +70,7 @@ func placeholders(s string) []string {
 }
 
 func TestLocalesMatchDefault(t *testing.T) {
+	t.Parallel()
 	base := loadFlat(t, Default)
 	for _, lang := range All {
 		t.Run(lang.String(), func(t *testing.T) {
@@ -100,6 +101,7 @@ func TestLocalesMatchDefault(t *testing.T) {
 }
 
 func TestIsPlural(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		m    map[string]any
 		want bool
@@ -116,6 +118,7 @@ func TestIsPlural(t *testing.T) {
 }
 
 func TestPlaceholders(t *testing.T) {
+	t.Parallel()
 	got := placeholders("%[2]s 100%% %d %{count} %-5.2f %v")
 	want := []string{"%-5.2f", "%[2]s", "%d", "%v", "%{count}"}
 	if !slices.Equal(got, want) {

@@ -4,6 +4,7 @@ import "testing"
 
 // cases from the comments in shadcn-templ.go
 func TestCN(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		in   []any
 		want string

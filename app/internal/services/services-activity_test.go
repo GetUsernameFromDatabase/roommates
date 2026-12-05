@@ -17,6 +17,7 @@ import (
 
 // a cursor goes through a ?before= link unchanged, to the microsecond postgres keeps
 func TestCursorRoundTrip(t *testing.T) {
+	t.Parallel()
 	id, _ := utils.ParseUUID("0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b")
 	c := Cursor{
 		At: pgtype.Timestamptz{
@@ -40,6 +41,7 @@ func TestCursorRoundTrip(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // touches every row
 func TestActivity(t *testing.T) {
 	s := newTestService(t)
 	ctx := context.Background()
@@ -240,6 +242,7 @@ func wantKinds(
 }
 
 func TestActivityMoney(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, _ := newTestHousehold(t, s)
@@ -318,6 +321,7 @@ func TestActivityMoney(t *testing.T) {
 }
 
 func TestActivityShopping(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, _ := newTestHousehold(t, s)
@@ -367,6 +371,7 @@ func TestActivityShopping(t *testing.T) {
 }
 
 func TestActivityNotes(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, _ := newTestHousehold(t, s)
@@ -455,6 +460,7 @@ func TestActivityNotes(t *testing.T) {
 }
 
 func TestActivityMembers(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, _ := newTestHousehold(t, s)

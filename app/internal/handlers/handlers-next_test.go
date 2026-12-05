@@ -3,6 +3,7 @@ package handlers
 import "testing"
 
 func TestSafeNextPath(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"":                    "/",
 		"/":                   "/",

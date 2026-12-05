@@ -16,6 +16,7 @@ import (
 // across deploys; everything else revalidates with its ETag, and a missing file gets no headers
 // as it can exist after the next deploy
 func TestAssetCaching(t *testing.T) {
+	t.Parallel()
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	registerAssets(r)

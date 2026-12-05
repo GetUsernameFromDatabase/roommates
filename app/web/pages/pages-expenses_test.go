@@ -16,6 +16,7 @@ import (
 
 // the hidden fields are what ties a new expense to the shopping items it paid for
 func TestExpenseEditorCarriesTheItemLink(t *testing.T) {
+	t.Parallel()
 	locales.LoadLocales()
 	ctx, err := ctxi18n.WithLocale(context.Background(), string(locales.Default))
 	if err != nil {
@@ -74,6 +75,7 @@ func TestExpenseEditorCarriesTheItemLink(t *testing.T) {
 
 // the stamp tells everyone nothing is owed, so it must not show over a debt or a payment
 func TestHouseholdExpensesSettledStamp(t *testing.T) {
+	t.Parallel()
 	locales.LoadLocales()
 	ctx, err := ctxi18n.WithLocale(context.Background(), string(locales.Default))
 	if err != nil {
@@ -146,6 +148,7 @@ func TestHouseholdExpensesSettledStamp(t *testing.T) {
 }
 
 func TestYoursFirst(t *testing.T) {
+	t.Parallel()
 	you, ben, cleo, dan := pgtype.UUID{
 		Bytes: [16]byte{1},
 		Valid: true,
@@ -190,6 +193,7 @@ func TestYoursFirst(t *testing.T) {
 }
 
 func TestItemClass(t *testing.T) {
+	t.Parallel()
 	ben, you, other := pgtype.UUID{
 		Bytes: [16]byte{1},
 		Valid: true,
@@ -232,6 +236,7 @@ func TestItemClass(t *testing.T) {
 
 // a payment waiting to be confirmed is left out of the prefill, so accepting it cannot overpay
 func TestIPaidAmountLeavesOutPending(t *testing.T) {
+	t.Parallel()
 	a, b, c := pgtype.UUID{
 		Bytes: [16]byte{1},
 		Valid: true,

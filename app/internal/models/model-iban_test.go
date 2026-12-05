@@ -3,6 +3,7 @@ package models
 import "testing"
 
 func TestIBAN(t *testing.T) {
+	t.Parallel()
 	for _, s := range []string{"EE382200221020145685", "DE89370400440532013000", "GB82WEST12345698765432"} {
 		if !ValidIBAN(s) {
 			t.Errorf("%s is valid", s)

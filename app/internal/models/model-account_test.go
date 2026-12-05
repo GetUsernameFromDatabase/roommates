@@ -6,6 +6,7 @@ import (
 )
 
 func TestChangeUsernameIsValid(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name, user string
 		want       bool
@@ -28,6 +29,7 @@ func TestChangeUsernameIsValid(t *testing.T) {
 
 // the current password is only required, the new one follows the rules
 func TestChangePasswordIsValid(t *testing.T) {
+	t.Parallel()
 	const pw = "Abcdefg!"
 	tests := []struct {
 		name, current, pw, pw2 string

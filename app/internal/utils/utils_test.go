@@ -10,6 +10,7 @@ import (
 )
 
 func TestParseUUID(t *testing.T) {
+	t.Parallel()
 	var max [16]byte
 	for i := range max {
 		max[i] = 0xff

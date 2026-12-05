@@ -21,18 +21,19 @@ func NormalizeEmail(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
 }
 
-// ~250ms per hash, see the auth rate limit in routes.go
-const bcryptCost = 12
+// BcryptCost is ~250ms per hash, see the auth rate limit in routes.go, tests lower it
+var BcryptCost = 12
 
 // compared against when the email is unknown,
 // made once at start so it costs the same as a real hash
-var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("dummy"), bcryptCost)
+// (built at package init, so it keeps cost 12 even in tests)
+var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("dummy"), BcryptCost)
 
 func (s *DefaultService) RegisterUser(
 	ctx *gin.Context,
 	user dbqueries.InsertUserParams,
 ) (*pgtype.UUID, error) {
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(user.Password), bcryptCost)
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(user.Password), BcryptCost)
 	if err != nil { // only happens if password is longer than 72 bytes
 		log.Error().Err(err).Msg("error processing password")
 		return nil, err

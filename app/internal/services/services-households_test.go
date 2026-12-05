@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -18,28 +17,14 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// newTestService migrates the database named in TEST_POSTGRES_DB to the latest
-// version, rows are left behind (users get random emails)
+// newTestService is a service on the shared [db.TestPool] (the database named in
+// TEST_POSTGRES_DB), rows are left behind (users get random emails)
 func newTestService(t *testing.T) *DefaultService {
 	t.Helper()
-	testDB := os.Getenv("TEST_POSTGRES_DB")
-	if testDB == "" {
-		t.Skip("TEST_POSTGRES_DB not set")
-	}
-	t.Setenv(g.EVK_DatabaseName.String(), testDB)
-
-	pool, err := pgxpool.New(t.Context(), g.GetDatabaseURL())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(pool.Close)
-	db.LockTestDB(t, pool)
-	db.MigrateToLatest(pool)
 	return NewDefaultService(
-		pool,
+		db.TestPool(t),
 		&fakeMailer{sent: make(chan mailer.Message, 10)},
 		newFakeStore(),
 		newFakePusher(),
@@ -185,6 +170,7 @@ func waitBlockedBy(t *testing.T, s *DefaultService, pid int32) {
 
 // a join waits for a revoke in flight and then finds the invite gone
 func TestJoinWaitsForRevoke(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, _, strangerM := newTestHousehold(t, s)
@@ -220,6 +206,7 @@ func wantErr(t *testing.T, step string, got, want error) {
 }
 
 func TestHouseholdLifecycle(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	owner := newVerifiedTestUser(t, s)
@@ -343,6 +330,7 @@ func TestHouseholdLifecycle(t *testing.T) {
 }
 
 func TestDeleteInviteOnlyInOwnHousehold(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerA, ownerB := newVerifiedTestUser(t, s), newVerifiedTestUser(t, s)
@@ -375,6 +363,7 @@ func TestDeleteInviteOnlyInOwnHousehold(t *testing.T) {
 }
 
 func TestNewInviteCode(t *testing.T) {
+	t.Parallel()
 	for range 100 {
 		code := newInviteCode()
 		if len(code) != inviteCodeLength || NormalizeInviteCode(code) != code {
@@ -384,6 +373,7 @@ func TestNewInviteCode(t *testing.T) {
 }
 
 func TestNormalizeInviteCode(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"PZMPRD1KKT":   "PZMPRD1KKT",
 		" pzmprd1kkt ": "PZMPRD1KKT",
@@ -399,6 +389,7 @@ func TestNormalizeInviteCode(t *testing.T) {
 }
 
 func TestUpdateHousehold(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, _ := newTestHousehold(t, s)
@@ -507,6 +498,7 @@ func TestUpdateHousehold(t *testing.T) {
 }
 
 func TestTransferOwnershipAndStepDown(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
@@ -556,6 +548,7 @@ func TestTransferOwnershipAndStepDown(t *testing.T) {
 }
 
 func TestDeleteAndRestoreHousehold(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
@@ -619,6 +612,7 @@ func TestDeleteAndRestoreHousehold(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // touches every row
 func TestPurgeDeletedHouseholds(t *testing.T) {
 	s := newTestService(t)
 	ctx := context.Background()

@@ -46,7 +46,7 @@ func (s *DefaultService) ChangePassword(
 	if err := s.checkPassword(ctx, userID, current); err != nil {
 		return err
 	}
-	hashed, err := bcrypt.GenerateFromPassword([]byte(password), bcryptCost)
+	hashed, err := bcrypt.GenerateFromPassword([]byte(password), BcryptCost)
 	if err != nil {
 		return err
 	}

@@ -10,6 +10,7 @@ import (
 )
 
 func TestTUnescapesTextButNotArgs(t *testing.T) {
+	t.Parallel()
 	locales.LoadLocales()
 	ctx, err := ctxi18n.WithLocale(t.Context(), "en")
 	if err != nil {

@@ -6,6 +6,7 @@ import (
 )
 
 func TestValidReaction(t *testing.T) {
+	t.Parallel()
 	for emoji, want := range map[string]bool{
 		"👍":                     true,
 		"1️⃣":                   true,

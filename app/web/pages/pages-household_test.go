@@ -7,6 +7,7 @@ import (
 )
 
 func TestSplitBought(t *testing.T) {
+	t.Parallel()
 	var open, bought dbqueries.ListShoppingItemsRow
 	bought.CheckedAt.Valid = true
 	cases := []struct {

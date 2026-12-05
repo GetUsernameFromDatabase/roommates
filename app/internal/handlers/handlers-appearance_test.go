@@ -14,6 +14,7 @@ import (
 )
 
 func TestSetAppearance(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name     string
 		htmx     bool

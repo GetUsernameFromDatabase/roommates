@@ -60,6 +60,7 @@ func mustClock(s string) pgtype.Time {
 }
 
 func TestEventOccurrences(t *testing.T) {
+	t.Parallel()
 	// the 16th of November 2026 is a Monday
 	monThu := weekdayBit(time.Monday) | weekdayBit(time.Thursday)
 	weekdays := func(e dbqueries.Event, mask int16) dbqueries.Event { e.Weekdays = &mask; return e }
@@ -120,6 +121,7 @@ func TestEventOccurrences(t *testing.T) {
 }
 
 func TestEventTimes(t *testing.T) {
+	t.Parallel()
 	loc, err := time.LoadLocation("Europe/Tallinn")
 	if err != nil {
 		t.Fatal(err)
@@ -180,6 +182,7 @@ func TestEventTimes(t *testing.T) {
 }
 
 func TestEventClean(t *testing.T) {
+	t.Parallel()
 	a, b, stranger := uid(1), uid(2), uid(3)
 	active := []dbqueries.ListActiveMembersRow{
 		{
@@ -442,6 +445,7 @@ func mustOccurrence(
 }
 
 func TestEventScopes(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, memberM, _ := newTestHousehold(t, s)
@@ -581,6 +585,7 @@ func TestEventScopes(t *testing.T) {
 }
 
 func TestEventRights(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, memberM, thirdM, strangerM := choreTestHousehold(t, s)
@@ -646,6 +651,7 @@ func TestEventRights(t *testing.T) {
 // a leaver's own events go, without members they would be the whole household's; a day of
 // their series edited alone for others stays as a one-off
 func TestEventOfLeaver(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, memberM, _ := newTestHousehold(t, s)
@@ -695,6 +701,7 @@ func TestEventOfLeaver(t *testing.T) {
 
 // a recurring expense not added yet waits on today, like an overdue chore
 func TestCalendarOverdueRecurring(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, _, _ := newTestHousehold(t, s)
@@ -722,6 +729,7 @@ func TestCalendarOverdueRecurring(t *testing.T) {
 
 // without a day, an event opens on its first day left, links of the activity and files have none
 func TestEventFirstDayLeft(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, _, _ := newTestHousehold(t, s)
@@ -739,6 +747,7 @@ func TestEventFirstDayLeft(t *testing.T) {
 }
 
 func TestEventCap(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, _, _ := newTestHousehold(t, s)
@@ -794,6 +803,7 @@ func TestEventCap(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // touches every row
 func TestNotifyCalendarDue(t *testing.T) {
 	s := newTestService(t)
 	locales.LoadLocales()

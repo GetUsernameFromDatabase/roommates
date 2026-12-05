@@ -17,6 +17,7 @@ import (
 )
 
 func TestChoreNextDue(t *testing.T) {
+	t.Parallel()
 	day := func(d int) time.Time { return time.Date(2026, 11, d, 0, 0, 0, 0, time.UTC) } // the 16th is a Monday
 	monThu := weekdayBit(time.Monday) | weekdayBit(time.Thursday)
 	every := func(n int16) *int16 { return &n }
@@ -54,6 +55,7 @@ func TestChoreNextDue(t *testing.T) {
 }
 
 func TestChoreClean(t *testing.T) {
+	t.Parallel()
 	today := dateOf(time.Date(2026, 11, 19, 0, 0, 0, 0, time.UTC))
 	a, b, stranger := uid(1), uid(2), uid(3)
 	active := []dbqueries.ListActiveMembersRow{
@@ -234,6 +236,7 @@ func wantTurn(
 }
 
 func TestChoreFixedRotation(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, memberM, thirdM, strangerM := choreTestHousehold(t, s)
@@ -351,6 +354,7 @@ func TestChoreFixedRotation(t *testing.T) {
 
 // an edit form opened before a Done does not undo it when saved
 func TestChoreStaleEdit(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, memberM, _, _ := choreTestHousehold(t, s)
@@ -412,6 +416,7 @@ func rotaOf(c Chore) []pgtype.UUID {
 }
 
 func TestChoreLeastRecent(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, memberM, thirdM, _ := choreTestHousehold(t, s)
@@ -454,6 +459,7 @@ func TestChoreLeastRecent(t *testing.T) {
 }
 
 func TestChoreManual(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, memberM, _, strangerM := choreTestHousehold(t, s)
@@ -490,6 +496,7 @@ func TestChoreManual(t *testing.T) {
 }
 
 func TestChoreLeaver(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, memberM, thirdM, _ := choreTestHousehold(t, s)
@@ -526,6 +533,7 @@ func TestChoreLeaver(t *testing.T) {
 	wantErr(t, "leaver in rota", err, FieldError{Field: FieldChoreMembers})
 }
 
+//nolint:paralleltest // touches every row
 func TestNotifyChoresDue(t *testing.T) {
 	s := newTestService(t)
 	s.passPushDelay = 0
@@ -730,6 +738,7 @@ func (f undoFixture) count(query string, args ...any) int {
 }
 
 func TestUndoDone(t *testing.T) {
+	t.Parallel()
 	f := newUndoFixture(t)
 	ctx := t.Context()
 	today := dateOf(mustChore(t, f.s, f.owner, f.id).Chore.Today)
@@ -772,6 +781,7 @@ func TestUndoDone(t *testing.T) {
 }
 
 func TestUndoSkipAndPass(t *testing.T) {
+	t.Parallel()
 	f := newUndoFixture(t)
 	before := f.stored()
 	logID := f.skip(f.owner)
@@ -788,6 +798,7 @@ func TestUndoSkipAndPass(t *testing.T) {
 }
 
 func TestUndoRefused(t *testing.T) {
+	t.Parallel()
 	f := newUndoFixture(t)
 	first := f.done(f.owner)
 	second := f.done(f.member)
@@ -804,6 +815,7 @@ func TestUndoRefused(t *testing.T) {
 }
 
 func TestUndoGetChore(t *testing.T) {
+	t.Parallel()
 	f := newUndoFixture(t)
 	f.done(f.owner)
 	f.skip(f.member)
@@ -828,6 +840,7 @@ func TestUndoGetChore(t *testing.T) {
 }
 
 func TestUndoWeekdaysAndLeastRecent(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, memberM, thirdM, _ := choreTestHousehold(t, s)
@@ -890,6 +903,7 @@ func TestUndoWeekdaysAndLeastRecent(t *testing.T) {
 }
 
 func TestUndoPassPush(t *testing.T) {
+	t.Parallel()
 	f := newUndoFixture(t)
 	device := subscribeTestDevice(t, f.s, f.member.UserID, "en")
 
@@ -922,6 +936,7 @@ func (f undoFixture) take(a Membership) pgtype.UUID {
 }
 
 func TestTakeChore(t *testing.T) {
+	t.Parallel()
 	f := newUndoFixture(t)
 	ctx := t.Context()
 	stale := f.turn()
@@ -1003,6 +1018,7 @@ func TestTakeChore(t *testing.T) {
 }
 
 func TestUndoTake(t *testing.T) {
+	t.Parallel()
 	f := newUndoFixture(t)
 	before := f.stored()
 	logID := f.take(f.member)
@@ -1021,6 +1037,7 @@ func TestUndoTake(t *testing.T) {
 }
 
 func TestTakePush(t *testing.T) {
+	t.Parallel()
 	f := newUndoFixture(t)
 	device := subscribeTestDevice(t, f.s, f.owner.UserID, "en")
 
@@ -1059,6 +1076,7 @@ func mustLatestLog(t *testing.T, f undoFixture) pgtype.UUID {
 }
 
 func TestChoreDoneDays(t *testing.T) {
+	t.Parallel()
 	day := func(d int) time.Time { return time.Date(2026, 12, d, 0, 0, 0, 0, time.UTC) } // the 4th is a Friday
 	fri := weekdayBit(time.Friday)
 	thuMon := weekdayBit(time.Thursday) | weekdayBit(time.Monday)
@@ -1095,6 +1113,7 @@ func TestChoreDoneDays(t *testing.T) {
 }
 
 func TestChoreRepeats(t *testing.T) {
+	t.Parallel()
 	day := func(m time.Month, d int) time.Time { return time.Date(2026, m, d, 0, 0, 0, 0, time.UTC) }
 	dates := func(rs []choreRepeat) []time.Time {
 		return utils.Map(rs, func(r choreRepeat) time.Time { return r.Date })
@@ -1174,6 +1193,7 @@ func TestChoreRepeats(t *testing.T) {
 // a Done on a weekdays chore counts for the picked day: an earlier one only logs,
 // a later one moves the turn
 func TestChoreDoneFor(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, memberM, thirdM, _ := choreTestHousehold(t, s)

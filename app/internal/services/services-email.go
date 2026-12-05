@@ -212,7 +212,7 @@ func (s *DefaultService) CheckPasswordResetToken(ctx context.Context, token stri
 // signs the user out everywhere and cancels a pending email change, a reset is what follows
 // a stolen password
 func (s *DefaultService) ResetPassword(ctx context.Context, token, password string) error {
-	hashed, err := bcrypt.GenerateFromPassword([]byte(password), bcryptCost)
+	hashed, err := bcrypt.GenerateFromPassword([]byte(password), BcryptCost)
 	if err != nil {
 		return err
 	}

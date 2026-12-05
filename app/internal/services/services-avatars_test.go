@@ -9,6 +9,7 @@ import (
 	g "roommates/internal/config"
 )
 
+//nolint:paralleltest // touches every row
 func TestAvatars(t *testing.T) {
 	s := newTestService(t)
 	store := s.store.(*fakeStore)

@@ -84,6 +84,7 @@ func realPNG(t *testing.T) []byte {
 }
 
 func TestCleanFileName(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		`C:\Users\me\bill.pdf`: "bill.pdf",
 		"../../etc/passwd":     "passwd",
@@ -101,6 +102,7 @@ func TestCleanFileName(t *testing.T) {
 }
 
 func TestSplitFileName(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string][2]string{
 		"a.png":    {"a", ".png"},
 		"a.tar.gz": {"a.tar", ".gz"},
@@ -116,6 +118,7 @@ func TestSplitFileName(t *testing.T) {
 }
 
 func TestFileRefs(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
@@ -547,6 +550,7 @@ func TestFileRefs(t *testing.T) {
 }
 
 func TestRenameFile(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
@@ -602,6 +606,7 @@ func TestRenameFile(t *testing.T) {
 	wantName("refused renames change nothing", "fake.exe.png")
 }
 
+//nolint:paralleltest // touches every row
 func TestFiles(t *testing.T) {
 	s := newTestService(t)
 	store := s.store.(*fakeStore)
@@ -818,6 +823,7 @@ func TestFiles(t *testing.T) {
 }
 
 func TestOwnerDeletesFiles(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, _ := newTestHousehold(t, s)

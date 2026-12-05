@@ -10,6 +10,7 @@ import (
 )
 
 func TestChatRuns(t *testing.T) {
+	t.Parallel()
 	mari, jaan := pgtype.UUID{
 		Bytes: [16]byte{1},
 		Valid: true,

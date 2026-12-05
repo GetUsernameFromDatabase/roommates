@@ -9,6 +9,7 @@ import (
 )
 
 func TestUserLimit(t *testing.T) {
+	t.Parallel()
 	l := userLimit{
 		mu:        sync.Mutex{},
 		limit:     2,

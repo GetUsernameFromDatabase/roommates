@@ -29,6 +29,7 @@ func notificationOn(t *testing.T, s *DefaultService, m Membership, kind string) 
 }
 
 func TestNotificationSettings(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	locales.LoadLocales()
 	ctx := t.Context()

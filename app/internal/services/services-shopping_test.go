@@ -11,6 +11,7 @@ import (
 )
 
 func TestShoppingList(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := context.Background()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
@@ -210,6 +211,7 @@ func expenseIDs(
 }
 
 func TestShoppingRename(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
@@ -234,6 +236,7 @@ func TestShoppingRename(t *testing.T) {
 }
 
 func TestShoppingCategory(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
@@ -287,6 +290,7 @@ func TestShoppingCategory(t *testing.T) {
 }
 
 func TestShoppingExpenseLink(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, _, strangerM := newTestHousehold(t, s)
@@ -374,6 +378,7 @@ func TestShoppingExpenseLink(t *testing.T) {
 
 // a stale page cannot untick or claim an item someone removed meanwhile
 func TestShoppingHiddenItemNotOpen(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, _, _ := newTestHousehold(t, s)
@@ -403,6 +408,7 @@ func TestShoppingHiddenItemNotOpen(t *testing.T) {
 }
 
 func TestShoppingBuyAgain(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
@@ -485,6 +491,7 @@ func TestShoppingBuyAgain(t *testing.T) {
 }
 
 func TestShoppingItemText(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, memberM, strangerM := newTestHousehold(t, s)
@@ -532,6 +539,7 @@ func TestShoppingItemText(t *testing.T) {
 }
 
 func TestOwnerDeletesLists(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t)
 	ctx := t.Context()
 	ownerM, memberM, _ := newTestHousehold(t, s)

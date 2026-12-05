@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+//nolint:paralleltest // sets gin mode
 func TestSecurityHeaderHSTSOnlyInRelease(t *testing.T) {
 	t.Cleanup(func() { gin.SetMode(gin.TestMode) })
 	for mode, want := range map[string]bool{gin.ReleaseMode: true, gin.DebugMode: false} {
