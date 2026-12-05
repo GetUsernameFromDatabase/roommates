@@ -124,7 +124,7 @@ Only list something as verified if it was exercised in this run.
 
 - Run `browser_close`.
 - Stop `task dev` only if this run started it. Leave the docker services running.
-- Delete screenshots in `.playwright-mcp/` that the report doesn't cite.
+- Screenshots the report doesn't cite, upload test files and console logs in `.playwright-mcp/` have to go. Claude's `rm` is refused, so give the user one `! rm …` line from the repo root that lists them all.
 - Write `README.md` inside this session's folder (there is no top-level index): a title, the commit or "uncommitted", a few lines on what changed, then links relative to the folder (a page × 390/1440 × light/dark table, plus single checks). A later run in the same folder adds its own section to that file.
 
 ## Limits
@@ -133,3 +133,4 @@ Only list something as verified if it was exercised in this run.
 - Never read or print `.env`.
 - The browser is headless Edge. Report the PWA, push notifications and iOS behaviour as manual checks.
 - Only change seed data, never other rows in the dev database.
+- Files for an upload or paste check must sit under `.playwright-mcp/` (the browser refuses files outside it, the scratchpad included). Put them in this session's folder.
