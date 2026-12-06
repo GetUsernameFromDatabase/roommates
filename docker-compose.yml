@@ -12,7 +12,7 @@ x-logging: &logging
     max-file: "3"
 
 volumes:
-  db_data_19:
+  db_data:
   rustfs_data:
 
 services:
@@ -33,8 +33,9 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
     volumes:
       - ./deploy/postgres/postgresql.conf:/etc/postgresql.conf # should match with command: -c config_file
-      # PG 18+ path; the data lives in /var/lib/postgresql/<major>/docker
-      - db_data_19:/var/lib/postgresql
+      # PG 18+ path; the data lives in /var/lib/postgresql/<major>/docker.
+      # Never rename the volume: the db would start empty, see deploy/README.md 5
+      - db_data:/var/lib/postgresql
     logging: *logging
     healthcheck:
       test:

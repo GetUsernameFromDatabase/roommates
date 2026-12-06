@@ -21,12 +21,16 @@ git fetch
 after=$(git rev-parse --short '@{u}')
 # the commit the running app was built from (image label set from APP_VERSION), not what is checked out,
 # so a hand-run git pull is still compared. Empty when there is no container, or the label is unknown
-label=$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$(docker compose ps -q app)" 2>/dev/null || true)
+label=$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$(docker compose ps -aq app)" 2>/dev/null || true)
 deployed=$(git rev-parse -q --verify "$label^{commit}" 2>/dev/null || true)
-# a new Postgres image may be a new major version: it would start on an empty volume, and the app with it
-dockerfile=deploy/postgres/Dockerfile
-if [ "$(git show "${deployed:-HEAD}:$dockerfile" | head -n 1)" != "$(git show "@{u}:$dockerfile" | head -n 1)" ]; then
-  echo "the Postgres image changes: follow deploy/README.md 5 instead; nothing changed" >&2
+# a new Postgres image may be a new major version, which refuses the old data folder;
+# a renamed volume starts the db empty, and the app with it
+pg_setup() {
+  git show "$1:deploy/postgres/Dockerfile" | grep '^FROM'
+  git show "$1:docker-compose.yml" | grep ':/var/lib/postgresql'
+}
+if [ "$(pg_setup "${deployed:-HEAD}")" != "$(pg_setup '@{u}')" ]; then
+  echo "the Postgres image or its volume changes: follow deploy/README.md 5 instead; nothing changed" >&2
   exit 0
 fi
 if [ -z "$deployed" ]; then
