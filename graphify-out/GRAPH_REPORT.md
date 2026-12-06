@@ -1,7 +1,7 @@
 # Graph Report - roommates  (2026-12-06)
 
 ## Corpus Check
-- 381 files · ~455,176 words
+- 381 files · ~455,403 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 74 file(s) not represented in the graph (top: .templ 54, (none) 9, .css 5)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `7f83d01c`
+- Built from commit: `0c2f4c27`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -484,7 +484,7 @@ Nodes (10): logActivity(), checkSettled(), householdSettled(), netDebts(), leave
 
 ### Community 74 - "services"
 Cohesion: 0.18
-Nodes (10): ports, profiles, restart, services, mailpit, volumes, db_data, rustfs_data (+2 more)
+Nodes (10): ports, profiles, restart, services, mailpit, volumes, db_data_19, rustfs_data (+2 more)
 
 ### Community 75 - "db"
 Cohesion: 0.15

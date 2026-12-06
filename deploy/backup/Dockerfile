@@ -1,5 +1,5 @@
 # same tag as deploy/postgres/Dockerfile, so pg_dump matches the server
-FROM postgres:18.7
+FROM postgres:19
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends rclone curl ca-certificates \

@@ -12,7 +12,7 @@ x-logging: &logging
     max-file: "3"
 
 volumes:
-  db_data:
+  db_data_19:
   rustfs_data:
 
 services:
@@ -33,11 +33,13 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
     volumes:
       - ./deploy/postgres/postgresql.conf:/etc/postgresql.conf # should match with command: -c config_file
-      - db_data:/var/lib/postgresql # PG 18 path
+      # PG 18+ path; the data lives in /var/lib/postgresql/<major>/docker
+      - db_data_19:/var/lib/postgresql
     logging: *logging
     healthcheck:
-      # -U/-d: without them pg_isready connects as "root" and the log fills with FATAL lines
-      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      test:
+        # -U/-d: without them pg_isready connects as "root" and the log fills with FATAL lines
+        ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -202,9 +204,13 @@ services:
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
     healthcheck:
-      # busybox wget, the image has no curl; plain http when TRUSTED_PLATFORM is set.
-      # https first: a plain http probe of the TLS server logs a handshake error each time
-      test: ["CMD-SHELL", "wget --no-check-certificate -qO- https://localhost:8080/healthz || wget -qO- http://localhost:8080/healthz"]
+      test:
+        # busybox wget, the image has no curl; plain http when TRUSTED_PLATFORM is set.
+        # https first: a plain http probe of the TLS server logs a handshake error each time
+        [
+          "CMD-SHELL",
+          "wget --no-check-certificate -qO- https://localhost:8080/healthz || wget -qO- http://localhost:8080/healthz",
+        ]
       interval: 10s
       timeout: 5s
       retries: 5

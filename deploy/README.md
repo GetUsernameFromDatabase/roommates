@@ -91,12 +91,17 @@ Migrations are **not** rolled back automatically. If the new version migrated th
 
 ### 5. Postgres major upgrade
 
-A new major version cannot read the old data folder. Never just bump the tag on the existing `db_data` volume.
+A new major version cannot read the old data folder. Never just bump the tag on the existing data volume.
 
-1. Back up: `docker compose run --rm backup once`, and note the dump's date.
-2. Change the major version in **both** `deploy/postgres/Dockerfile` and `deploy/backup/Dockerfile` (they share a tag so `pg_dump` matches the server).
-3. Stop everything: `docker compose down`. Keep the old volume until the new one works: rename it in `docker-compose.yml`, both under the top-level `volumes:` and in the `db` service (for example `db_data` → `db_data_19`), so the new server starts on an empty volume.
-4. `docker compose up -d --build db`, wait until it is healthy.
+1. Stop the app, so nothing is written after the dump: `docker compose stop app`. Back up: `docker compose run --rm backup once`, and note the dump's date. Note a few row counts too, to compare in step 5:
+
+   ```sh
+   docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select (select count(*) from users) users, (select count(*) from households) households, (select count(*) from expenses) expenses, (select count(*) from messages) messages"'
+   ```
+
+2. Change the major version in **both** `deploy/postgres/Dockerfile` and `deploy/backup/Dockerfile` (they share a tag so `pg_dump` matches the server). On the server, `git pull` the commit that does this and the renaming in step 3 instead. Don't use `deploy/update.sh`: it would start the app on the empty new database, and the restore in step 5 would then clash with the tables the app creates.
+3. Stop everything: `docker compose down`. Keep the old volume until the new one works: rename it in `docker-compose.yml`, both under the top-level `volumes:` and in the `db` service (for example `db_data` → `db_data_19`), so the new server starts on an empty volume. Already done if you pulled in step 2.
+4. `docker compose build db backup`, then `docker compose up -d --wait db`. Build `backup` too: an old `pg_restore` refuses to restore into the newer server.
 5. Restore the dump into it (the database is created empty on first start):
 
    ```sh
@@ -104,7 +109,15 @@ A new major version cannot read the old data folder. Never just bump the tag on 
      'pg_restore --no-owner -d "$PGDATABASE" /backups/db/roommates-YYYY-MM-DD.dump'
    ```
 
-6. `docker compose up -d --build`, check the app. Once happy, delete the old volume with `docker volume rm`.
+   Run the row count query from step 1 again; the numbers must match.
+
+6. `APP_VERSION=$(git rev-parse --short HEAD) docker compose up -d --build`, check the app. Check that backups work on the new version (to `/dev/null`, because `backup once` would overwrite today's dump from step 1 with one the old version cannot restore):
+
+   ```sh
+   docker compose run --rm --entrypoint sh backup -c 'pg_dump -Fc > /dev/null && echo ok'
+   ```
+
+   Once happy, delete the old volume with `docker volume rm`.
 
 ### 6. Good to know
 

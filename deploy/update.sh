@@ -23,6 +23,12 @@ after=$(git rev-parse --short '@{u}')
 # so a hand-run git pull is still compared. Empty when there is no container, or the label is unknown
 label=$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$(docker compose ps -q app)" 2>/dev/null || true)
 deployed=$(git rev-parse -q --verify "$label^{commit}" 2>/dev/null || true)
+# a new Postgres image may be a new major version: it would start on an empty volume, and the app with it
+dockerfile=deploy/postgres/Dockerfile
+if [ "$(git show "${deployed:-HEAD}:$dockerfile" | head -n 1)" != "$(git show "@{u}:$dockerfile" | head -n 1)" ]; then
+  echo "the Postgres image changes: follow deploy/README.md 5 instead; nothing changed" >&2
+  exit 0
+fi
 if [ -z "$deployed" ]; then
   # their dates tell whether any came after the running version
   echo "latest migration commits:" >&2
