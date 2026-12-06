@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"fmt"
+	"time"
 
 	g "roommates/internal/config"
 	"roommates/internal/db/dbqueries"
@@ -107,19 +108,25 @@ func logShare(
 }
 
 // ListActivity returns [ActivityPageSize] rows of the actor's household, newest first, after before
-// (the first page for a zero Cursor); rows about what the actor may not see are left out
+// (the first page for a zero Cursor); rows about what the actor may not see are left out, the
+// location is the household's time zone, where the page splits the rows into days
 func (s *DefaultService) ListActivity(
 	ctx context.Context,
 	actor Membership,
 	before Cursor,
-) ([]ActivityRow, error) {
-	return s.db.ListActivity(ctx, dbqueries.ListActivityParams{
+) ([]ActivityRow, *time.Location, error) {
+	_, loc, err := s.householdLocation(ctx, actor.HouseholdID)
+	if err != nil {
+		return nil, nil, err
+	}
+	rows, err := s.db.ListActivity(ctx, dbqueries.ListActivityParams{
 		HouseholdID: actor.HouseholdID,
 		BeforeAt:    before.At,
 		BeforeID:    before.ID,
 		UserID:      actor.UserID,
 		PageSize:    ActivityPageSize,
 	})
+	return rows, loc, err
 }
 
 // PurgeActivity deletes the activity older than its group's retention in [g.ActivityRetention]

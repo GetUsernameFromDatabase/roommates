@@ -1,6 +1,6 @@
 package pages
 
-import "roommates/web/assets"
+import "time"
 import "roommates/web/components"
 import "roommates/web/components/button"
 import "roommates/internal/events"
@@ -10,12 +10,12 @@ import "roommates/internal/utils"
 
 // ActivityPage is what happened in the household, newest first, hasMore shows the button for older rows
 //
+// rows are grouped by day in loc, today is the day named "Today", continues is any time of the day
+// the rows before them ended on (zero for the first page), which is not named again
+//
 // the live region refetches the page's own URL, so it shows the first rows again
-templ ActivityPage(actor services.Membership, rows []services.ActivityRow, hasMore bool) {
+templ ActivityPage(actor services.Membership, rows []services.ActivityRow, hasMore bool, loc *time.Location, continues, today time.Time) {
 	@appShell(utils.T(ctx, locales.LK_ActivityTitle), &HouseholdNav{HouseholdID: actor.HouseholdID, Section: SectionActivity}) {
-		@localTimeScript.Once() {
-			<script src={ assets.URL("local-time.js") }></script>
-		}
 		<header>
 			<h1 class="doorplate">
 				@components.T(locales.LK_ActivityTitle)
@@ -33,41 +33,84 @@ templ ActivityPage(actor services.Membership, rows []services.ActivityRow, hasMo
 						</p>
 					</div>
 				} else {
-					<ul id="activity-list" class="divide-y divide-border">
-						for _, r := range rows {
-							<li class="flex flex-col gap-0.5 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-								<p class="min-w-0 text-sm wrap-break-word">
-									if link := activityLink(actor.HouseholdID, r); link != "" {
-										<a href={ link } class="underline-offset-4 hover:underline">{ activityText(ctx, actor, r) }</a>
-									} else {
-										{ activityText(ctx, actor, r) }
-									}
-								</p>
-								<span class="shrink-0 text-xs text-muted-foreground">
-									@noteTime(r.CreatedAt)
-								</span>
-							</li>
-						}
-						if hasMore {
-							<li id="activity-more" class="py-3 text-center">
-								@button.Button(button.Props{
-									Href:    string(activityMoreURL(actor.HouseholdID, rows)),
-									Variant: button.VariantOutline,
-									Class:   "h-11",
-									Attributes: templ.Attributes{
-										"hx-get":    string(activityMoreURL(actor.HouseholdID, rows)),
-										"hx-target": "#activity-more",
-										"hx-select": "#activity-list > *",
-										"hx-swap":   "outerHTML",
-									},
-								}) {
-									@components.T(locales.LK_ActivityMore)
-								}
-							</li>
-						}
-					</ul>
+					@activityList(actor, rows, hasMore, loc, continues, today)
 				}
 			}
 		</section>
 	}
+}
+
+// activityList is the rows by day with the button for older ones; the rows that continue the
+// last day of the page before go out of band into that day's list, so its sticky band stays over them
+templ activityList(actor services.Membership, rows []services.ActivityRow, hasMore bool, loc *time.Location, continues, today time.Time) {
+	{{ days := activityDays(rows, loc, continues) }}
+	for _, d := range days {
+		if !d.Heading {
+			<ol hx-swap-oob={ "beforeend:#" + activityDayID(d.Day) }>
+				for _, r := range d.Rows {
+					@activityEntry(actor, r, loc)
+				}
+			</ol>
+		}
+	}
+	<ol id="activity-list">
+		for _, d := range days {
+			if d.Heading {
+				<li class="border-t border-border pb-3 first:border-t-0">
+					<div class="sticky top-0 z-10 -mx-4 flex items-baseline gap-2 bg-card px-4 py-2 sm:mx-0 sm:px-0 [body:has(>header)_&]:max-lg:top-14">
+						<h2 class={ "font-heading text-xl font-[650] tracking-tight", templ.KV("text-primary", daysFrom(today, d.Day) == 0) }>
+							{ activityDayHeading(ctx, d.Day, today) }
+						</h2>
+						<p class="text-xs text-muted-foreground">{ utils.FormatDate(ctx, d.Day) }</p>
+					</div>
+					<ol id={ activityDayID(d.Day) } class="min-w-0">
+						for _, r := range d.Rows {
+							@activityEntry(actor, r, loc)
+						}
+					</ol>
+				</li>
+			}
+		}
+		if hasMore {
+			<li id={ ActivityMoreID } class="py-3 text-center">
+				@button.Button(button.Props{
+					Href:    string(activityMoreURL(actor.HouseholdID, rows)),
+					Variant: button.VariantOutline,
+					Class:   "h-11",
+					// hx-sync: a live refetch waits for this, else a late response lands in the new list
+					Attributes: templ.Attributes{
+						"hx-get":    string(activityMoreURL(actor.HouseholdID, rows)),
+						"hx-target": "#" + ActivityMoreID,
+						"hx-select": "#activity-list > *",
+						"hx-swap":   "outerHTML",
+						"hx-sync":   "closest [data-live]",
+					},
+				}) {
+					@components.T(locales.LK_ActivityMore)
+				}
+			</li>
+		}
+	</ol>
+}
+
+// activityEntry is one row: its time, section icon, sentence and amount
+templ activityEntry(actor services.Membership, r services.ActivityRow, loc *time.Location) {
+	<li class="grid grid-cols-[auto_1fr_auto] gap-x-3 py-1.5 sm:grid-cols-[3rem_auto_1fr_auto]">
+		<span class={ activityChipClass(r.Kind), "col-start-1 row-start-1 sm:col-start-2" }>
+			@navIcon(activityIcon(r.Kind), "size-4")
+		</span>
+		<p class="col-start-2 row-start-1 min-w-0 text-sm leading-7 wrap-break-word sm:col-start-3">
+			if link := activityLink(actor.HouseholdID, r); link != "" {
+				<a href={ link } class="underline decoration-foreground/25 underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring rounded-sm">{ activityText(ctx, actor, r) }</a>
+			} else {
+				{ activityText(ctx, actor, r) }
+			}
+		</p>
+		<time datetime={ r.CreatedAt.Time.In(loc).Format(time.RFC3339) } class="col-start-2 row-start-2 text-xs text-muted-foreground tabular-nums sm:col-start-1 sm:row-start-1 sm:text-sm sm:leading-7">
+			{ activityTime(r, loc) }
+		</time>
+		if amount := activityAmount(ctx, r); amount != "" {
+			<span class="col-start-3 row-start-1 shrink-0 text-sm font-medium leading-7 tabular-nums sm:col-start-4">{ amount }</span>
+		}
+	</li>
 }

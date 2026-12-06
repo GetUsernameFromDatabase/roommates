@@ -2,7 +2,9 @@ package handlers
 
 import (
 	"net/http"
+	"time"
 
+	g "roommates/internal/config"
 	"roommates/internal/services"
 	"roommates/web/pages"
 
@@ -18,14 +20,27 @@ func (h *DefaultHandler) PageActivity(ctx *gin.Context) {
 		return
 	}
 	actor := membershipFromContext(ctx)
-	rows, err := h.service.ListActivity(ctx, actor, before)
+	rows, loc, err := h.service.ListActivity(ctx, actor, before)
 	if err != nil {
 		InternalError(ctx, err)
 		return
 	}
+	// the cursor's day, which the "Load more" swap adds to rather than naming it again;
+	// a page opened on its own (new tab, no JS, live refetch) has no such day on screen
+	var continues time.Time
+	if before.At.Valid && GetHeader(ctx, g.HHK_HXTarget) == pages.ActivityMoreID {
+		continues = before.At.Time.In(loc)
+	}
 	RenderTemplStatus(
 		ctx,
 		http.StatusOK,
-		pages.ActivityPage(actor, rows, len(rows) == services.ActivityPageSize),
+		pages.ActivityPage(
+			actor,
+			rows,
+			len(rows) == services.ActivityPageSize,
+			loc,
+			continues,
+			time.Now().In(loc),
+		),
 	)
 }

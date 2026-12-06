@@ -813,6 +813,7 @@ et:
     none: Midagi pole veel juhtunud
     none-hint: Siin on näha kulud, ostud, märkmed, failid ja majapidamise muudatused.
     more: Näita rohkem
+    yesterday: Eile
     someone: Keegi
     expense-added: "%[1]s lisas kulu %[2]s"
     expense-edited: "%[1]s muutis kulu %[2]s"

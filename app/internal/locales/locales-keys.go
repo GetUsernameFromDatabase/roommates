@@ -128,6 +128,7 @@ const (
 	LK_ActivitySteppedDown                  LK = "activity.stepped-down"
 	LK_ActivitySteppedDownYou               LK = "activity.stepped-down-you"
 	LK_ActivityTitle                        LK = "activity.title"
+	LK_ActivityYesterday                    LK = "activity.yesterday"
 	LK_AppTitle                             LK = "app.title"
 	LK_AppearanceMode                       LK = "appearance.mode"
 	LK_AppearanceModeDark                   LK = "appearance.mode-dark"

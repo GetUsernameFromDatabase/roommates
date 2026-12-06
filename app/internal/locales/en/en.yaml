@@ -813,6 +813,7 @@ en:
     none: Nothing has happened yet
     none-hint: Expenses, shopping, notes, files and changes to the household show up here.
     more: Load more
+    yesterday: Yesterday
     someone: Someone
     expense-added: "%[1]s added the expense %[2]s"
     expense-edited: "%[1]s edited the expense %[2]s"

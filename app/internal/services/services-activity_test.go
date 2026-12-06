@@ -88,7 +88,7 @@ func TestActivity(t *testing.T) {
 			Currency:     "EUR",
 		},
 	)
-	rows, err := s.ListActivity(ctx, ownerM, Cursor{})
+	rows, _, err := s.ListActivity(ctx, ownerM, Cursor{})
 	// newest first, after the member's join from newTestHousehold
 	if err != nil || len(rows) != 2 || rows[1].Kind != g.ActMemberJoined {
 		t.Fatalf("rows %+v, %v", rows, err)
@@ -102,7 +102,8 @@ func TestActivity(t *testing.T) {
 		r.ExpenseExists {
 		t.Fatalf("row %+v", r)
 	}
-	if rows, err = s.ListActivity(ctx, strangerM, Cursor{}); err != nil || len(rows) != 0 {
+	rows, _, err = s.ListActivity(ctx, strangerM, Cursor{})
+	if err != nil || len(rows) != 0 {
 		t.Fatalf("stranger sees %+v, %v", rows, err)
 	}
 
@@ -126,12 +127,12 @@ func TestActivity(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	page1, err := s.ListActivity(ctx, ownerM, Cursor{})
+	page1, _, err := s.ListActivity(ctx, ownerM, Cursor{})
 	if err != nil || len(page1) != ActivityPageSize {
 		t.Fatalf("page 1: %d rows, %v", len(page1), err)
 	}
 	last := page1[len(page1)-1]
-	page2, err := s.ListActivity(ctx, ownerM, Cursor{At: last.CreatedAt, ID: last.ID})
+	page2, _, err := s.ListActivity(ctx, ownerM, Cursor{At: last.CreatedAt, ID: last.ID})
 	// 60 + the expense + the member's join
 	if err != nil || len(page2) != 12 {
 		t.Fatalf("page 2: %d rows, %v", len(page2), err)
@@ -166,7 +167,7 @@ func TestActivity(t *testing.T) {
 	)
 	has := func(actor Membership) bool {
 		t.Helper()
-		rows, err := s.ListActivity(ctx, actor, Cursor{})
+		rows, _, err := s.ListActivity(ctx, actor, Cursor{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -214,7 +215,7 @@ func TestActivity(t *testing.T) {
 // loggedKinds is the kinds of the household's activity the actor sees, with their titles
 func loggedKinds(t *testing.T, s *DefaultService, actor Membership) map[string][]string {
 	t.Helper()
-	rows, err := s.ListActivity(context.Background(), actor, Cursor{})
+	rows, _, err := s.ListActivity(context.Background(), actor, Cursor{})
 	if err != nil {
 		t.Fatal(err)
 	}

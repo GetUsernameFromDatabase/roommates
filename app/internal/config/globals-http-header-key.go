@@ -20,6 +20,7 @@ const (
 	HHK_HXPushURL    HTTPHeaderKey = "HX-Push-Url"
 	HHK_HXRefresh    HTTPHeaderKey = "HX-Refresh"
 	HHK_HXCurrentURL HTTPHeaderKey = "HX-Current-URL"
+	HHK_HXTarget     HTTPHeaderKey = "HX-Target"
 )
 
 const (
