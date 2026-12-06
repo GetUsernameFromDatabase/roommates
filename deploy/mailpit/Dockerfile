@@ -1,1 +1,1 @@
-FROM axllent/mailpit:v1.32
+FROM axllent/mailpit:v1.34

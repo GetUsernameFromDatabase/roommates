@@ -44,10 +44,10 @@
     }
   },
   "turndown": {
-    "version": "7.2.0",
+    "version": "7.2.5",
     "sha256": {
       "LICENSE": "a055e3a15db4b4cbb5af381230eba085603126d7d5d8c4dae45ee85b877a9729",
-      "dist/turndown.js": "ae3605eb07ab920a2d181008ace692ec560fa6cd67d2e291f77cbc5c4322cd38"
+      "dist/turndown.js": "f46330e27d6009ecc3b001237e735cf58293772d2a465436a61de6f536b59a81"
     }
   },
   "turndown-plugin-gfm": {
