@@ -8,14 +8,19 @@ Use existing shadcn-templ components before building custom markup. Keep users i
 
 ## Commands
 
-Run from `app/` (the Go module root); `task` commands also work from the repo root, which includes `app/Taskfile.yml` and adds `setup` (vendor assets + the pre-commit hook in `.githooks/`, which runs `task fmt` and `task lint`), `update`, `logs` and `backup`. `task generate`, `task fmt`, `task lint` and `task test` wrap the commands below. Anything that touches the database (`go test`, `task dev`, the server) needs the compose `db` service on 127.0.0.1:5433, and the server also needs `rustfs` (S3 API on 127.0.0.1:9000): run `docker compose up -d --wait db rustfs` first (`task dev` does it itself, plus `mailpit`). DB tests use an in-memory store, not RustFS.
+- Run from `app/` (the Go module root). `task` commands also work from the repo root, which includes `app/Taskfile.yml` and adds `setup` (vendor assets + the pre-commit hook in `.githooks/`, which runs `task fmt` and `task lint`), `update`, `logs` and `backup`.
+- `task generate`, `task fmt`, `task lint` and `task test` wrap the commands below.
+- Anything that touches the database (`go test`, `task dev`, the server) needs the compose `db` service on 127.0.0.1:5433, and the server also needs `rustfs` (S3 API on 127.0.0.1:9000): run `docker compose up -d --wait db rustfs` first (`task dev` does it itself, plus `mailpit`). DB tests use an in-memory store, not RustFS.
 
-- `task dev` — hot reload (tailwind watch + shadcn-templ bundle watch + `templ generate --watch`; `restart-watch` signals `scripts/dev-run.sh` to restart the server under dlv on :2345 when a Go or embedded `web/assets` file changes. Don't give templ a `--cmd`: on Windows one failed TASKKILL stops it running for good)
+Commands:
+
+- `task dev` — hot reload (tailwind watch + shadcn-templ bundle watch + `templ generate --watch`; `restart-watch` signals `scripts/dev-run.sh` to restart the server under dlv on :2345 when a Go or embedded `web/assets` file changes)
+- `task seed` — adds example users and a household to the dev database
 - `task build` — full production build → `bin/app`
 - `go build ./...` / `go vet ./...` — quick check
-- `sh scripts/lint.sh` — staticcheck + golangci-lint
+- `sh scripts/lint.sh` — Go declared in our `.templ` files, outdated Tailwind class names, unused locale keys, then staticcheck + golangci-lint
 - `sh scripts/format.sh` — `templ fmt` + `golangci-lint fmt` (gofmt + goimports + golines)
-- `go test ./...` — DB tests are skipped unless `TEST_POSTGRES_DB` names a throwaway database (the migration test drops all tables); never point it at the dev database
+- `go test ./...` — DB tests are skipped unless `TEST_POSTGRES_DB` names a throwaway database (`rm_test_db`, with `POSTGRES_*`, `DATABASE_HOST` and `DATABASE_PORT` set; the migration test drops all tables); never point it at the dev database
 
 Code generation (regenerate after editing the source, never edit the output):
 
@@ -43,4 +48,5 @@ Rules:
 - If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
 - Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
 - After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+- Run every graphify command from the repo root, never from `app/`: there it creates a stray `app/graphify-out/` and leaves the real graph stale. Keep it a separate command from the Go commands that `cd app`.
 - A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.

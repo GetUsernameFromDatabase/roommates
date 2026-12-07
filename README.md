@@ -1,12 +1,117 @@
 <!-- omit in toc -->
 # Roommates
 
-- [Project structure](#project-structure)
-- [Quick start](#quick-start)
-- [Setup](#setup)
-- [Common commands](#common-commands)
+A web app for a shared household: chat, expenses, shopping lists, notes,
+files, chores and a calendar.
 
-## Project structure
+Go · Gin · templ · htmx · Tailwind v4 + shadcn-templ · sqlc · PostgreSQL ·
+RustFS (S3 file storage)
+
+<!-- omit in toc -->
+## Contents
+
+- [Prerequisites](#prerequisites)
+- [Quick start](#quick-start)
+- [Development](#development)
+- [Docker and deploy](#docker-and-deploy)
+
+## Prerequisites
+
+| Tool | What it's for |
+| --- | --- |
+| [Go](https://go.dev/doc/install) | the app |
+| [Docker](https://docs.docker.com/get-started/get-docker/) with compose | PostgreSQL, RustFS and Mailpit |
+| [mkcert](https://github.com/FiloSottile/mkcert#installation) | the local TLS certificate |
+| [task](https://taskfile.dev/docs/installation#build-from-source) | task runner, like make |
+| [sqlc](https://docs.sqlc.dev/en/latest/overview/install.html) `v1.31.1` | Go code from SQL queries |
+| [delve](https://github.com/go-delve/delve/tree/master/Documentation/installation) | debugger, `task dev` runs the server under it (:2345) |
+| [staticcheck](https://staticcheck.dev/docs/getting-started/) | `task lint` |
+| [golangci-lint](https://golangci-lint.run/docs/welcome/install/local/) | `task lint` and `task fmt` |
+| [tailwindcss](https://github.com/tailwindlabs/tailwindcss/releases) standalone CLI | CSS, see below |
+
+- tailwindcss must be the `TAILWIND_VERSION` pinned in
+  [app/Taskfile.yml](./app/Taskfile.yml): `task tailwind` and `task build`
+  refuse other versions.
+- [templ](https://templ.guide) and [shadcn-templ](https://shadcn-templ.com)
+  need no install: they are pinned as `tool` in [go.mod](./app/go.mod) and run
+  with `go tool templ` / `go tool shadcn-templ`.
+
+<details>
+<summary>Install the Go tools</summary>
+
+```sh
+go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
+go install github.com/go-task/task/v3/cmd/task@latest
+go install github.com/go-delve/delve/cmd/dlv@latest
+go install honnef.co/go/tools/cmd/staticcheck@latest
+```
+
+</details>
+
+## Quick start
+
+From the repo root:
+
+1. `cp .env.example .env`, then fill in the `REPLACE_WITH_*` and
+   `` `openssl …` `` values
+2. `docker compose up -d --wait rustfs`, then `sh deploy/rustfs/app-key.sh`
+   and paste its `APP_S3_*` lines into `.env`
+3. Create the TLS certificate:
+   [app/certificates/README.md](./app/certificates/README.md)
+4. `task setup`
+5. `task dev`: the app on <https://localhost:8090>, emails in Mailpit on
+   <http://127.0.0.1:8025>
+6. `task seed`: example users and a household
+
+<details>
+<summary>What the steps do</summary>
+
+- Step 2 creates the app's own RustFS user, its key for file storage.
+- `task setup` runs `task vendor`, which downloads htmx, the other
+  third-party scripts and the fonts (not committed; `task dev` does not fetch
+  them, see [app/web/assets/README.md](./app/web/assets/README.md)).
+  It also turns on the pre-commit hook, which runs `task fmt` and `task lint`
+  when a commit touches `app/`.
+- `task dev` starts db, rustfs and mailpit, then serves the app with hot
+  reload. The database is migrated on start. Every email the app sends lands
+  in Mailpit.
+
+</details>
+
+## Development
+
+`task` works from the repo root or `app/` (`task --list` shows all). Go
+commands run from `app/`.
+
+| Command | What it does |
+| --- | --- |
+| `task dev` | hot reload: templ, Tailwind, scripts and the server |
+| `task seed` | example users and a household in the dev database |
+| `task generate` | sqlc, locale keys, templ and script bundles |
+| `task fmt` | `templ fmt` + `golangci-lint fmt` |
+| `task lint` | `scripts/lint.sh`: our checks, staticcheck, golangci-lint |
+| `task test` | `go test ./...` |
+| `task build` | production build → `bin/app` |
+
+<details>
+<summary>Tests and the throwaway database</summary>
+
+DB tests are skipped unless `TEST_POSTGRES_DB` names a throwaway database. The
+migration test drops all tables, so never point it at the dev database.
+
+</details>
+
+<details>
+<summary>Code generation</summary>
+
+Regenerate after editing the source and never edit the output;
+`task generate` covers it. Each generator and its input and output:
+[CLAUDE.md#commands](./CLAUDE.md#commands).
+
+</details>
+
+<details>
+<summary>Project structure</summary>
 
 ```txt
 roommates/
@@ -35,65 +140,13 @@ roommates/
    └─ certificates/     local mkcert TLS cert/key (not committed)
 ```
 
-## Quick start
+</details>
 
-After [Setup](#setup). `task` commands work from the repo root or `app/`, go commands run from `app/`.
+## Docker and deploy
 
-1. From the repo root: `cp .env.example .env`, then replace the `REPLACE_WITH_*` and `` `openssl …` `` values
-2. From the repo root: `docker compose up -d --wait rustfs`, then `sh deploy/rustfs/app-key.sh` and paste its `APP_S3_*` lines into `.env` (the app's own file storage key)
-3. Create the TLS certificate: [app/certificates/README.md](./app/certificates/README.md)
-4. From the repo root: `task setup` runs `task vendor`, which downloads htmx and the fonts (not committed, `task dev` does not fetch them, see [app/web/assets/README.md](./app/web/assets/README.md)), and turns on the pre-commit hook, which runs `task fmt` and `task lint` when a commit touches `app/`
-5. Mailpit gives an inbox at <http://127.0.0.1:8025>: `task dev` starts it and sends every email there
-6. `task dev` starts db + rustfs + mailpit and serves the app with hot reload on <https://localhost:8090>. The database is migrated on start
-7. `task seed` adds example users and a household
+`docker compose up --build` from the repo root runs the whole stack, with the
+app on <https://127.0.0.1:8000>. It includes the `backup` service (db dump and
+files into `./backups`): [deploy/backup/README.md](./deploy/backup/README.md).
 
-Whole stack in Docker instead: `docker compose up --build` from the repo root, app on <https://127.0.0.1:8000>. That also runs the `backup` service (db dump + files into `./backups`), see [deploy/backup/README.md](./deploy/backup/README.md) for config and restore.
-
-Running it on a server (Cloudflare Tunnel, upgrades, rollback): [deploy/README.md](./deploy/README.md).
-
-## Setup
-
-Install golang
-> <https://go.dev/doc/install>
-
-Install [Docker](https://docs.docker.com/get-started/get-docker/) with compose (PostgreSQL, RustFS and Mailpit run in it)
-
-Install [mkcert](https://github.com/FiloSottile/mkcert#installation) for the local certificate
-
-Install binaries with go
-
-- `go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1`
-  - [sqlc](https://docs.sqlc.dev/en/latest/overview/install.html)
-  - generate go code to interact with database
-- `go install github.com/go-task/task/v3/cmd/task@latest`
-  - [taskfile](https://taskfile.dev/docs/installation#build-from-source)
-  - similar to makefile
-- `go install github.com/go-delve/delve/cmd/dlv@latest`
-  - [delve](https://github.com/go-delve/delve/tree/master/Documentation/installation)
-  - `task dev` runs the server under it (debugger on 127.0.0.1:2345)
-- `go install honnef.co/go/tools/cmd/staticcheck@latest`
-  - [staticcheck](https://staticcheck.dev/docs/getting-started/), used by `scripts/lint.sh`
-
-[templ](https://templ.guide) and [shadcn-templ](https://shadcn-templ.com) need no install: they are pinned as `tool` in [go.mod](./app/go.mod) and run with `go tool templ` / `go tool shadcn-templ`
-
-Install [tailwindcss](https://github.com/tailwindlabs/tailwindcss/releases) at the version pinned as `TAILWIND_VERSION` in [Taskfile.yml](./app/Taskfile.yml) so that it is usable with `tailwindcss` command (`task tailwind` and `task build` refuse other versions)
-> used in [Taskfile.yml](./app/Taskfile.yml)
-> required by <https://shadcn-templ.com/docs/installation#existing-project>
-
-Install [golangci-lint](https://golangci-lint.run/docs/welcome/install/local/)
-
-## Common commands
-
-`task` works from the repo root or `app/` (`task --list` shows all; in VS Code the recommended Task extension lists them). The rest from `app/`:
-
-- `task build` builds for production → `bin/app`, the git version is logged at startup
-- `task generate` regenerates sqlc, locale keys, templ and script bundles
-- `task lint` / `sh scripts/lint.sh` runs staticcheck + golangci-lint
-- `task fmt` / `sh scripts/format.sh` runs `templ fmt` + `golangci-lint fmt` (gofmt + goimports + golines)
-- `go test ./...` (`task test`) skips DB tests unless `TEST_POSTGRES_DB` names a throwaway database (the migration test drops all tables), never the dev database
-
-Code generation (regenerate after editing the source, never edit the output):
-
-- `sqlc generate`: `internal/db/queries/*.sql` → `internal/db/dbqueries/`
-- `go tool templ generate`: `*.templ` → `*_templ.go`
-- `go generate ./tools/...`: `internal/locales/` yaml → locale keys
+Running it on a server (Cloudflare Tunnel, updates, rollback):
+[deploy/README.md](./deploy/README.md).

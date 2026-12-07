@@ -1,5 +1,5 @@
 #!/bin/sh
-# Gives the app its own RustFS user, limited to the bucket S3_BUCKET of .env, see deploy/README.md 7.6
+# Gives the app its own RustFS user, limited to the bucket S3_BUCKET of .env, see deploy/README.md, RustFS key for the app
 #
 #   sh deploy/rustfs/app-key.sh          create the user, or re-apply the policy below after an edit
 #   sh deploy/rustfs/app-key.sh rotate   give the user a new secret, the old one stops working

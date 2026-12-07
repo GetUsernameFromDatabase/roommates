@@ -34,7 +34,7 @@ services:
     volumes:
       - ./deploy/postgres/postgresql.conf:/etc/postgresql.conf # should match with command: -c config_file
       # PG 18+ path; the data lives in /var/lib/postgresql/<major>/docker.
-      # Never rename the volume: the db would start empty, see deploy/README.md 5
+      # Never rename the volume: the db would start empty, see deploy/postgres/README.md, Major upgrade
       - db_data:/var/lib/postgresql
     logging: *logging
     healthcheck:
