@@ -2,14 +2,18 @@ FROM golang:1.27 AS build-stage
 
 # to run in alpine
 ENV CGO_ENABLED=0
+# next to the compile cache (GOCACHE, /root/.cache/go-build), so one mount holds both
+ENV GOMODCACHE=/root/.cache/go-mod
 
 WORKDIR /app
 
 # --- install tools ---
-# before the source, so a code change reuses these layers instead of recompiling them
-RUN go install github.com/go-task/task/v3/cmd/task@v3.54.0
+# before the source, so a code change reuses these layers instead of recompiling them.
+# Every Go step mounts the module and compile caches: they outlive the layers, so a refreshed
+# base image (build --pull) downloads nothing and recompiles only when the Go version changed
+RUN --mount=type=cache,target=/root/.cache go install github.com/go-task/task/v3/cmd/task@v3.54.0
 # match with the version in internal/db/dbqueries/*.go headers
-RUN go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
+RUN --mount=type=cache,target=/root/.cache go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
 
 # version pinned as TAILWIND_VERSION in app/Taskfile.yml; these hashes come from that
 # release's sha256sums.txt, update them together
@@ -30,17 +34,12 @@ RUN v="$(task --silent tailwind-version)" \
   && chmod +x /usr/local/bin/tailwindcss \
   && tailwindcss --help | head -n 1
 
-# --- dependencies ---
-# their own layer, downloaded again only when go.mod or go.sum change
-COPY go.mod go.sum ./
-RUN go mod download
-
 # --- build ---
 COPY . .
 # task build logs this as the version (git is not in the image)
 ARG VERSION=unknown
-# the compile cache outlives the layer, so a small change recompiles only its packages
-RUN --mount=type=cache,target=/root/.cache/go-build VERSION=$VERSION task build
+# modules come from the cache mount, and a small change recompiles only its packages
+RUN --mount=type=cache,target=/root/.cache VERSION=$VERSION task build
 
 FROM alpine:latest AS release-stage
 ENV GIN_MODE=release
