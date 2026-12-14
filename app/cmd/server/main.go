@@ -15,6 +15,7 @@ import (
 	"roommates/internal/logger"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/klauspost/compress/gzhttp"
 )
 
 var log = logger.Main
@@ -46,7 +47,7 @@ func main() {
 	//exhaustruct:ignore
 	server := &http.Server{
 		Addr:              serverAddr,
-		Handler:           r,
+		Handler:           compressPages(r),
 		ReadHeaderTimeout: g.ReadHeaderTimeout,
 		ReadTimeout:       g.ReadTimeout,
 		IdleTimeout:       g.IdleTimeout,
@@ -87,6 +88,24 @@ func main() {
 }
 
 // -----------------------------------------------------------------------------
+
+// compressPages compresses HTML only, so a page crosses the Cloudflare tunnel about 10× smaller;
+// downloads and assets pass through as they are
+func compressPages(h http.Handler) http.Handler {
+	wrap, err := gzhttp.NewWrapper(gzhttp.ContentTypes([]string{"text/html"}))
+	if err != nil {
+		log.Fatal().Err(err).Msg("unable to create the compression wrapper")
+	}
+	compressed := wrap(h)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// gzhttp holds back writes under 1 KB and an empty flush, an SSE stream needs both sent
+		if r.Header.Get("Accept") == "text/event-stream" {
+			h.ServeHTTP(w, r)
+			return
+		}
+		compressed(w, r)
+	})
+}
 
 // connects to database
 //
