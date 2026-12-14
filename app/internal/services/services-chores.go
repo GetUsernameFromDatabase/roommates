@@ -1121,7 +1121,7 @@ func (s *DefaultService) pushChoreTurn(
 			return push.Message{
 				Title: utils.T(ctx, locales.LK_ChorePushDueTitle, household),
 				Body:  utils.T(ctx, body, actorName, c.Title),
-				URL:   routes.URL(routes.Chore, c.HouseholdID, c.ID),
+				URL:   routes.ChoreCard(c.HouseholdID, c.ID),
 				Tag:   "chore-" + c.ID.String(),
 			}
 		},
@@ -1235,7 +1235,7 @@ func (s *DefaultService) NotifyChoresDue(ctx context.Context) error {
 				return push.Message{
 					Title: utils.T(ctx, title, household),
 					Body:  utils.T(ctx, body, r.Title, utils.FormatDate(ctx, r.NextDue.Time)),
-					URL:   routes.URL(routes.Chore, r.HouseholdID, r.ID),
+					URL:   routes.ChoreCard(r.HouseholdID, r.ID),
 					Tag:   "chore-" + r.ID.String(),
 				}
 			},

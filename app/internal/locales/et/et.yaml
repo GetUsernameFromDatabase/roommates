@@ -727,6 +727,7 @@ et:
     assignee-invalid: Vali, kelle kord on.
     invalid: Kontrolli vormi välju.
     rota: Järjekorra liikmed
+    this-turn: Praegune kord
     current: Kord
     last-done: "Tehtud %s"
     never-done: Pole veel teinud

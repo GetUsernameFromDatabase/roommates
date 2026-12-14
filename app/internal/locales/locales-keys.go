@@ -324,6 +324,7 @@ const (
 	LK_ChoresScheduleWeeks                  LK = "chores.schedule-weeks"
 	LK_ChoresSkip                           LK = "chores.skip"
 	LK_ChoresTake                           LK = "chores.take"
+	LK_ChoresThisTurn                       LK = "chores.this-turn"
 	LK_ChoresTitle                          LK = "chores.title"
 	LK_ChoresTitleInvalid                   LK = "chores.title-invalid"
 	LK_ChoresTurn                           LK = "chores.turn"

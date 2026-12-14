@@ -108,7 +108,16 @@ self.addEventListener("notificationclick", (event) => {
       .matchAll({ type: "window", includeUncontrolled: true })
       .then((windows) => {
         const open = windows.find((w) => shows(w, url));
-        return open ? open.focus() : self.clients.openWindow(url);
+        if (!open) {
+          return self.clients.openWindow(url);
+        }
+        const focused = open.focus();
+        // only a url with a hash (a chore's card) moves the open page, so nothing else reloads;
+        // navigate fails on a window this worker does not control, which then just stays focused
+        if (!new URL(url, self.location.origin).hash) {
+          return focused;
+        }
+        return focused.then((w) => w.navigate(url)).catch(() => {});
       }),
   );
 });

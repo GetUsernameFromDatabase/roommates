@@ -38,7 +38,7 @@ templ ChoresPage(actor services.Membership, chores []services.Chore, members []d
 			} else {
 				<ul class="flex flex-col gap-3">
 					for _, c := range chores {
-						<li>
+						<li id={ routes.ChoreCardID(c.ID) } class="scroll-mt-20 target:rounded-xl target:ring-2 target:ring-primary">
 							@choreCard(actor, c)
 						</li>
 					}
@@ -57,10 +57,10 @@ templ ChoresPage(actor services.Membership, chores []services.Chore, members []d
 
 // choreUndo takes back the chore's newest log entry; in a toast (on the dark ink) or on the history line
 templ choreUndo(action, logID string, onPage bool, class string) {
-	<form action={ action } method="post" { choreUndoAttrs(action, onPage)... }>
+	<form action={ action } method="post" { choreSwap(action, onPage)... }>
 		<input type="hidden" name="log" value={ logID }/>
 		if onPage {
-			<input type="hidden" name="page" value={ ChoreUndoPage }/>
+			<input type="hidden" name="page" value={ ChoreOnPage }/>
 		}
 		@button.Button(button.Props{Type: button.TypeSubmit, Variant: button.VariantGhost, Class: utils.CN("h-11 px-4", class)}) {
 			@components.T(locales.LK_ChoresUndo)
@@ -100,39 +100,50 @@ templ choreNew(actor services.Membership, members []dbqueries.ListActiveMembersR
 
 // choreCard is a chore with whose turn it is, when it is due and the buttons for this turn
 templ choreCard(actor services.Membership, c services.Chore) {
-	{{ due, overdue := choreDue(ctx, c) }}
-	{{ dueField := c.NextDue.Format(time.DateOnly) }}
 	@card.Card(card.Props{Class: "gap-3"}) {
 		@card.Content(card.ContentProps{Class: "flex flex-col gap-3"}) {
 			<div class="flex flex-col gap-1">
 				<a href={ routes.URL(routes.Chore, actor.HouseholdID, c.ID) } class="min-h-6 font-heading text-lg font-semibold wrap-break-word underline-offset-4 hover:underline">{ c.Title }</a>
 				<p class="text-sm text-muted-foreground">{ choreSchedule(ctx, c) }</p>
 			</div>
-			<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-				<span class={ utils.CN("text-sm font-medium", utils.IfElse(c.AssigneeID == actor.UserID, "text-foreground", "text-muted-foreground")) }>{ choreTurn(ctx, actor, c) }</span>
-				@badge.Badge(badge.Props{Variant: utils.IfElse(overdue, badge.VariantDestructive, badge.VariantOutline)}) {
-					{ due }
-				}
-			</div>
-			<div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-				@choreAction(actor, c, routes.ChoreDone, dueField, locales.LK_ChoresDone, button.VariantDefault)
-				<div class="flex flex-wrap gap-2">
-					@choreAction(actor, c, routes.ChoreSkip, dueField, locales.LK_ChoresSkip, button.VariantGhost)
-					if choreCanPass(actor, c) {
-						@choreAction(actor, c, routes.ChorePass, dueField, locales.LK_ChoresPass, button.VariantGhost)
-					}
-					if choreCanTake(actor, c) {
-						@choreAction(actor, c, routes.ChoreTake, dueField, locales.LK_ChoresTake, button.VariantGhost)
-					}
-				</div>
-			</div>
+			@choreTurnRow(actor, c)
+			@choreActions(actor, c, false)
 		}
 	}
 }
 
+// choreTurnRow is whose turn it is and when it is due
+templ choreTurnRow(actor services.Membership, c services.Chore) {
+	{{ due, overdue := choreDue(ctx, c) }}
+	<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+		<span class={ utils.CN("text-sm font-medium", utils.IfElse(c.AssigneeID == actor.UserID, "text-foreground", "text-muted-foreground")) }>{ choreTurn(ctx, actor, c) }</span>
+		@badge.Badge(badge.Props{Variant: utils.IfElse(overdue, badge.VariantDestructive, badge.VariantOutline)}) {
+			{ due }
+		}
+	</div>
+}
+
+// choreActions are the buttons for this turn, onPage when they sit on the chore's page and swap
+// its rota, else the list
+templ choreActions(actor services.Membership, c services.Chore, onPage bool) {
+	{{ dueField := c.NextDue.Format(time.DateOnly) }}
+	<div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+		@choreAction(actor, c, routes.ChoreDone, dueField, locales.LK_ChoresDone, button.VariantDefault, onPage)
+		<div class="flex flex-wrap gap-2">
+			@choreAction(actor, c, routes.ChoreSkip, dueField, locales.LK_ChoresSkip, button.VariantGhost, onPage)
+			if choreCanPass(actor, c) {
+				@choreAction(actor, c, routes.ChorePass, dueField, locales.LK_ChoresPass, button.VariantGhost, onPage)
+			}
+			if choreCanTake(actor, c) {
+				@choreAction(actor, c, routes.ChoreTake, dueField, locales.LK_ChoresTake, button.VariantGhost, onPage)
+			}
+		</div>
+	</div>
+}
+
 // choreAction is a button that posts to route (a routes.Chore* of one chore) the turn it was shown
 // with, its due date and assignee, so an action on a turn that already moved on does nothing
-templ choreAction(actor services.Membership, c services.Chore, route, due string, label locales.LK, variant button.Variant) {
+templ choreAction(actor services.Membership, c services.Chore, route, due string, label locales.LK, variant button.Variant, onPage bool) {
 	{{ action := routes.URL(route, actor.HouseholdID, c.ID) }}
 	{{ var doneItems []selectcomp.ItemData }}
 	{{ var doneDefault string }}
@@ -141,7 +152,10 @@ templ choreAction(actor services.Membership, c services.Chore, route, due string
 	}
 	// the day picker and Done read as one control, so only a done with a picker joins them
 	{{ joined := len(doneItems) > 0 }}
-	<form action={ action } method="post" class={ utils.CN("flex items-center", utils.IfElse(route == routes.ChoreDone, "w-full sm:w-auto", "")) } { choreSwapList(action)... }>
+	<form action={ action } method="post" class={ utils.CN("flex items-center", utils.IfElse(route == routes.ChoreDone, "w-full sm:w-auto", "")) } { choreSwap(action, onPage)... }>
+		if onPage {
+			<input type="hidden" name="page" value={ ChoreOnPage }/>
+		}
 		<input type="hidden" name="due" value={ due }/>
 		<input type="hidden" name="assignee" value={ c.AssigneeID.String() }/>
 		if joined {
@@ -158,8 +172,8 @@ templ ChorePage(actor services.Membership, d services.ChoreDetail, members []dbq
 	{{ c := d.Chore }}
 	@appShell(c.Title, &HouseholdNav{HouseholdID: actor.HouseholdID, Section: SectionChores}) {
 		@doorplateHeader(routes.URL(routes.Chores, actor.HouseholdID), utils.T(ctx, locales.LK_ChoresTitle), c.Title)
-		@choreEdit(actor, c, members, f)
 		@choreRota(actor, d)
+		@choreEdit(actor, c, members, f)
 		<form
 			action={ routes.URL(routes.ChoreDelete, actor.HouseholdID, c.ID) }
 			method="post"
@@ -209,6 +223,13 @@ templ choreRota(actor services.Membership, d services.ChoreDetail) {
 	{{ c := d.Chore }}
 	@liveRegion("chore-rota", events.TopicChores) {
 		<div class="flex flex-col gap-8">
+			<section aria-labelledby="chore-turn-title" class={ sheetClass + " flex flex-col gap-4" }>
+				<h2 id="chore-turn-title" class="text-lg font-semibold">
+					@components.T(locales.LK_ChoresThisTurn)
+				</h2>
+				@choreTurnRow(actor, c)
+				@choreActions(actor, c, true)
+			</section>
 			<section aria-labelledby="chore-rota-title" class={ sheetClass + " flex flex-col gap-4" }>
 				<h2 id="chore-rota-title" class="text-lg font-semibold">
 					@components.T(locales.LK_ChoresRota)

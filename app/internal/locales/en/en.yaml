@@ -727,6 +727,7 @@ en:
     assignee-invalid: Pick whose turn it is.
     invalid: Check the form fields.
     rota: Rota
+    this-turn: This turn
     current: Turn
     last-done: "Done %s"
     never-done: Never done

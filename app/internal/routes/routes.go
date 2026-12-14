@@ -283,6 +283,16 @@ func ParseShortUUID(s string) (u pgtype.UUID, ok bool) {
 	return u, true
 }
 
+// ChoreCardID is the id of a chore's card in the list, the anchor of [ChoreCard]
+func ChoreCardID(choreID pgtype.UUID) string {
+	return "chore-" + ShortUUID(choreID)
+}
+
+// ChoreCard is the chores list scrolled to the card of a chore
+func ChoreCard(householdID, choreID pgtype.UUID) string {
+	return URL(Chores, householdID) + "#" + ChoreCardID(choreID)
+}
+
 // URL fills the :params of pattern in order: a pgtype.UUID becomes its [ShortUUID], a string
 // is path-escaped and anything else must be a [fmt.Stringer]; it panics on a wrong count,
 // which is a bug in the caller

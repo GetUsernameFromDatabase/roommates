@@ -238,11 +238,13 @@ type ChoreUndo struct {
 	LogID   pgtype.UUID
 }
 
-// ChoreUndoPage is the "page" an Undo posts from the chore's page, the list's posts none
-const ChoreUndoPage = "chore"
+// ChoreOnPage is the "page" an Undo or a turn action posts from the chore's page, the list's
+// posts none
+const ChoreOnPage = "chore"
 
-// choreUndoAttrs is the htmx attributes of an Undo form: the list's swap, or the chore page's rota
-func choreUndoAttrs(action string, onPage bool) templ.Attributes {
+// choreSwap is the htmx attributes of an Undo or turn action form: the list's swap, or the
+// chore page's rota
+func choreSwap(action string, onPage bool) templ.Attributes {
 	if onPage {
 		return choreSwapRota(action)
 	}
@@ -291,11 +293,12 @@ func choreSwapList(action string) templ.Attributes {
 // so its members' order and assignee match and a later save does not undo the change
 func choreSwapRota(action string) templ.Attributes {
 	return templ.Attributes{
-		"hx-post":         action,
-		"hx-target":       "#chore-rota",
-		"hx-select":       "#chore-rota",
-		"hx-select-oob":   "#chore-notice, #chore-edit",
-		"hx-swap":         "outerHTML",
-		"hx-disabled-elt": "find button",
+		"hx-post":       action,
+		"hx-target":     "#chore-rota",
+		"hx-select":     "#chore-rota",
+		"hx-select-oob": "#chore-notice, #chore-edit",
+		"hx-swap":       "outerHTML",
+		// not the Done form's day picker, which is a button too and comes first
+		"hx-disabled-elt": "find button[type=submit]",
 	}
 }

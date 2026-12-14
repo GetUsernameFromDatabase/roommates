@@ -280,7 +280,8 @@ func (h *DefaultHandler) DeleteChore(ctx *gin.Context) {
 // choreTurnAction runs an action of the card on the posted turn ("due" and "assignee")
 // and shows the list with a toast of what it did and an Undo for its log entry,
 // an action on a turn that moved on or that cannot be done shows the list
-// with a notice that the chore changed
+// with a notice that the chore changed; with "page" "chore" it shows the chore's page
+// instead, whose history line has the Undo
 func (h *DefaultHandler) choreTurnAction(
 	ctx *gin.Context,
 	run func(actor services.Membership, id pgtype.UUID, turn services.ChoreTurn) (pgtype.UUID, error),
@@ -291,15 +292,15 @@ func (h *DefaultHandler) choreTurnAction(
 		return
 	}
 	actor := membershipFromContext(ctx)
+	onPage := ctx.PostForm("page") == pages.ChoreOnPage
 	logID, err := run(actor, id, choreTurnFromForm(ctx, ""))
 	if errors.Is(err, g.ErrorInvalidInput) || errors.Is(err, services.ErrChoreTurnMoved) {
-		h.renderChores(
-			ctx,
-			http.StatusOK,
-			utils.T(ctx.Request.Context(), locales.LK_ChoresNoticeStale),
-			pages.ChoreUndo{},
-			nil,
-		)
+		stale := utils.T(ctx.Request.Context(), locales.LK_ChoresNoticeStale)
+		if onPage {
+			h.renderChore(ctx, http.StatusOK, id, stale, nil, false)
+			return
+		}
+		h.renderChores(ctx, http.StatusOK, stale, pages.ChoreUndo{}, nil)
 		return
 	}
 	if err != nil {
@@ -309,6 +310,10 @@ func (h *DefaultHandler) choreTurnAction(
 	d, err := h.service.GetChore(ctx, actor, id)
 	if err != nil {
 		pageError(ctx, err)
+		return
+	}
+	if onPage {
+		h.renderChore(ctx, http.StatusOK, id, notice(d.Chore), nil, false)
 		return
 	}
 	h.renderChores(
@@ -412,7 +417,7 @@ func (h *DefaultHandler) UndoChore(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	onPage := ctx.PostForm("page") == pages.ChoreUndoPage
+	onPage := ctx.PostForm("page") == pages.ChoreOnPage
 	logID, err := utils.ParseUUID(ctx.PostForm("log"))
 	if err == nil {
 		err = h.service.UndoChore(ctx, membershipFromContext(ctx), id, logID)
