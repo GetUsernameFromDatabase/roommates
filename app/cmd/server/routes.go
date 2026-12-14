@@ -123,6 +123,7 @@ func initRoutes(r *gin.Engine, h *handlers.DefaultHandler, service *services.Def
 			household.GET(routes.HouseholdActivity, h.PageActivity)
 			accountRoutes(household.Group(routes.HouseholdSettings), h, mwAuthLimit, mwEmailLimit)
 			household.POST(routes.HouseholdPaymentShow, h.SetShowPaymentDetails)
+			household.GET(routes.HouseholdNotifications, h.PageNotificationKinds)
 			household.POST(routes.HouseholdNotifications, h.SetNotification)
 			household.POST(routes.HouseholdUpdate, h.UpdateHousehold)
 			household.POST(routes.HouseholdDelete, h.DeleteHousehold)

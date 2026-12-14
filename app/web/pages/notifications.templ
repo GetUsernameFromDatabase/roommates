@@ -1,32 +1,51 @@
 package pages
 
+import "strconv"
 import "roommates/web/components"
 import "roommates/web/components/switch"
 import "roommates/internal/locales"
 import "roommates/internal/routes"
 import "roommates/internal/services"
 
-// NotificationSection is what the member gets push notifications about in this household,
-// a switch posts its wanted state and swaps only this section
-templ NotificationSection(m *services.Membership, settings []services.NotificationSetting) {
-	@notificationSection(m, settings, false)
-}
-
-// NotificationSectionSaved is the section after a save, with the note by the switches
-templ NotificationSectionSaved(m *services.Membership, settings []services.NotificationSetting) {
-	@notificationSection(m, settings, true)
-}
-
-templ notificationSection(m *services.Membership, settings []services.NotificationSetting, saved bool) {
-	<section id="notifications-section" aria-labelledby="notifications-title" class={ sheetClass + " flex flex-col gap-4" }>
-		<div>
+// NotificationsSection is what this device gets push notifications about, its switch comes first
+// and is driven by web/assets/public/push.js; pushKey is the VAPID public key, without it
+// there is no section; member is nil outside a household, then only the switch is left
+templ NotificationsSection(pushKey string, member *SettingsMember) {
+	if pushKey != "" {
+		<section id="notifications-section" aria-labelledby="notifications-title" class={ sheetClass + " flex flex-col gap-4" }>
 			<h2 id="notifications-title" class="text-xl font-semibold">
 				@components.T(locales.LK_NotificationsTitle)
 			</h2>
-			<p class="text-sm text-muted-foreground">
-				@components.T(locales.LK_NotificationsDescription)
-			</p>
-		</div>
+			if member != nil {
+				@pushSwitch(pushKey, routes.URL(routes.HouseholdNotifications, member.Actor.HouseholdID))
+				@NotificationKinds(&member.Actor, member.Notifications, member.DeviceOn)
+			} else {
+				@pushSwitch(pushKey, "")
+			}
+		</section>
+	}
+}
+
+// NotificationKinds are the kinds of push notification this device gets from the household,
+// a switch posts its wanted state and swaps only this block, they are off while the device is
+templ NotificationKinds(m *services.Membership, settings []services.NotificationSetting, deviceOn bool) {
+	@notificationKinds(m, settings, deviceOn, false)
+}
+
+// NotificationKindsSaved is the block after a save, with the note by the switches
+templ NotificationKindsSaved(m *services.Membership, settings []services.NotificationSetting, deviceOn bool) {
+	@notificationKinds(m, settings, deviceOn, true)
+}
+
+templ notificationKinds(m *services.Membership, settings []services.NotificationSetting, deviceOn, saved bool) {
+	<div id="notification-kinds" data-device-on={ strconv.FormatBool(deviceOn) } class="flex flex-col gap-4 border-t pt-5">
+		<p class="text-sm text-muted-foreground">
+			if deviceOn {
+				@components.T(locales.LK_NotificationsScope)
+			} else {
+				@components.T(locales.LK_NotificationsDeviceOff)
+			}
+		</p>
 		for _, n := range settings {
 			{{ title, description := notificationLabels(n.Kind) }}
 			<form
@@ -34,20 +53,20 @@ templ notificationSection(m *services.Membership, settings []services.Notificati
 				method="post"
 				hx-post={ routes.URL(routes.HouseholdNotifications, m.HouseholdID) }
 				hx-trigger="change"
-				hx-target="#notifications-section"
+				hx-target="#notification-kinds"
 				hx-swap="outerHTML"
 			>
 				<input type="hidden" name="kind" value={ n.Kind }/>
-				<label class="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+				<label class={ "flex min-h-11 items-center justify-between gap-3", templ.KV("cursor-pointer", deviceOn) }>
 					<span class="flex min-w-0 flex-col">
-						<span class="text-sm font-medium">
+						<span class={ "text-sm font-medium", templ.KV("text-muted-foreground", !deviceOn) }>
 							@components.T(title)
 						</span>
 						<span class="text-sm text-muted-foreground">
 							@components.T(description)
 						</span>
 					</span>
-					@switchcomp.Switch(switchcomp.Props{Name: "on", Value: "1", DefaultChecked: n.On})
+					@switchcomp.Switch(switchcomp.Props{Name: "on", Value: "1", DefaultChecked: n.On, Disabled: !deviceOn})
 				</label>
 				<noscript>
 					<button type="submit" class="h-11 text-sm underline">
@@ -61,8 +80,5 @@ templ notificationSection(m *services.Membership, settings []services.Notificati
 				@components.T(locales.LK_CommonSaved)
 			</p>
 		}
-		<p class="text-sm text-muted-foreground">
-			@components.T(locales.LK_NotificationsHint)
-		</p>
-	</section>
+	</div>
 }

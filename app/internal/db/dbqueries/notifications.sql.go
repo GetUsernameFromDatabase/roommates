@@ -11,21 +11,62 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const deleteNotificationMutesOfOtherUsers = `-- name: DeleteNotificationMutesOfOtherUsers :exec
+DELETE FROM notification_mutes
+WHERE endpoint = $1
+  AND user_id <> $2
+`
+
+type DeleteNotificationMutesOfOtherUsersParams struct {
+	Endpoint string      `json:"endpoint"`
+	UserID   pgtype.UUID `json:"user_id"`
+}
+
+// a device moving to another user leaves the previous user's mutes behind
+func (q *Queries) DeleteNotificationMutesOfOtherUsers(ctx context.Context, arg DeleteNotificationMutesOfOtherUsersParams) error {
+	_, err := q.db.Exec(ctx, deleteNotificationMutesOfOtherUsers, arg.Endpoint, arg.UserID)
+	return err
+}
+
+const isPushDeviceOfUser = `-- name: IsPushDeviceOfUser :one
+SELECT EXISTS (
+    SELECT 1
+    FROM push_subscriptions
+    WHERE endpoint = $1
+      AND user_id = $2
+  )
+`
+
+type IsPushDeviceOfUserParams struct {
+	Endpoint string      `json:"endpoint"`
+	UserID   pgtype.UUID `json:"user_id"`
+}
+
+// whether the endpoint is a device of the user
+func (q *Queries) IsPushDeviceOfUser(ctx context.Context, arg IsPushDeviceOfUserParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isPushDeviceOfUser, arg.Endpoint, arg.UserID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const listNotificationMutes = `-- name: ListNotificationMutes :many
 SELECT kind
 FROM notification_mutes
-WHERE household_id = $1
-  AND user_id = $2
+WHERE endpoint = $1
+  AND household_id = $2
+  AND user_id = $3
 `
 
 type ListNotificationMutesParams struct {
+	Endpoint    string      `json:"endpoint"`
 	HouseholdID pgtype.UUID `json:"household_id"`
 	UserID      pgtype.UUID `json:"user_id"`
 }
 
-// the kinds the member turned off in the household, see notification_mutes
+// the kinds the member turned off in the household on one device, see notification_mutes
 func (q *Queries) ListNotificationMutes(ctx context.Context, arg ListNotificationMutesParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, listNotificationMutes, arg.HouseholdID, arg.UserID)
+	rows, err := q.db.Query(ctx, listNotificationMutes, arg.Endpoint, arg.HouseholdID, arg.UserID)
 	if err != nil {
 		return nil, err
 	}
@@ -44,36 +85,75 @@ func (q *Queries) ListNotificationMutes(ctx context.Context, arg ListNotificatio
 	return items, nil
 }
 
+const moveNotificationMutes = `-- name: MoveNotificationMutes :exec
+UPDATE notification_mutes
+SET endpoint = $1
+WHERE notification_mutes.endpoint = $2
+  AND notification_mutes.user_id = $3
+  AND NOT EXISTS (
+    SELECT 1
+    FROM notification_mutes m
+    WHERE m.endpoint = $1
+      AND m.household_id = notification_mutes.household_id
+      AND m.kind = notification_mutes.kind
+  )
+`
+
+type MoveNotificationMutesParams struct {
+	NewEndpoint string      `json:"new_endpoint"`
+	OldEndpoint string      `json:"old_endpoint"`
+	UserID      pgtype.UUID `json:"user_id"`
+}
+
+// a renewed subscription keeps the mutes of the one it replaces
+func (q *Queries) MoveNotificationMutes(ctx context.Context, arg MoveNotificationMutesParams) error {
+	_, err := q.db.Exec(ctx, moveNotificationMutes, arg.NewEndpoint, arg.OldEndpoint, arg.UserID)
+	return err
+}
+
 const muteNotification = `-- name: MuteNotification :exec
-INSERT INTO notification_mutes (household_id, user_id, kind)
-VALUES ($1, $2, $3) ON CONFLICT DO NOTHING
+INSERT INTO notification_mutes (endpoint, household_id, user_id, kind)
+VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING
 `
 
 type MuteNotificationParams struct {
+	Endpoint    string      `json:"endpoint"`
 	HouseholdID pgtype.UUID `json:"household_id"`
 	UserID      pgtype.UUID `json:"user_id"`
 	Kind        string      `json:"kind"`
 }
 
 func (q *Queries) MuteNotification(ctx context.Context, arg MuteNotificationParams) error {
-	_, err := q.db.Exec(ctx, muteNotification, arg.HouseholdID, arg.UserID, arg.Kind)
+	_, err := q.db.Exec(ctx, muteNotification,
+		arg.Endpoint,
+		arg.HouseholdID,
+		arg.UserID,
+		arg.Kind,
+	)
 	return err
 }
 
 const unmuteNotification = `-- name: UnmuteNotification :exec
 DELETE FROM notification_mutes
-WHERE household_id = $1
-  AND user_id = $2
-  AND kind = $3
+WHERE endpoint = $1
+  AND household_id = $2
+  AND user_id = $3
+  AND kind = $4
 `
 
 type UnmuteNotificationParams struct {
+	Endpoint    string      `json:"endpoint"`
 	HouseholdID pgtype.UUID `json:"household_id"`
 	UserID      pgtype.UUID `json:"user_id"`
 	Kind        string      `json:"kind"`
 }
 
 func (q *Queries) UnmuteNotification(ctx context.Context, arg UnmuteNotificationParams) error {
-	_, err := q.db.Exec(ctx, unmuteNotification, arg.HouseholdID, arg.UserID, arg.Kind)
+	_, err := q.db.Exec(ctx, unmuteNotification,
+		arg.Endpoint,
+		arg.HouseholdID,
+		arg.UserID,
+		arg.Kind,
+	)
 	return err
 }

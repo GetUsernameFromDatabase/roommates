@@ -9,6 +9,8 @@ const (
 	// see utils.Appearance
 	CookieTheme CookieKey = "theme"
 	CookieMode  CookieKey = "mode"
+	// the push endpoint of this browser, set when it subscribes
+	CookiePushEndpoint CookieKey = "push_endpoint"
 )
 
 func (c CookieKey) String() string {

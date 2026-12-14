@@ -14,19 +14,34 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// SubscribePush stores the browser's push subscription for the signed in user
+// a browser keeps its subscription until it unsubscribes, a page load sets the cookie again
+const pushEndpointCookieMaxAge = 365 * 24 * 60 * 60
+
+// SubscribePush stores the browser's push subscription for the signed in user and remembers
+// its endpoint in a cookie, the settings tell this device from the others with it
+//
+// the body may name the subscription it renews as oldEndpoint
 func (h *DefaultHandler) SubscribePush(ctx *gin.Context) {
 	userID, err := sessionUserID(ctx)
 	if err != nil {
 		InternalError(ctx, err)
 		return
 	}
-	var sub push.Subscription
-	if err := ctx.ShouldBindJSON(&sub); err != nil {
+	var body struct {
+		push.Subscription
+		OldEndpoint string `json:"oldEndpoint"`
+	}
+	if err := ctx.ShouldBindJSON(&body); err != nil {
 		ctx.Status(http.StatusBadRequest)
 		return
 	}
-	err = h.service.SubscribePush(ctx, userID, sub, utils.GetLocaleString(ctx.Request.Context()))
+	err = h.service.SubscribePush(
+		ctx,
+		userID,
+		body.Subscription,
+		utils.GetLocaleString(ctx.Request.Context()),
+		body.OldEndpoint,
+	)
 	if errors.Is(err, g.ErrorInvalidInput) {
 		ctx.Status(http.StatusBadRequest)
 		return
@@ -35,6 +50,16 @@ func (h *DefaultHandler) SubscribePush(ctx *gin.Context) {
 		InternalError(ctx, err)
 		return
 	}
+	ctx.SetSameSite(http.SameSiteLaxMode)
+	ctx.SetCookie(
+		g.CookiePushEndpoint.String(),
+		body.Endpoint,
+		pushEndpointCookieMaxAge,
+		"/",
+		"",
+		true,
+		true,
+	)
 	ctx.Status(http.StatusNoContent)
 }
 
@@ -56,6 +81,7 @@ func (h *DefaultHandler) UnsubscribePush(ctx *gin.Context) {
 		InternalError(ctx, err)
 		return
 	}
+	g.DeleteCookie(ctx, g.CookiePushEndpoint)
 	ctx.Status(http.StatusNoContent)
 }
 

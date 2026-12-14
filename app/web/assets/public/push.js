@@ -2,17 +2,18 @@
 // the notification switch [data-push] and the logout form [data-push-logout];
 // paths come from self.ROUTES (/routes.js, loaded before this file)
 (() => {
-  if (!("serviceWorker" in navigator)) {
-    return;
-  }
-  // null when the worker cannot be registered (e.g. an untrusted certificate), then there is no push
-  const ready = navigator.serviceWorker
-    .register(ROUTES.serviceWorker)
-    .then(() => navigator.serviceWorker.ready)
-    .catch((err) => {
-      console.warn("service worker not registered", err);
-      return null;
-    });
+  // null without a worker (e.g. a private window) or when it cannot be registered (e.g. an
+  // untrusted certificate), then there is no push
+  const ready =
+    "serviceWorker" in navigator
+      ? navigator.serviceWorker
+          .register(ROUTES.serviceWorker)
+          .then(() => navigator.serviceWorker.ready)
+          .catch((err) => {
+            console.warn("service worker not registered", err);
+            return null;
+          })
+      : Promise.resolve(null);
   const supported = "PushManager" in window && "Notification" in window;
 
   const post = (path, body) =>
@@ -51,23 +52,43 @@
     if (!key) {
       return;
     }
-    if (!supported) {
+    // without a switch only the reason is left, and nothing to choose below it
+    const explain = (text) => {
       box.hidden = false;
-      // iOS only has push in an app added to the home screen
       toggle.closest("label").hidden = true;
-      show(box.dataset.install);
+      show(text);
+      const kinds = document.getElementById("notification-kinds");
+      if (kinds) {
+        kinds.hidden = true;
+      }
+    };
+    // before waiting for the worker, whose install may never finish
+    if (!supported && "serviceWorker" in navigator) {
+      // iOS only has push in an app added to the home screen
+      explain(box.dataset.install);
       return;
     }
     const reg = await ready;
     if (!reg) {
+      explain(box.dataset.unsupported);
       return;
     }
     const render = async () => {
-      toggle.checked = (await reg.pushManager.getSubscription()) !== null;
+      const subscribed = (await reg.pushManager.getSubscription()) !== null;
+      toggle.checked = subscribed;
       // switch.js paints from this event
       toggle.dispatchEvent(new Event("change", { bubbles: true }));
       show(Notification.permission === "denied" ? box.dataset.denied : "");
+      // the kinds follow the cookie the server sets with the subscription, so a switch or a
+      // device the server did not know yet shows up here as a block of the wrong state
+      const kinds = document.getElementById("notification-kinds");
+      if (kinds && box.dataset.kindsUrl && (kinds.dataset.deviceOn === "true") !== subscribed) {
+        await htmx.ajax("GET", box.dataset.kindsUrl, { target: "#notification-kinds", swap: "outerHTML" });
+      }
     };
+    // a page load sends the subscription again, which sets that cookie on a device
+    // subscribed before the server used it
+    await resending;
     await render();
     // only now, a tap before the listener below would do nothing
     box.hidden = false;
@@ -96,12 +117,31 @@
         toggle.disabled = false;
       }
     });
+    // allowing notifications in the site settings shows here without a reload, disabled for
+    // the same reason as above
+    navigator.permissions
+      ?.query({ name: "notifications" })
+      .then((status) =>
+        status.addEventListener("change", async () => {
+          if (toggle.disabled) {
+            return;
+          }
+          toggle.disabled = true;
+          try {
+            await render();
+          } finally {
+            toggle.disabled = false;
+          }
+        }),
+      )
+      .catch((err) => console.warn("notification permission not watched", err));
   };
 
   // the server forgets every device of a user signed out everywhere or after a password
   // change, so a signed-in page (it has the logout form) sends this device's subscription again,
   // as does the account section, which a password change swaps in place
   let resent = false;
+  let resending = Promise.resolve();
   const resend = async () => {
     const reg = await ready;
     const sub = reg && (await reg.pushManager.getSubscription());
@@ -113,7 +153,7 @@
   htmx.onLoad((root) => {
     if (supported && (root.id === "account" || (!resent && root.querySelector("form[data-push-logout]")))) {
       resent = true;
-      resend().catch((err) => console.warn("push subscription not sent again", err));
+      resending = resend().catch((err) => console.warn("push subscription not sent again", err));
     }
     root.querySelectorAll("[data-push]").forEach(setup);
     // the next person signing in on this device must not get these notifications

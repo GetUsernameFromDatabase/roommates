@@ -103,7 +103,7 @@ func subscribeTestDevice(t *testing.T, s *DefaultService, userID pgtype.UUID, la
 	t.Helper()
 	endpoint := "https://fcm.googleapis.com/fcm/send/" + rand.Text()
 	sub := push.Subscription{Endpoint: endpoint, Keys: push.Keys{P256dh: "BNcR", Auth: "tBHI"}}
-	if err := s.SubscribePush(t.Context(), userID, sub, lang); err != nil {
+	if err := s.SubscribePush(t.Context(), userID, sub, lang, ""); err != nil {
 		t.Fatal(err)
 	}
 	return endpoint

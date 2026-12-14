@@ -29,7 +29,10 @@ templ Settings(pushKey string, nav *HouseholdNav, path string, user dbqueries.Ge
 		}
 		{{ jumps := []jumpLink{{"avatar-section", locales.LK_AvatarTitle}, {"account", locales.LK_AccountTitle}, {"data-export", locales.LK_DataExportTitle}, {"payment-section", locales.LK_PaymentTitle}} }}
 		if member != nil {
-			{{ jumps = append(jumps, jumpLink{"household-settings", locales.LK_HouseholdSettingsTitle}, jumpLink{"notifications-section", locales.LK_NotificationsTitle}) }}
+			{{ jumps = append(jumps, jumpLink{"household-settings", locales.LK_HouseholdSettingsTitle}) }}
+		}
+		if pushKey != "" {
+			{{ jumps = append(jumps, jumpLink{"notifications-section", locales.LK_NotificationsTitle}) }}
 		}
 		@jumpNav(append(jumps, jumpLink{"device", locales.LK_SettingsDeviceTitle}, jumpLink{"language-section", locales.LK_LanguageTitle})...)
 		@avatarForm(path, user, errorMessage)
@@ -38,11 +41,12 @@ templ Settings(pushKey string, nav *HouseholdNav, path string, user dbqueries.Ge
 		if member != nil {
 			@PaymentSection(path, payment, &member.ShowPayment, "", "")
 			@HouseholdSettingsSection(member.Actor, member.Household, "", "")
-			@NotificationSection(&member.Actor, member.Notifications)
 		} else {
 			@PaymentSection(path, payment, nil, "", "")
 		}
-		// one sheet per scope: the picture is seen by housemates, the rest only changes this device
+		// one sheet per scope: the picture is seen by housemates, the notifications are this
+		// device's in this household, the rest only changes this device
+		@NotificationsSection(pushKey, member)
 		<section id="device" aria-labelledby="device-title" class={ sheetClass + " flex flex-col gap-5" }>
 			<div>
 				<h2 id="device-title" class="text-xl font-semibold">
@@ -52,7 +56,6 @@ templ Settings(pushKey string, nav *HouseholdNav, path string, user dbqueries.Ge
 					@components.T(locales.LK_SettingsDeviceDescription)
 				</p>
 			</div>
-			@pushSwitch(pushKey)
 			@AppearanceForm(path)
 		</section>
 		// not in "this device": it is saved on the account and follows the user on sign in
@@ -141,14 +144,17 @@ templ avatarCrop() {
 }
 
 // pushSwitch turns notifications on this device on and off, web/assets/public/push.js
-// shows it when the browser can subscribe
-templ pushSwitch(pushKey string) {
+// shows it when the browser can subscribe, else only the reason why not; kindsURL is where it
+// reloads the kinds below it from (empty outside a household)
+templ pushSwitch(pushKey, kindsURL string) {
 	<div
 		data-push
 		data-vapid-key={ pushKey }
+		data-kinds-url={ kindsURL }
 		data-denied={ utils.T(ctx, locales.LK_PushDenied) }
 		data-install={ utils.T(ctx, locales.LK_PushInstall) }
-		class="flex flex-col gap-2 border-b pb-5"
+		data-unsupported={ utils.T(ctx, locales.LK_PushUnsupported) }
+		class="flex flex-col gap-2"
 		hidden
 	>
 		<label class="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium">

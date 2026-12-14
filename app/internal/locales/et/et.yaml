@@ -346,9 +346,10 @@ et:
     add: Reageeri
     chip-label: "%s %d: %s"
   push:
-    label: Teavitused
-    denied: Teavitused on sellele saidile brauseri seadetes keelatud
+    label: Teavitused sellel seadmel
+    denied: Teavitused on blokeeritud, luba need brauseri saidi seadetes
     install: Teavituste saamiseks lisa rakendus esmalt avaekraanile (Jaga, siis Lisa avaekraanile)
+    unsupported: See brauser ei saa teavitusi vastu võtta
     chat-title: "%s · %s"
     chat-file: Saatis faili
     expense-title: Uus kulu leibkonnas %s
@@ -794,8 +795,8 @@ et:
     push-restored: "%s taastas majapidamise"
   notifications:
     title: Teavitused
-    description: Vali, millest see majapidamine sulle teavitusi saadab.
-    hint: Teavitused peavad olema sisse lülitatud ka igas seadmes, kasuta selle lehe seadme lülitit.
+    scope: Ainult selles majapidamises.
+    device-off: Valimiseks lülita teavitused sellel seadmel sisse.
     chat: Vestluse sõnumid
     chat-description: Uus sõnum majapidamise vestluses.
     money: Kulud ja arveldused

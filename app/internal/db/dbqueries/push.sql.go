@@ -50,7 +50,7 @@ WHERE p.user_id = ANY($1::uuid [])
     SELECT 1
     FROM notification_mutes n
     WHERE n.household_id = $2
-      AND n.user_id = p.user_id
+      AND n.endpoint = p.endpoint
       AND n.kind = $3
   )
 `
@@ -69,7 +69,7 @@ type ListPushSubscriptionsOfUsersRow struct {
 	Lang     string      `json:"lang"`
 }
 
-// leaves out the users who turned kind off in the household, see notification_mutes
+// leaves out the devices that turned kind off in the household, see notification_mutes
 func (q *Queries) ListPushSubscriptionsOfUsers(ctx context.Context, arg ListPushSubscriptionsOfUsersParams) ([]ListPushSubscriptionsOfUsersRow, error) {
 	rows, err := q.db.Query(ctx, listPushSubscriptionsOfUsers, arg.UserIds, arg.HouseholdID, arg.Kind)
 	if err != nil {

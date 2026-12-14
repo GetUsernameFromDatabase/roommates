@@ -59,21 +59,49 @@ func (s *DefaultService) PushPublicKey() string {
 }
 
 // SubscribePush stores the browser's subscription for userID, notifications come in lang
+//
+// oldEndpoint is the subscription this one renews ("" for none): its mutes move to the new
+// one and it is forgotten, only when it is a device of userID
 func (s *DefaultService) SubscribePush(
 	ctx context.Context,
 	userID pgtype.UUID,
 	sub push.Subscription,
-	lang string,
+	lang, oldEndpoint string,
 ) error {
-	if !validPushSubscription(sub) {
+	if !validPushSubscription(sub) || len(oldEndpoint) > maxPushEndpoint {
 		return g.ErrorInvalidInput
 	}
-	return s.db.UpsertPushSubscription(ctx, dbqueries.UpsertPushSubscriptionParams{
-		Endpoint: sub.Endpoint,
-		UserID:   userID,
-		P256dh:   sub.Keys.P256dh,
-		Auth:     sub.Keys.Auth,
-		Lang:     lang,
+	return s.inTx(ctx, func(q *dbqueries.Queries) error {
+		// a device given to another user must not keep the previous user's mutes
+		err := q.DeleteNotificationMutesOfOtherUsers(
+			ctx,
+			dbqueries.DeleteNotificationMutesOfOtherUsersParams{
+				Endpoint: sub.Endpoint, UserID: userID,
+			},
+		)
+		if err != nil {
+			return err
+		}
+		err = q.UpsertPushSubscription(ctx, dbqueries.UpsertPushSubscriptionParams{
+			Endpoint: sub.Endpoint,
+			UserID:   userID,
+			P256dh:   sub.Keys.P256dh,
+			Auth:     sub.Keys.Auth,
+			Lang:     lang,
+		})
+		if err != nil || oldEndpoint == "" || oldEndpoint == sub.Endpoint {
+			return err
+		}
+		err = q.MoveNotificationMutes(ctx, dbqueries.MoveNotificationMutesParams{
+			NewEndpoint: sub.Endpoint, OldEndpoint: oldEndpoint, UserID: userID,
+		})
+		if err != nil {
+			return err
+		}
+		return q.DeletePushSubscription(
+			ctx,
+			dbqueries.DeletePushSubscriptionParams{Endpoint: oldEndpoint, UserID: userID},
+		)
 	})
 }
 

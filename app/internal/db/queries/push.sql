@@ -14,7 +14,7 @@ WHERE endpoint = $1
 -- name: DeleteGonePushSubscription :exec
 DELETE FROM push_subscriptions
 WHERE endpoint = $1;
--- leaves out the users who turned kind off in the household, see notification_mutes
+-- leaves out the devices that turned kind off in the household, see notification_mutes
 -- name: ListPushSubscriptionsOfUsers :many
 SELECT p.endpoint,
   p.user_id,
@@ -27,6 +27,6 @@ WHERE p.user_id = ANY(sqlc.arg(user_ids)::uuid [])
     SELECT 1
     FROM notification_mutes n
     WHERE n.household_id = sqlc.arg(household_id)
-      AND n.user_id = p.user_id
+      AND n.endpoint = p.endpoint
       AND n.kind = sqlc.arg(kind)
   );

@@ -346,9 +346,10 @@ en:
     add: React
     chip-label: "%s %d: %s"
   push:
-    label: Notifications
-    denied: Notifications are blocked for this site in the browser settings
+    label: Notifications on this device
+    denied: Notifications are blocked, allow them in the browser's site settings
     install: To get notifications, first add the app to your home screen (Share, then Add to Home Screen)
+    unsupported: This browser can't get notifications
     chat-title: "%s · %s"
     chat-file: Sent a file
     expense-title: New expense in %s
@@ -794,8 +795,8 @@ en:
     push-restored: "%s restored the household"
   notifications:
     title: Notifications
-    description: Choose what this household sends you notifications about.
-    hint: Notifications must also be turned on for each device, use the device switch on this page.
+    scope: For this household only.
+    device-off: Turn on notifications on this device to choose.
     chat: Chat messages
     chat-description: A new message in the household chat.
     money: Expenses and settlements

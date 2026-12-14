@@ -250,6 +250,7 @@ type NotificationMute struct {
 	HouseholdID pgtype.UUID `json:"household_id"`
 	UserID      pgtype.UUID `json:"user_id"`
 	Kind        string      `json:"kind"`
+	Endpoint    string      `json:"endpoint"`
 }
 
 type PushSubscription struct {

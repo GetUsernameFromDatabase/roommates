@@ -75,6 +75,31 @@ self.addEventListener("push", (event) => {
   );
 });
 
+// the browser renewed or dropped the subscription: send the new one so pushes keep coming
+// and the server moves the device's mutes to it
+self.addEventListener("pushsubscriptionchange", (event) => {
+  const key = event.oldSubscription?.options?.applicationServerKey;
+  event.waitUntil(
+    (async () => {
+      const sub =
+        event.newSubscription ||
+        (key &&
+          (await self.registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: key,
+          })));
+      if (!sub) {
+        return;
+      }
+      await fetch(self.ROUTES.pushSubscribe, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...sub.toJSON(), oldEndpoint: event.oldSubscription?.endpoint }),
+      });
+    })().catch((err) => console.warn("push subscription not renewed", err)),
+  );
+});
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = event.notification.data.url;

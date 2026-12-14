@@ -110,7 +110,11 @@ func (h *DefaultHandler) renderSettings(ctx *gin.Context, status int, errorMessa
 			InternalError(ctx, err)
 			return
 		}
-		notifications, err := h.service.ListNotificationSettings(ctx, actor)
+		notifications, deviceOn, err := h.service.ListNotificationSettings(
+			ctx,
+			actor,
+			g.GetCookie(ctx, g.CookiePushEndpoint),
+		)
 		if err != nil {
 			InternalError(ctx, err)
 			return
@@ -120,6 +124,7 @@ func (h *DefaultHandler) renderSettings(ctx *gin.Context, status int, errorMessa
 			Household:     household,
 			ShowPayment:   show,
 			Notifications: notifications,
+			DeviceOn:      deviceOn,
 		}
 	}
 	RenderTemplStatus(
